@@ -1,3 +1,8 @@
+20261222:
+	Fixes for SMP: rebuild and install the kernel, RS, VFS and VM
+	together (make hdboot), and /service/uds.  RS now reports when it
+	restarts a service that sent no heartbeat.
+
 20261216:
 	amd64 kernels built with CONFIG_SMP=yes and CONFIG_MAX_CPUS above
 	one can start secondary CPUs with no_apic=0. They halt in long

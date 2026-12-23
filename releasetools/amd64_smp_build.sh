@@ -24,6 +24,7 @@ build() {
 # Refresh the installed VMCTL and syslib headers.
 "$nb" -C minix/include includes
 build kernel CONFIG_SMP=yes CONFIG_MAX_CPUS=8
+build servers/rs
 build servers/pm
 build servers/sched CONFIG_SMP=yes CONFIG_MAX_CPUS=8
 build servers/mib
@@ -57,6 +58,7 @@ build drivers/storage/memory
 
 cp "$obj"/destdir.amd64/boot/minix/.temp/mod* "$work/boot/"
 cp "$work/kernel/kernel" "$work/boot/kernel"
+cp "$work/rs/rs" "$work/boot/mod02_rs"
 cp "$work/pm/pm" "$work/boot/mod03_pm"
 cp "$work/sched/sched" "$work/boot/mod04_sched"
 cp "$work/memory/memory" "$work/boot/mod06_memory"

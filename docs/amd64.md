@@ -172,6 +172,20 @@ APs takes about 90 us and a signal round trip about 165 us, against about
 17 us and 12 us when both run on one CPU. Signal-heavy workloads such as
 test79 are therefore several times slower than on one CPU.
 
+All services run on the boot CPU, and clients on the APs can keep PM, VFS
+and VM busy without a pause. The SMP kernel keeps that from starving
+anybody. A service that has been ready for 50 ms without running moves
+above VM until it blocks, or for one such period at most; user processes
+on the boot CPU (with two CPUs) do so after 500 ms. VM is not preemptible,
+but lets waiting services go first between two requests once it has worked
+for 100 us. A receive from ANY takes asynchronous messages from their
+senders in turn, and alternates them with the queue of blocked senders.
+Without these rules RS restarts drivers that never got to answer its
+heartbeat request, and page faults that need VFS wait forever.
+
+An idle CPU has the page table of VM loaded, but takes no part in
+invalidations for it: it only uses the kernel part.
+
 Threads can share a page table across CPUs. When VM changes access
 rights or replaces a present mapping, it asks the kernel to invalidate
 translations for that page table. The kernel tracks the physical root

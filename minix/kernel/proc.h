@@ -278,6 +278,9 @@ struct proc {
 #define MF_STEP		 0x40000 /* Single-step process */
 #define MF_MSGFAILED	 0x80000
 #define MF_NICED	0x100000 /* user has lowered max process priority */
+#define MF_AGED		0x200000 /* starved service, in a higher queue for now */
+#define MF_ASYN_LAST	0x800000 /* last receive from ANY got an async message */
+#define MF_AGE_END	0x400000 /* its turn there is over at the next receive */
 
 /* Magic process table addresses. */
 #define BEG_PROC_ADDR (&proc[0])

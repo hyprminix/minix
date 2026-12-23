@@ -41,97 +41,6 @@
 
 #include <minix/syslib.h>
 
-/* KDIAG (temporary): IPC deliveries between VFS and the random driver. */
-#define KDIAG_N 512
-static struct kdiag_ent {
-	unsigned seq;
-	int cpu;
-	char where;
-	int src, dst, type, w[4];
-	unsigned mf, rts;	/* the random driver's flags then */
-} kdiag_ring[KDIAG_N];
-static unsigned kdiag_seq;
-
-static int kdiag_is_random(const struct proc *p)
-{
-	return p != NULL && p->p_name[0] == 'r' && p->p_name[1] == 'a' &&
-	    p->p_name[2] == 'n' && p->p_name[3] == 'd' && p->p_name[4] == 'o' &&
-	    p->p_name[5] == 'm' && p->p_name[6] == '\0';
-}
-
-static struct proc *kdiag_proc(endpoint_t e)
-{
-	int n;
-	if (e == NONE || e == ANY || !isokendpt(e, &n)) return NULL;
-	return proc_addr(n);
-}
-
-static void kdiag_log(char where, endpoint_t src_e, struct proc *dst,
-	const message *m)
-{
-	struct proc *src = kdiag_proc(src_e);
-	struct kdiag_ent *k;
-	const int *w = (const int *) m;
-
-	if (dst == NULL || src == NULL) return;
-	if (!((src->p_endpoint == VFS_PROC_NR && kdiag_is_random(dst)) ||
-	    (dst->p_endpoint == VFS_PROC_NR && kdiag_is_random(src))))
-		return;
-	k = &kdiag_ring[kdiag_seq % KDIAG_N];
-	k->seq = kdiag_seq++;
-	k->cpu = cpuid;
-	k->where = where;
-	k->src = src_e;
-	k->dst = dst->p_endpoint;
-	k->type = m->m_type;
-	k->w[0] = w[2]; k->w[1] = w[3]; k->w[2] = w[4]; k->w[3] = w[5];
-	if (kdiag_is_random(dst)) { k->mf = dst->p_misc_flags; k->rts = dst->p_rts_flags; }
-	else { k->mf = src->p_misc_flags; k->rts = src->p_rts_flags; }
-}
-
-/* An IPC call made by the random driver. */
-static void kdiag_call(struct proc *caller, int call_nr, endpoint_t sd, int phase)
-{
-	struct kdiag_ent *k;
-
-	if (!kdiag_is_random(caller)) return;
-	k = &kdiag_ring[kdiag_seq % KDIAG_N];
-	k->seq = kdiag_seq++;
-	k->cpu = cpuid;
-	k->where = phase ? 'e' : 'c';	/* call entered, call returned */
-	k->src = caller->p_endpoint;
-	k->dst = sd;
-	k->type = call_nr;
-	k->w[0] = k->w[1] = k->w[2] = k->w[3] = 0;
-	k->mf = caller->p_misc_flags;
-	k->rts = caller->p_rts_flags;
-}
-
-void kdiag_dump(void)
-{
-	unsigned i, start;
-	struct kdiag_ent *k;
-
-	{
-		struct proc *rp;
-		for (rp = BEG_PROC_ADDR; rp < END_PROC_ADDR; rp++)
-			if (kdiag_is_random(rp))
-				printf("KDIAG random ep %d rts 0x%x mf 0x%x getfrom %d "
-				    "cpu %d asyn_pending(vfs) %d\n", rp->p_endpoint,
-				    rp->p_rts_flags, rp->p_misc_flags, rp->p_getfrom_e,
-				    rp->p_cpu, get_sys_bit(priv(rp)->s_asyn_pending,
-				    priv(proc_addr(VFS_PROC_NR))->s_id));
-	}
-	start = kdiag_seq > 40 ? kdiag_seq - 40 : 0;
-	printf("KDIAG dump seq %u\n", kdiag_seq);
-	for (i = start; i < kdiag_seq; i++) {
-		k = &kdiag_ring[i % KDIAG_N];
-		printf("KDIAG %u c%d %c %d->%d t 0x%x w %d %d %d %d mf 0x%x rts 0x%x\n",
-		    k->seq, k->cpu, k->where, k->src, k->dst, k->type, k->w[0],
-		    k->w[1], k->w[2], k->w[3], k->mf, k->rts);
-	}
-}
-
 /* Scheduling and message passing functions */
 static void idle(void);
 /**
@@ -150,6 +59,17 @@ static int try_one(endpoint_t receive_e, struct proc *src_ptr,
 	struct proc *dst_ptr);
 static struct proc * pick_proc(void);
 static void enqueue_head(struct proc *rp);
+
+#ifdef CONFIG_SMP
+static void yield_nonpreemptible(struct proc *rp);
+static void raise_services(const struct proc *curr, u64_t limit,
+	u64_t user_limit);
+#define AGE_Q	1	/* above VM, see system.conf */
+#define AGE_MS	50	/* waiting this long is too long */
+#define AGE_USER_MS 500	/* the same for user processes */
+#define VM_SLICE_US 100	/* time for VM before waiting services go first */
+static char aged_base_q[NR_TASKS + NR_PROCS];	/* own queue if MF_AGED */
+#endif
 
 /* all idles share the same idle_priv structure */
 static struct priv idle_priv;
@@ -258,6 +178,15 @@ static void switch_address_space_idle(void)
 	 * This is only a problem if more than 1 cpus are available
 	 */
 	switch_address_space(proc_addr(VM_PROC_NR));
+#ifdef __x86_64__
+	/* An idle CPU uses only the kernel part of VM's address space, so it
+	 * need not take part when VM changes its own mappings: smp_flush_tlb()
+	 * would wake up and wait for every halted CPU, for each change. The
+	 * translations go when this CPU loads the root of a process. If that
+	 * is VM itself, then VM did not run in the meantime.
+	 */
+	get_cpulocal_var(active_cr3) = 0;
+#endif
 #endif
 }
 
@@ -386,8 +315,6 @@ static void delivermsg(struct proc *rp)
                 }
         } else {
                 /* Indicate message has been delivered; address is 'used'. */
-                kdiag_log('U', rp->p_delivermsg.m_source, rp,
-                    &rp->p_delivermsg);	/* KDIAG */
                 rp->p_delivermsg.m_source = NONE;
                 rp->p_misc_flags &= ~(MF_DELIVERMSG|MF_MSGFAILED);
 
@@ -686,7 +613,6 @@ static int do_sync_ipc(struct proc * caller_ptr, /* who made the call */
 	return(ETRAPDENIED);		/* trap denied by mask or kernel */
   }
 
-  kdiag_call(caller_ptr, call_nr, src_dst_e, 0);	/* KDIAG */
   switch(call_nr) {
   case SENDREC:
 	/* A flag is set so that notifications cannot interrupt SENDREC. */
@@ -714,7 +640,11 @@ static int do_sync_ipc(struct proc * caller_ptr, /* who made the call */
 	result = EBADCALL;			/* illegal system call */
   }
 
-  kdiag_call(caller_ptr, call_nr, src_dst_e, 1);	/* KDIAG */
+#ifdef CONFIG_SMP
+  if (call_nr == RECEIVE && !(priv(caller_ptr)->s_flags & PREEMPTIBLE))
+	yield_nonpreemptible(caller_ptr);
+#endif
+
   /* Now, return the result of the system call to the caller. */
   return(result);
 }
@@ -1030,8 +960,6 @@ int mini_send(
 
 	dst_ptr->p_delivermsg.m_source = caller_ptr->p_endpoint;
 	dst_ptr->p_misc_flags |= MF_DELIVERMSG;
-	kdiag_log('S', caller_ptr->p_endpoint, dst_ptr,
-	    &dst_ptr->p_delivermsg);	/* KDIAG */
 
 	call = (caller_ptr->p_misc_flags & MF_REPLY_PEND ? SENDREC
 		: (flags & NON_BLOCKING ? SENDNB : SEND));
@@ -1099,7 +1027,7 @@ static int mini_receive(struct proc * caller_ptr,
  * is available block the caller.
  */
   register struct proc **xpp;
-  int r, src_id, found, src_proc_nr, src_p;
+  int r, src_id, found, src_proc_nr, src_p, sync_first;
   endpoint_t sender_e;
 
   assert(!(caller_ptr->p_misc_flags & MF_DELIVERMSG));
@@ -1161,8 +1089,15 @@ static int mini_receive(struct proc * caller_ptr,
         }
     }
 
+    /* Asynchronous messages go first, but only every other time: with senders
+     * on other CPUs there may be no end to them (e.g. from PM to VFS), and the
+     * processes in the caller queue would wait forever. */
+    sync_first = (src_e == ANY && (caller_ptr->p_misc_flags & MF_ASYN_LAST));
+    caller_ptr->p_misc_flags &= ~MF_ASYN_LAST;
+
+check_async:
     /* Check for pending asynchronous messages */
-    if (has_pending_asend(caller_ptr, src_p) != NULL_PRIV_ID) {
+    if (!sync_first && has_pending_asend(caller_ptr, src_p) != NULL_PRIV_ID) {
         if (src_p != ANY)
 		r = try_one(src_e, proc_addr(src_p), caller_ptr);
         else
@@ -1170,6 +1105,8 @@ static int mini_receive(struct proc * caller_ptr,
 
 	if (r == OK) {
             IPC_STATUS_ADD_CALL(caller_ptr, SENDA);
+	    if (src_e == ANY)
+		caller_ptr->p_misc_flags |= MF_ASYN_LAST;
             goto receive_done;
         }
     }
@@ -1179,6 +1116,13 @@ static int mini_receive(struct proc * caller_ptr,
     while (*xpp) {
 	struct proc * sender = *xpp;
 	endpoint_t sender_e = sender->p_endpoint;
+
+	/* Keep the messages of one sender in order. */
+	if (sync_first && get_sys_bit(priv(caller_ptr)->s_asyn_pending,
+	    priv(sender)->s_id)) {
+		xpp = &sender->p_q_link;
+		continue;
+	}
 
         if (CANRECEIVE(src_e, sender_e, caller_ptr, 0, &sender->p_sendmsg)) {
             int call;
@@ -1190,8 +1134,6 @@ static int mini_receive(struct proc * caller_ptr,
 	    caller_ptr->p_delivermsg = sender->p_sendmsg;
 	    caller_ptr->p_delivermsg.m_source = sender->p_endpoint;
 	    caller_ptr->p_misc_flags |= MF_DELIVERMSG;
-	    kdiag_log('R', sender->p_endpoint, caller_ptr,
-		&caller_ptr->p_delivermsg);	/* KDIAG */
 	    RTS_UNSET(sender, RTS_SENDING);
 
 	    call = (sender->p_misc_flags & MF_REPLY_PEND ? SENDREC : SEND);
@@ -1218,6 +1160,11 @@ static int mini_receive(struct proc * caller_ptr,
 	    goto receive_done;
 	}
 	xpp = &sender->p_q_link;		/* proceed to next */
+    }
+
+    if (sync_first) {
+	sync_first = FALSE;
+	goto check_async;
     }
   }
 
@@ -1408,23 +1355,15 @@ int try_deliver_senda(struct proc *caller_ptr,
 	    (vir_bytes)&table[i].msg, NULL) &&
 	    (!(flags&AMF_NOREPLY) || !(dst_ptr->p_misc_flags&MF_REPLY_PEND))) {
 		/* Destination is indeed waiting for this message. */
-		if (dst_ptr->p_misc_flags & MF_DELIVERMSG)	/* KDIAG */
-			printf("KDIAG senda overwrite %d -> %d type 0x%x\n",
-			    caller_ptr->p_endpoint, dst_ptr->p_endpoint,
-			    tabent.msg.m_type);
 		dst_ptr->p_delivermsg = tabent.msg;
 		dst_ptr->p_delivermsg.m_source = caller_ptr->p_endpoint;
 		dst_ptr->p_misc_flags |= MF_DELIVERMSG;
-		kdiag_log('A', caller_ptr->p_endpoint, dst_ptr,
-		    &tabent.msg);	/* KDIAG */
 		IPC_STATUS_ADD_CALL(dst_ptr, SENDA);
 		RTS_UNSET(dst_ptr, RTS_RECEIVING);
 #if DEBUG_IPC_HOOK
 		hook_ipc_msgrecv(&dst_ptr->p_delivermsg, caller_ptr, dst_ptr);
 #endif
 	} else if (r == OK) {
-		kdiag_log('a', caller_ptr->p_endpoint, dst_ptr,
-		    &tabent.msg);	/* KDIAG */
 		/* Inform receiver that something is pending */
 		set_sys_bit(priv(dst_ptr)->s_asyn_pending, 
 			    priv(caller_ptr)->s_id); 
@@ -1486,11 +1425,17 @@ static int try_async(struct proc * caller_ptr)
   struct priv *privp;
   struct proc *src_ptr;
   sys_map_t *map;
+  static sys_id_t last_src[NR_SYS_PROCS];	/* by receiver */
+  sys_id_t *last = &last_src[priv(caller_ptr)->s_id];
+  int n, start = *last;
 
   map = &priv(caller_ptr)->s_asyn_pending;
 
-  /* Try all privilege structures */
-  for (privp = BEG_PRIV_ADDR; privp < END_PRIV_ADDR; ++privp)  {
+  /* Try all privilege structures, beginning after the last one that had a
+   * message delivered. In a fixed order senders starve: a busy PM would keep
+   * VM's requests from VFS, and thus the page faults that need them. */
+  for (n = 1; n <= NR_SYS_PROCS; n++) {
+	privp = &BEG_PRIV_ADDR[(start + n) % NR_SYS_PROCS];
 	if (privp->s_proc_nr == NONE)
 		continue;
 
@@ -1511,8 +1456,10 @@ static int try_async(struct proc * caller_ptr)
 #endif
 
 	assert(!(caller_ptr->p_misc_flags & MF_DELIVERMSG));
-	if ((r = try_one(ANY, src_ptr, caller_ptr)) == OK)
+	if ((r = try_one(ANY, src_ptr, caller_ptr)) == OK) {
+		*last = privp->s_id;
 		return(r);
+	}
   }
 
   return(ESRCH);
@@ -1592,7 +1539,6 @@ static int try_one(endpoint_t receive_e, struct proc *src_ptr,
 	if (!CANRECEIVE(receive_e, src_e, dst_ptr,
 		table_v + i*sizeof(asynmsg_t) + offsetof(struct asynmsg,msg),
 		NULL)) {
-		kdiag_log('x', src_e, dst_ptr, &tabent.msg);	/* KDIAG */
 		continue;
 	}
 
@@ -1600,17 +1546,11 @@ static int try_one(endpoint_t receive_e, struct proc *src_ptr,
 	 * SENDREC and thus should not satisfy the receiving part of the
 	 * SENDREC. This message is to be delivered later.
 	 */
-	if ((flags & AMF_NOREPLY) && (dst_ptr->p_misc_flags & MF_REPLY_PEND)) {
-		kdiag_log('n', src_e, dst_ptr, &tabent.msg);	/* KDIAG */
+	if ((flags & AMF_NOREPLY) && (dst_ptr->p_misc_flags & MF_REPLY_PEND))
 		continue;
-	}
 
 	/* Destination is ready to receive the message; deliver it */
 	r = OK;
-	if (dst_ptr->p_misc_flags & MF_DELIVERMSG)	/* KDIAG */
-		printf("KDIAG try_one overwrite %d -> %d type 0x%x\n",
-		    src_e, dst_ptr->p_endpoint, tabent.msg.m_type);
-	kdiag_log('T', src_e, dst_ptr, &tabent.msg);	/* KDIAG */
 	dst_ptr->p_delivermsg = tabent.msg;
 	dst_ptr->p_delivermsg.m_source = src_ptr->p_endpoint;
 	dst_ptr->p_misc_flags |= MF_DELIVERMSG;
@@ -1913,6 +1853,16 @@ void dequeue(struct proc *rp)
 	rp->p_accounting.enter_queue = 0;
   }
 
+#ifdef CONFIG_SMP
+  /* A service that age_services() moved up has had its turn once it stops
+   * for any reason other than preemption.
+   */
+  if ((rp->p_misc_flags & MF_AGED) && (rp->p_rts_flags & ~RTS_PREEMPTED)) {
+	rp->p_misc_flags &= ~(MF_AGED | MF_AGE_END);
+	rp->p_priority = aged_base_q[proc_nr(rp) + NR_TASKS];
+  }
+#endif
+
   /* For ps(1), remember when the process was last dequeued. */
   rp->p_dequeued = get_monotonic();
 
@@ -1920,6 +1870,130 @@ void dequeue(struct proc *rp)
   assert(runqueues_ok_local());
 #endif
 }
+
+#ifdef CONFIG_SMP
+/*===========================================================================*
+ *				end_aged_turn				     *
+ *===========================================================================*/
+static void end_aged_turn(struct proc *rp)
+{
+/* The current process returns to its own queue and to competing for the CPU;
+ * switch_to_user() enqueues it again.
+ */
+  RTS_SET(rp, RTS_PREEMPTED);			/* calls dequeue() */
+  rp->p_misc_flags &= ~(MF_AGED | MF_AGE_END);
+  rp->p_priority = aged_base_q[proc_nr(rp) + NR_TASKS];
+}
+
+/*===========================================================================*
+ *				yield_nonpreemptible			     *
+ *===========================================================================*/
+static void yield_nonpreemptible(struct proc *rp)
+{
+/* VM is not preemptible: it may be halfway through a change to page tables.
+ * With clients on other CPUs it may also never run out of requests. It asks for
+ * the next one now, so it is safe to let anybody with a higher priority go
+ * first. A message that was received already is delivered when it runs again.
+ */
+  static u64_t start;		/* of its time slice; there is only one VM */
+  struct proc **rdy_head;
+  u64_t now, slice = ms_2_cpu_time(1) * VM_SLICE_US / 1000;
+  int q;
+
+  read_tsc_64(&now);
+  if (!proc_is_runnable(rp)) {
+	start = now;
+	return;
+  }
+
+  /* VM is above PM and VFS, too. If it only made way for services that waited
+   * for AGE_MS, each step of a call to them would take that long. */
+  if (now - start >= slice) {
+	raise_services(rp, slice, 0);
+	start = now;
+  }
+
+  if (rp->p_misc_flags & MF_AGE_END) {
+	end_aged_turn(rp);
+	return;
+  }
+
+  rdy_head = get_cpu_var(rp->p_cpu, run_q_head);
+  for (q = 0; q < rp->p_priority; q++) {
+	if (rdy_head[q] != NULL) {
+		RTS_SET(rp, RTS_PREEMPTED);	/* calls dequeue() */
+		return;
+	}
+  }
+}
+
+/*===========================================================================*
+ *				age_services				     *
+ *===========================================================================*/
+void age_services(void)
+{
+/* Called from the clock on the BSP, AGE_HZ times per second. All services run
+ * on the BSP, while their clients on the other CPUs can keep PM, VFS and VM
+ * busy without end. (On a single CPU the clients need that CPU too.) Queues
+ * are strict, so the services below those would not run at all: drivers stall,
+ * and RS takes them for dead and restarts them. Move a service that was ready
+ * for AGE_MS without getting the CPU above the others until it blocks (see
+ * dequeue()) or, as it may be a busy one too, until the next call. So busy
+ * services take turns. With two CPUs there are user processes on the BSP as
+ * well; they get a turn after a longer wait.
+ */
+  struct proc *curr = get_cpulocal_var(proc_ptr);
+
+  if ((curr->p_misc_flags & MF_AGED) && proc_is_runnable(curr)) {
+	/* It had its turn. */
+	if (priv(curr)->s_flags & PREEMPTIBLE)
+		end_aged_turn(curr);
+	else
+		curr->p_misc_flags |= MF_AGE_END;
+  }
+
+  raise_services(curr, ms_2_cpu_time(AGE_MS),
+	ms_2_cpu_time(AGE_USER_MS));
+}
+
+/*===========================================================================*
+ *				raise_services				     *
+ *===========================================================================*/
+static void raise_services(const struct proc *curr, u64_t limit,
+	u64_t user_limit)
+{
+/* Raise the services on this CPU that have been ready for 'limit' cycles or longer,
+ * and the user processes for 'user_limit' (0: leave them). */
+  struct proc *rp, *next;
+  struct proc **rdy_head = get_cpulocal_var(run_q_head);
+  u64_t now, wait;
+  int q;
+
+  read_tsc_64(&now);
+
+  for (q = AGE_Q + 1; q < NR_SCHED_QUEUES; q++) {
+	for (rp = rdy_head[q]; rp != NULL; rp = next) {
+		next = rp->p_nextready;
+
+		if (rp == curr)
+			continue;
+		wait = (priv(rp)->s_flags & SYS_PROC) ? limit : user_limit;
+		if (wait == 0)
+			continue;
+		/* Queued by another CPU just now: its TSC may be ahead. */
+		if (now <= rp->p_accounting.enter_queue ||
+		    now - rp->p_accounting.enter_queue < wait)
+			continue;
+
+		RTS_SET(rp, RTS_PREEMPTED);		/* calls dequeue() */
+		aged_base_q[proc_nr(rp) + NR_TASKS] = q;
+		rp->p_misc_flags |= MF_AGED;
+		rp->p_priority = AGE_Q;
+		RTS_UNSET(rp, RTS_PREEMPTED);		/* calls enqueue() */
+	}
+  }
+}
+#endif
 
 /*===========================================================================*
  *				pick_proc				     * 

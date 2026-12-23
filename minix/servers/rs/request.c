@@ -1021,6 +1021,12 @@ message *m_ptr;
                            rp->r_check_tm = now+1;
                            continue;
 		      }
+		      /* Always tell: a restart loses the state of the
+		       * service and all requests to it.
+		       */
+		      printf("RS: %s sent no heartbeat for %lu ticks, "
+			  "restarting it\n", srv_to_string(rp),
+			  (unsigned long)(now - rp->r_alive_tm));
 		      rp->r_flags |= RS_NOPINGREPLY;
                       crash_service(rp); /* simulate crash */
                       if(rp->r_flags & RS_INITIALIZING) {

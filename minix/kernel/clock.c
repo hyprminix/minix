@@ -160,6 +160,12 @@ int timer_int_handler(void)
 		    tmr_has_expired(clock_timers, kclockinfo.uptime))
 			tmrs_exptimers(&clock_timers, kclockinfo.uptime, NULL);
 
+#ifdef CONFIG_SMP
+		if (kclockinfo.uptime %
+		    ((system_hz + AGE_HZ - 1) / AGE_HZ) == 0)
+			age_services();
+#endif
+
 #ifdef DEBUG_SERIAL
 		if (kinfo.do_serial_debug)
 			do_ser_debug();

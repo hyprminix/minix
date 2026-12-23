@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 int max_error = 5;
 #include "common.h"
@@ -298,9 +299,18 @@ test_ids_yield(void)
 	}
 	if (pthread_equal(t[0], t[1])) e(6);
 
-	/* Neither thread has run yet: they only run when this one yields. */
+	/*
+	 * On one CPU neither thread is done yet, and yielding lets them run.
+	 * With more CPUs they may have finished already, or may be starting on
+	 * another CPU: then they only have to run at some point.
+	 */
 	before = yield_turns;
 	if (sched_yield() != 0) e(7);
+	if (sysconf(_SC_NPROCESSORS_ONLN) > 1) {
+		for (i = 0; i < 500 && yield_turns == 0; i++)
+			usleep(10000);
+		before = 0;
+	}
 	if (yield_turns == before) e(8);
 
 	for (i = 0; i < 2; i++) {

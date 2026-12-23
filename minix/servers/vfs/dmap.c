@@ -301,10 +301,12 @@ void dmap_endpt_up(endpoint_t proc_e, int is_blk)
 			bdev_up(major);
 			dp->dmap_recovering = 0;
 		} else {
-			if (dp->dmap_servicing != INVALID_THREAD) {
-				worker = worker_get(dp->dmap_servicing);
-				worker_stop(worker);
-			}
+			/* RS gives the new instance the old endpoint, so the
+			 * exit of the old one does not release anybody. All
+			 * requests to it are lost: end them here.
+			 */
+			worker_stop_by_endpt(proc_e);
+			unsuspend_by_endpt(proc_e);
 			invalidate_filp_by_char_major(major);
 		}
 	}

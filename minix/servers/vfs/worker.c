@@ -600,8 +600,13 @@ void worker_stop_by_endpt(endpoint_t proc_e)
 
   for (i = 0; i < NR_WTHREADS; i++) {
 	worker = &workers[i];
-	if (worker->w_fp != NULL && worker->w_task == proc_e)
-		worker_stop(worker);
+	if (worker->w_fp == NULL || worker->w_task != proc_e) continue;
+
+	/* The reply may be in already, with the thread yet to run. */
+	if (worker->w_drv_sendrec == NULL && worker->w_sendrec == NULL)
+		continue;
+
+	worker_stop(worker);
   }
 }
 
@@ -643,32 +648,4 @@ void worker_set_proc(struct fproc *rfp)
 
   self->w_fp = rfp;
   fp->fp_worker = self;
-}
-
-/* WDUMP (temporary): print the workers and the slots with work. */
-void worker_dump(void)
-{
-  int i;
-  struct worker_thread *w;
-  struct fproc *rfp;
-
-  for (i = 0; i < NR_WTHREADS; i++) {
-	w = &workers[i];
-	printf("WDUMP w%d tid %d slot %d ep %d task %d drv_sr %p sr %p "
-	    "m_in %d\n", i, (int)w->w_tid,
-	    w->w_fp ? (int)(w->w_fp - fproc) : -1,
-	    w->w_fp ? w->w_fp->fp_endpoint : -1, w->w_task,
-	    (void *)w->w_drv_sendrec, (void *)w->w_sendrec,
-	    w->w_m_in.m_type);
-  }
-  for (rfp = &fproc[0]; rfp < &fproc[NR_PROCS]; rfp++)
-	if (rfp->fp_func != NULL || (rfp->fp_flags & (FP_PENDING|FP_PM_WORK))
-	    || rfp->fp_worker != NULL || rfp->fp_blocked_on != 0)
-		printf("WDUMP slot %d ep %d grp %d func %p flags 0x%x worker %d "
-		    "blocked %d msg %d\n", (int)(rfp - fproc), rfp->fp_endpoint,
-		    (int)(rfp->fp_grp - fproc), (void *)rfp->fp_func,
-		    rfp->fp_flags, rfp->fp_worker ?
-		    (int)(rfp->fp_worker - workers) : -1, rfp->fp_blocked_on,
-		    rfp->fp_msg.m_type);
-  printf("WDUMP pending %u busy %u\n", pending, busy);
 }

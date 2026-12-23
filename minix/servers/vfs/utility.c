@@ -136,6 +136,8 @@ int in_group(struct fproc *rfp, gid_t grp)
   return(EINVAL);
 }
 
+#define DATACOPY_TRIES	100	/* before an EFAULT is final */
+
 /*===========================================================================*
  *                              sys_datacopy_wrapper                         *
  *===========================================================================*/
@@ -152,7 +154,7 @@ int sys_datacopy_wrapper(endpoint_t src, vir_bytes srcv,
 	 * This function assumes it's between VFS and a user process,
 	 * and therefore one of the endpoints is SELF (VFS).
 	 */
-	int r;
+	int r, tries;
 	endpoint_t them = NONE;
 	vir_bytes themv = -1;
 	int writable = -1;
@@ -170,10 +172,13 @@ int sys_datacopy_wrapper(endpoint_t src, vir_bytes srcv,
 	assert(writable >= 0);
 	assert(them != SELF);
 
-	if(r == EFAULT) {
-		/* The copy has failed with EFAULT, this means the kernel has
-		 * given up but it might not be a legitimate error. Ask VM.
-		 */
+	/* The copy has failed with EFAULT, this means the kernel has given up
+	 * but it might not be a legitimate error. Ask VM, which reports bad
+	 * addresses itself. Try more than once: a fork by another thread of
+	 * the process makes its pages copy-on-write again, possibly between
+	 * the reply from VM and the copy.
+	 */
+	for (tries = 0; r == EFAULT && tries < DATACOPY_TRIES; tries++) {
 		if((r=vm_vfs_procctl_handlemem(them, themv, len, writable)) != OK) {
 			return r;
 		}

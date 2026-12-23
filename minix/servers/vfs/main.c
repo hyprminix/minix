@@ -42,6 +42,14 @@ static void handle_work(void (*func)(void));
 static int get_work(void);
 static void service_pm(void);
 static int unblock(struct fproc *rfp);
+static void fork_begin(endpoint_t proc_e);
+static void fork_end(endpoint_t proc_e);
+
+/* Forks that still have to copy from a slot, and the exit of that slot, held
+ * back until they have. By slot number; see fork_begin().
+ */
+static unsigned int forks_pending[NR_PROCS];
+static message held_exit[NR_PROCS];	/* m_type 0: none */
 
 /* SEF functions and variables. */
 static void sef_local_startup(void);
@@ -697,6 +705,7 @@ void service_pm_postponed(void)
 	 */
 	assert(fp == &fproc[_ENDPOINT_P(proc_e)]);
 	pm_fork(job_m_in.VFS_PM_PENDPT, proc_e, job_m_in.VFS_PM_CPID);
+	fork_end(job_m_in.VFS_PM_PENDPT);
 	fp->fp_flags |= FP_PM_WORK;	/* pm_fork() reset the flags */
 	m_out.m_type = VFS_PM_FORK_REPLY;
 
@@ -794,6 +803,46 @@ void service_pm_postponed(void)
 }
 
 /*===========================================================================*
+ *				fork_begin				     *
+ *===========================================================================*/
+static void fork_begin(endpoint_t proc_e)
+{
+/* A fork by 'proc_e' is about to wait for a worker thread. Until fork_end(),
+ * neither the forking process (or thread) nor the process it is part of may
+ * exit: with all workers busy, the exit could overtake the fork, which then
+ * had no parent to copy from. The exit is held back here, rather than in a
+ * worker, because the fork may need that worker.
+ */
+  int slot;
+
+  okendpt(proc_e, &slot);
+  forks_pending[slot]++;
+  forks_pending[fproc[slot].fp_grp - fproc]++;
+}
+
+/*===========================================================================*
+ *				fork_end				     *
+ *===========================================================================*/
+static void fork_end(endpoint_t proc_e)
+{
+/* The fork by 'proc_e' is done. Start the exits that waited for it. */
+  int i, slot, slots[2];
+
+  okendpt(proc_e, &slot);
+  slots[0] = slot;
+  slots[1] = (int) (fproc[slot].fp_grp - fproc);
+
+  for (i = 0; i < 2; i++) {
+	assert(forks_pending[slots[i]] > 0);
+	if (--forks_pending[slots[i]] > 0 || held_exit[slots[i]].m_type == 0)
+		continue;
+	worker_start(&fproc[slots[i]], NULL, &held_exit[slots[i]],
+		FALSE /*use_spare*/);
+	held_exit[slots[i]].m_type = 0;
+  }
+}
+
+/*===========================================================================*
  *				service_pm				     *
  *===========================================================================*/
 static void service_pm(void)
@@ -875,6 +924,13 @@ static void service_pm(void)
 
 		rfp = &fproc[slot];
 
+		if ((call_nr == VFS_PM_EXIT || call_nr == VFS_PM_DUMPCORE) &&
+		    forks_pending[slot] > 0) {
+			assert(held_exit[slot].m_type == 0);
+			held_exit[slot] = m_in;
+			return;
+		}
+
 		/* PM requests on behalf of a proc are handled after the
 		 * system call that might be in progress for that proc has
 		 * finished. If the proc is not busy, we start a new thread.
@@ -899,6 +955,7 @@ static void service_pm(void)
 		 * free slot: PM sends nothing else for the child until the
 		 * reply, but may for the parent (a signal, its exit).
 		 */
+		fork_begin(m_in.VFS_PM_PENDPT);
 		worker_start(&fproc[slot], NULL, &m_in, FALSE /*use_spare*/);
 
 		return;

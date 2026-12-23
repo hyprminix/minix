@@ -116,10 +116,26 @@ docker/dev.sh python3 releasetools/x86_boot_smoke.py --obj ../obj.docker.amd64 \
 
 ### Secondary CPU startup
 
-The default kernel uses the 8259 PIC and PIT. With `no_apic=0` it uses the
-local and I/O APICs. A kernel built with `CONFIG_SMP=yes` and a CPU limit
-above one also starts enabled processors listed in the ACPI MADT.
-Add `no_smp=1` to use the APIC on the boot CPU alone.
+The default kernel uses the local and I/O APICs and runs on all enabled
+processors listed in the ACPI MADT, up to eight (`CONFIG_MAX_CPUS`). Without
+an APIC it falls back to the 8259 PIC and PIT and one CPU. Boot variables
+turn parts of this off:
+
+| Variable | Effect |
+|---|---|
+| `no_smp=1` | APIC, boot CPU only |
+| `no_apic=1` | 8259 PIC and PIT, boot CPU only |
+| `smp_sched=0` | starts the other CPUs but leaves them halted (for tests) |
+| `x2apic=0` | xAPIC mode, see below |
+
+All testing so far was in QEMU. If a real machine does not boot, try
+`no_smp=1`, then `no_apic=1`: choose "Edit menu option" in the boot menu and
+add it after `rootdevname=...`. `update_bootcfg` keeps the variables of the
+running system in new menu entries.
+
+`CONFIG_SMP=no` builds the kernel and SCHED for one CPU
+(`minix/kernel/smp.mk` has the defaults). Clean both object directories when
+changing it or the CPU limit.
 
 Under a hypervisor that offers it, the local APICs run in x2APIC mode:
 their registers are MSRs, which are cheaper to emulate than memory-mapped
@@ -130,26 +146,16 @@ where it is off by default because it may need interrupt remapping.
 The boot CPU sends INIT and startup IPIs one processor at a time. A
 trampoline below 1 MB switches each application processor (AP) to long
 mode using a separate page table. Each AP loads a private GDT, TSS,
-kernel stack, double-fault stack and GS base. By default the APs then halt
-with interrupts disabled. In this mode only the boot CPU is available for
-scheduling and the single-CPU userland and boot modules work unchanged.
-
-Build a separate kernel against an existing amd64 release and check its
-APs in QEMU. Start with an empty object directory when changing CPU
-limits or switching between SMP and single-CPU builds.
+kernel stack, double-fault stack and GS base. With `smp_sched=0` the APs then
+halt with interrupts disabled, and only the boot CPU is available for
+scheduling. To check that state in QEMU:
 
 ```sh
-T=$(realpath ../obj.docker.amd64/tooldir.*/bin)
-D="$PWD/.harness/amd64-smp"
-mkdir -p "$D/kernel" "$D/boot"
-docker/dev.sh "$T/nbmake-amd64" -C minix/kernel -j12 \
-    MAKEOBJDIR="$D/kernel" CONFIG_SMP=yes CONFIG_MAX_CPUS=8 dependall
-cp "$D/kernel/kernel" ../obj.docker.amd64/destdir.amd64/boot/minix/.temp/mod* "$D/boot/"
 for n in 2 4; do
     docker/dev.sh ./releasetools/x86_qemu.py --arch amd64 --raw \
-        --bootdir "$D/boot" --kargs no_apic=0 --smp "$n" --check-parked-aps \
+        --kargs smp_sched=0 --smp "$n" --check-parked-aps \
         --cmd 'uname -mp' --expect amd64 --cmd 'cat /proc/cpuinfo' \
-        --log "$D/boot-$n.log" || exit 1
+        --log ".harness/parked-$n.log" || exit 1
 done
 ```
 
@@ -157,10 +163,9 @@ The harness checks the QEMU register dump after login and the guest
 commands. Each AP must be halted in 64-bit kernel mode with interrupts
 off and have its own stack, GS base, GDT and TSS.
 
-### Experimental multiprocess scheduling
+### Multiprocess scheduling
 
-Use `no_apic=0 smp_sched=1` with the matching kernel and services below
-to run processes and threads across CPUs. Once VM installs its page
+Processes and threads run across all CPUs. Once VM installs its page
 table, the APs start local timers and join the scheduler. Kernel work is
 serialized by the big kernel lock. The boot CPU keeps time and runs
 init and system services. SCHED assigns each new ordinary process to the
@@ -185,8 +190,9 @@ QEMU/KVM and four CPUs, against 17 us and 12 us on one CPU:
 
 On AMD, KVM leaves the APIC to the hardware only if the 8253 does not
 re-inject lost ticks: `-global kvm-pit.lost_tick_policy=discard`.
-`x86_qemu.py` passes that when the guest boots with `no_apic=0`. Do not use
-it without the APIC, as the 8253 is the clock then. Most of what remains is
+`x86_qemu.py` passes that unless the guest boots with `no_apic=1`. Do not use
+it without the APIC, as the 8253 is the clock then: that includes kernels
+from before 2026-12-23, which need `no_apic=0` to use the APIC. Most of what remains is
 the halt and wakeup of the idle CPU.
 
 All services run on the boot CPU, and clients on the APs can keep PM, VFS
@@ -213,10 +219,10 @@ before returning. VM completes invalidation before it returns from
 Boot the kernel and VM together. Until VM confirms support by flushing
 its own root, the kernel reports one CPU to SCHED and rejects explicit
 requests to schedule work on secondary CPUs. An older VM therefore
-keeps user processes on the boot CPU. Use a disposable guest for testing
-and keep the default single-CPU boot for normal use.
+keeps user processes on the boot CPU.
 
-Run from the source root after building an amd64 release and disk image.
+To test changes without touching the installed boot modules and disk image,
+run from the source root after building an amd64 release and disk image.
 The helper refreshes the release sysroot's MINIX headers and builds a
 separate kernel and services under `.harness/amd64-smp8`. It embeds the
 new procfs in the memory driver and builds the TLB regression, test110 and
@@ -228,7 +234,7 @@ docker/dev.sh sh releasetools/amd64_smp_build.sh
 D="$PWD/.harness/amd64-smp8"
 for n in 2 4; do
     docker/dev.sh ./releasetools/x86_qemu.py --arch amd64 --payload "$D/payload" \
-        --bootdir "$D/boot" --kargs 'no_apic=0 smp_sched=1' --smp "$n" \
+        --bootdir "$D/boot" --smp "$n" \
         --cmd /mnt/tlb --expect 'SMP TLB passed on APIC' \
         --cmd 'cp /mnt/ld.elf_so /usr/libexec/ld.elf_so.new && mv -f /usr/libexec/ld.elf_so.new /usr/libexec/ld.elf_so' \
         --cmd 'cd /tmp && LD_LIBRARY_PATH=/mnt /mnt/test111' \
@@ -252,9 +258,7 @@ The harness samples QEMU registers before, during and after a group of
 CPU-bound shell jobs. All CPUs must start in interruptible idle, run
 user code with distinct page tables in the same sample (with three or
 more CPUs, all APs; the boot CPU then runs only services), and return to
-interruptible idle. The guest then powers off. To check the parked APs
-with these modules, use the secondary CPU startup command above with
-`D="$PWD/.harness/amd64-smp8"`.
+interruptible idle. The guest then powers off.
 
 ### Modern out-of-tree toolchain
 
@@ -363,9 +367,8 @@ has not been exercised on amd64 yet:
 
 ## Remaining work
 
-* SMP still needs sustained IPI stress testing and full desktop and
-  runtime tests before it can become the default. The pthread regression
-  includes genuine DSO unload/reload. The kernel reads ACPI tables for
+* SMP is untested on real hardware, and the kernel has one big lock. All
+  services share the boot CPU. The kernel reads ACPI tables for
   power-off, processor discovery and interrupt routing. The userland ACPI driver
   remains disabled (`MKACPI=no`).
 * No `syscall`/`sysret` fast path or NX.

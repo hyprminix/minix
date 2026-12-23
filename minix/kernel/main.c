@@ -449,7 +449,11 @@ void cstart(void)
   if(value)
 	config_no_apic = atoi(value);
   else
+#ifdef __x86_64__
+	config_no_apic = 0;
+#else
 	config_no_apic = 1;
+#endif
   value = env_get("apic_timer_x");
   if(value)
 	config_apic_timer_x = atoi(value);

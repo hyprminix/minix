@@ -82,7 +82,7 @@ SRCS+=	do_iopenable.c do_readbios.c do_sdevio.c exception.c i8259.c oxpcie.c \
 
 OBJS.kernel+=	${UNPAGED_OBJS}
 
-.ifdef CONFIG_SMP
+.if ${CONFIG_SMP:Uno} != "no"
 SRCS += arch_smp.c trampoline.S
 .endif
 

@@ -217,7 +217,8 @@ class QemuMinix:
                     "-device", f"{a.nic},netdev=net0"]
         accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
         cmd += ["-accel", accel]
-        if accel == "kvm" and "no_apic=0" in append.split():
+        if (accel == "kvm" and a.arch == "amd64" and
+                "no_apic=1" not in append.split()):
             # KVM on AMD emulates the local APIC in software as long as the
             # 8253 re-injects lost ticks.  MINIX with the APIC uses the 8253
             # for calibration only, so let the hardware (AVIC) do it.
@@ -810,7 +811,7 @@ def main():
     ap.add_argument("--persist", action="store_true",
                     help="write guest changes to the image (default: snapshot)")
     ap.add_argument("--kargs", default="",
-                    help="extra kernel boot variables, e.g. 'no_apic=0' "
+                    help="extra kernel boot variables, e.g. 'no_apic=1' "
                          "(with --diskboot: added to the menu entry the "
                          "harness boots)")
     ap.add_argument("--hang-dump", action="store_true",

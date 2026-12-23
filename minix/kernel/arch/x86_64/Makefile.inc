@@ -89,14 +89,14 @@ OBJS.kernel+=	${UNPAGED_OBJS}
 SRCS+= acpi.c
 CPPFLAGS+= -DUSE_ACPI
 
-# The local and I/O APICs (arch/i386's, ported); used only when booted with
-# no_apic=0 until SMP needs them.
+# The local and I/O APICs (arch/i386's, ported); no_apic=1 boots with the
+# 8259 PIC instead.
 .if ${USE_APIC} != "no"
 SRCS+= apic.c apic_asm.S
 CPPFLAGS+= -DUSE_APIC
 .endif
 
-.ifdef CONFIG_SMP
+.if ${CONFIG_SMP:Uno} != "no"
 .if ${USE_APIC} == "no"
 .error "amd64 SMP requires MKAPIC=yes"
 .endif

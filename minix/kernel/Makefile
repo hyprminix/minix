@@ -1,4 +1,5 @@
 # Makefile for kernel
+.include "smp.mk"
 .include <bsd.own.mk>
 
 PROG=		kernel
@@ -47,7 +48,7 @@ CPPFLAGS+= -I${NETBSDSRCDIR}/minix/include/arch/${MACHINE_ARCH}/include
 CPPFLAGS+= -DPAE=1
 .endif
 
-.ifdef CONFIG_SMP
+.if ${CONFIG_SMP:Uno} != "no"
 SRCS+= smp.c
 .endif
 

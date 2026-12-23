@@ -18,10 +18,9 @@ see the [quick start](https://github.com/hyprminix/hyprminix#quick-start).
 
 > **Status:** a working desktop in QEMU on x86-64: Hyprland with
 > animations and blur (Mesa llvmpipe), terminals, WebKit, git, neovim,
-> Python, Rust and Go programs. The desktop uses one CPU by default.
-> [Experimental SMP](docs/amd64.md#experimental-multiprocess-scheduling)
-> is available in a separate build. Real-hardware graphics and audio
-> are still missing. See the [Roadmap](#roadmap).
+> Python, Rust and Go programs. It uses
+> [all CPUs, up to eight](docs/amd64.md#multiprocess-scheduling).
+> Real-hardware graphics and audio are still missing. See the [Roadmap](#roadmap).
 
 ---
 
@@ -90,7 +89,7 @@ has. Status: ✅ done, 🟡 partial or emulated, ❌ missing.
 | Device discovery (udev) | ✅ | 🟡 `libudev-minix`: the libudev API over a fixed device list; no hotplug |
 | Packages | apt, dnf, … | ✅ `mpkg` with signed repositories |
 | GPU acceleration, real hardware display | ✅ | ❌ QEMU's display only |
-| SMP | ✅ | 🟡 opt-in amd64 scheduling across CPUs for processes and threads |
+| SMP | ✅ | ✅ amd64: processes and threads on up to 8 CPUs, one kernel lock; tested in QEMU |
 | Audio, USB HID, power management | ✅ | ❌ not started |
 
 ---
@@ -120,7 +119,7 @@ before the phase counts as done.
 | 15 | kitty terminal | ✅ |
 | 16 | Go | ✅ |
 | 17 | Package manager (`mpkg`), desktop from packages, the HyprMinix distribution | ✅ |
-| 18 | amd64 SMP | 🟡 cross-CPU TLB invalidation tested in QEMU, desktop and runtime checks pending |
+| 18 | amd64 SMP | ✅ on by default; tested in QEMU only, not on real hardware |
 
 The amd64 (x86-64) port is the main architecture. i386 support stays in
 the tree but is no longer built or tested. Other possible next steps

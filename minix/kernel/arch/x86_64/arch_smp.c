@@ -1,4 +1,4 @@
-/* amd64 application processor startup. Scheduling is opt-in during bring-up. */
+/* amd64 application processor startup. smp_sched=0 parks the processors. */
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
@@ -114,7 +114,7 @@ void smp_init(void)
 	if (config_no_apic || !apic_bsp_init() || config_no_smp)
 		return;
 	value = env_get("smp_sched");
-	schedule_aps = value && atoi(value) == 1;
+	schedule_aps = !value || atoi(value) != 0;
 	count = discover_cpus();
 	if (count == 1)
 		return;

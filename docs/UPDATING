@@ -1,4 +1,14 @@
 20261223:
+	amd64 uses the APIC and all CPUs (up to 8) by default.  Boot with
+	no_smp=1 for one CPU, or with no_apic=1 for the 8259 PIC and the
+	8253 as before; build with CONFIG_SMP=no for a kernel without SMP.
+	Clean the object directories of minix/kernel and
+	minix/servers/sched before an update build, as make does not notice
+	the new flags, and rebuild everything (build.sh release): with an
+	older libpthread, threaded programs hang on several CPUs.
+	Do not use CONFIG_SMP=no with an older tree: it turned SMP on.
+
+20261223:
 	amd64 kernels booted with no_apic=0 under a hypervisor use the
 	local APICs in x2APIC mode; x2apic=0 turns that off. On AMD hosts,
 	give QEMU -global kvm-pit.lost_tick_policy=discard for no_apic=0

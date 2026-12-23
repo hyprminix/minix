@@ -1713,6 +1713,14 @@ uds_recv(struct sock * sock, const struct sockdriver_data * data, size_t len,
 		return r;
 
 	/*
+	 * A zero-size receive call on a stream-type socket succeeds even if
+	 * there is no segment at all, in which case there is no header to
+	 * look at either.
+	 */
+	if (uds->uds_len == 0)
+		return OK;
+
+	/*
 	 * Copy out regular data, if any.  Do this before copying out control
 	 * data, because the latter is harder to undo on failure.  This data
 	 * copy function returns returns OK (0) if we are to return a result of

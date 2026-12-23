@@ -1196,11 +1196,24 @@ sub90c(int type)
 static void
 test90c(void)
 {
+	char c;
 	int fd[2];
 
 	subtest = 4;
 
 	if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) != 0) e(0);
+
+	/*
+	 * Zero-size receive calls on an empty stream socket, both before and
+	 * after there have been any data, used to crash the UDS service.
+	 */
+	c = 'x';
+	if (recv(fd[0], &c, 0, 0) != 0) e(0);
+	if (send(fd[1], &c, 1, 0) != 1) e(0);
+	if (recv(fd[0], &c, 1, 0) != 1) e(0);
+	if (recv(fd[0], &c, 0, 0) != 0) e(0);
+	if (recv(fd[0], &c, 0, MSG_PEEK | MSG_DONTWAIT) != 0) e(0);
+	if (recv(fd[0], &c, 0, MSG_WAITALL) != 0) e(0);
 
 	socklib_producer_consumer(fd);
 

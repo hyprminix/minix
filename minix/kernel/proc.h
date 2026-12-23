@@ -19,6 +19,12 @@
 #include "const.h"
 #include "priv.h"
 
+/* amd64 uses the direct map without per-CPU copy windows. Keep the
+ * exported proc layout independent of the amd64 kernel's CPU limit. */
+#if defined(CONFIG_SMP) && !defined(__x86_64__)
+#define HAVE_SMP_PROC_MASKS
+#endif
+
 struct proc {
   struct stackframe_s p_reg;	/* process' registers saved in stack frame */
   struct segframe p_seg;	/* segment descriptors */
@@ -33,7 +39,7 @@ struct proc {
 				   FIXME remove this */
   struct proc *p_scheduler;	/* who should get out of quantum msg */
   unsigned p_cpu;		/* what CPU is the process running on */
-#ifdef CONFIG_SMP
+#ifdef HAVE_SMP_PROC_MASKS
   bitchunk_t p_cpu_mask[BITMAP_CHUNKS(CONFIG_MAX_CPUS)]; /* what CPUs is the
 							    process allowed to
 							    run on */
@@ -272,6 +278,9 @@ struct proc {
 #define MF_STEP		 0x40000 /* Single-step process */
 #define MF_MSGFAILED	 0x80000
 #define MF_NICED	0x100000 /* user has lowered max process priority */
+#define MF_AGED		0x200000 /* starved service, in a higher queue for now */
+#define MF_ASYN_LAST	0x800000 /* last receive from ANY got an async message */
+#define MF_AGE_END	0x400000 /* its turn there is over at the next receive */
 
 /* Magic process table addresses. */
 #define BEG_PROC_ADDR (&proc[0])

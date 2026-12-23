@@ -300,7 +300,12 @@ void kmain(kinfo_t *local_cbi)
    */
   add_memmap(&kinfo, kinfo.bootstrap_start, kinfo.bootstrap_len);
 
-#ifdef CONFIG_SMP
+#if defined(CONFIG_SMP) && defined(__x86_64__)
+  /* amd64 keeps the BSP on its original stack and can use the APIC
+   * even when secondary CPU startup is disabled. */
+  smp_init();
+  bsp_finish_booting();
+#elif defined(CONFIG_SMP)
   if (config_no_apic) {
 	  DEBUGBASIC(("APIC disabled, disables SMP, using legacy PIC\n"));
 	  smp_single_cpu_fallback();
@@ -444,7 +449,11 @@ void cstart(void)
   if(value)
 	config_no_apic = atoi(value);
   else
+#ifdef __x86_64__
+	config_no_apic = 0;
+#else
 	config_no_apic = 1;
+#endif
   value = env_get("apic_timer_x");
   if(value)
 	config_apic_timer_x = atoi(value);

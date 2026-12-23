@@ -60,6 +60,17 @@ static int try_one(endpoint_t receive_e, struct proc *src_ptr,
 static struct proc * pick_proc(void);
 static void enqueue_head(struct proc *rp);
 
+#ifdef CONFIG_SMP
+static void yield_nonpreemptible(struct proc *rp);
+static void raise_services(const struct proc *curr, u64_t limit,
+	u64_t user_limit);
+#define AGE_Q	1	/* above VM, see system.conf */
+#define AGE_MS	50	/* waiting this long is too long */
+#define AGE_USER_MS 500	/* the same for user processes */
+#define VM_SLICE_US 100	/* time for VM before waiting services go first */
+static char aged_base_q[NR_TASKS + NR_PROCS];	/* own queue if MF_AGED */
+#endif
+
 /* all idles share the same idle_priv structure */
 static struct priv idle_priv;
 
@@ -167,6 +178,15 @@ static void switch_address_space_idle(void)
 	 * This is only a problem if more than 1 cpus are available
 	 */
 	switch_address_space(proc_addr(VM_PROC_NR));
+#ifdef __x86_64__
+	/* An idle CPU uses only the kernel part of VM's address space, so it
+	 * need not take part when VM changes its own mappings: smp_flush_tlb()
+	 * would wake up and wait for every halted CPU, for each change. The
+	 * translations go when this CPU loads the root of a process. If that
+	 * is VM itself, then VM did not run in the meantime.
+	 */
+	get_cpulocal_var(active_cr3) = 0;
+#endif
 #endif
 }
 
@@ -191,10 +211,9 @@ static void idle(void)
 
 #ifdef CONFIG_SMP
 	get_cpulocal_var(cpu_is_idle) = 1;
-	/* we don't need to keep time on APs as it is handled on the BSP */
-	if (cpuid != bsp_cpu_id)
-		stop_local_timer();
-	else
+	/* Keep periodic AP timers running in idle.  Only the BSP keeps wall
+	 * time, and a wakeup must not cancel the AP's current countdown.
+	 */
 #endif
 	{
 		/*
@@ -221,6 +240,12 @@ static void idle(void)
 		interrupts_disable();
 		*v = 0;
 	}
+#endif
+#if defined(CONFIG_SMP) && defined(__x86_64__)
+	/* HLT may resume without going through an interrupt handler. In
+	 * that case we still need to acquire the BKL before scheduling. */
+	if (get_cpulocal_var(cpu_is_idle))
+		context_stop_idle();
 #endif
 	/*
 	 * end of accounting for the idle task does not happen here, the kernel
@@ -454,7 +479,9 @@ check_misc_flags:
 	p = arch_finish_switch_to_user();
 	assert(p->p_cpu_time_left);
 
+#if !defined(CONFIG_SMP) || !defined(__x86_64__)
 	context_stop(proc_addr(KERNEL));
+#endif
 
 	/* If the process isn't the owner of FPU, enable the FPU exception */
 	if (get_cpulocal_var(fpu_owner) != p)
@@ -481,7 +508,11 @@ check_misc_flags:
 #endif
 	
 	restart_local_timer();
-	
+#if defined(CONFIG_SMP) && defined(__x86_64__)
+	/* Keep the lock through the last changes to the process flags. */
+	context_stop(proc_addr(KERNEL));
+#endif
+
 	/*
 	 * restore_user_context() carries out the actual mode switch from kernel
 	 * to userspace. This function does not return
@@ -608,6 +639,11 @@ static int do_sync_ipc(struct proc * caller_ptr, /* who made the call */
   default:
 	result = EBADCALL;			/* illegal system call */
   }
+
+#ifdef CONFIG_SMP
+  if (call_nr == RECEIVE && !(priv(caller_ptr)->s_flags & PREEMPTIBLE))
+	yield_nonpreemptible(caller_ptr);
+#endif
 
   /* Now, return the result of the system call to the caller. */
   return(result);
@@ -991,7 +1027,7 @@ static int mini_receive(struct proc * caller_ptr,
  * is available block the caller.
  */
   register struct proc **xpp;
-  int r, src_id, found, src_proc_nr, src_p;
+  int r, src_id, found, src_proc_nr, src_p, sync_first;
   endpoint_t sender_e;
 
   assert(!(caller_ptr->p_misc_flags & MF_DELIVERMSG));
@@ -1053,8 +1089,15 @@ static int mini_receive(struct proc * caller_ptr,
         }
     }
 
+    /* Asynchronous messages go first, but only every other time: with senders
+     * on other CPUs there may be no end to them (e.g. from PM to VFS), and the
+     * processes in the caller queue would wait forever. */
+    sync_first = (src_e == ANY && (caller_ptr->p_misc_flags & MF_ASYN_LAST));
+    caller_ptr->p_misc_flags &= ~MF_ASYN_LAST;
+
+check_async:
     /* Check for pending asynchronous messages */
-    if (has_pending_asend(caller_ptr, src_p) != NULL_PRIV_ID) {
+    if (!sync_first && has_pending_asend(caller_ptr, src_p) != NULL_PRIV_ID) {
         if (src_p != ANY)
 		r = try_one(src_e, proc_addr(src_p), caller_ptr);
         else
@@ -1062,6 +1105,8 @@ static int mini_receive(struct proc * caller_ptr,
 
 	if (r == OK) {
             IPC_STATUS_ADD_CALL(caller_ptr, SENDA);
+	    if (src_e == ANY)
+		caller_ptr->p_misc_flags |= MF_ASYN_LAST;
             goto receive_done;
         }
     }
@@ -1071,6 +1116,13 @@ static int mini_receive(struct proc * caller_ptr,
     while (*xpp) {
 	struct proc * sender = *xpp;
 	endpoint_t sender_e = sender->p_endpoint;
+
+	/* Keep the messages of one sender in order. */
+	if (sync_first && get_sys_bit(priv(caller_ptr)->s_asyn_pending,
+	    priv(sender)->s_id)) {
+		xpp = &sender->p_q_link;
+		continue;
+	}
 
         if (CANRECEIVE(src_e, sender_e, caller_ptr, 0, &sender->p_sendmsg)) {
             int call;
@@ -1108,6 +1160,11 @@ static int mini_receive(struct proc * caller_ptr,
 	    goto receive_done;
 	}
 	xpp = &sender->p_q_link;		/* proceed to next */
+    }
+
+    if (sync_first) {
+	sync_first = FALSE;
+	goto check_async;
     }
   }
 
@@ -1368,11 +1425,17 @@ static int try_async(struct proc * caller_ptr)
   struct priv *privp;
   struct proc *src_ptr;
   sys_map_t *map;
+  static sys_id_t last_src[NR_SYS_PROCS];	/* by receiver */
+  sys_id_t *last = &last_src[priv(caller_ptr)->s_id];
+  int n, start = *last;
 
   map = &priv(caller_ptr)->s_asyn_pending;
 
-  /* Try all privilege structures */
-  for (privp = BEG_PRIV_ADDR; privp < END_PRIV_ADDR; ++privp)  {
+  /* Try all privilege structures, beginning after the last one that had a
+   * message delivered. In a fixed order senders starve: a busy PM would keep
+   * VM's requests from VFS, and thus the page faults that need them. */
+  for (n = 1; n <= NR_SYS_PROCS; n++) {
+	privp = &BEG_PRIV_ADDR[(start + n) % NR_SYS_PROCS];
 	if (privp->s_proc_nr == NONE)
 		continue;
 
@@ -1393,8 +1456,10 @@ static int try_async(struct proc * caller_ptr)
 #endif
 
 	assert(!(caller_ptr->p_misc_flags & MF_DELIVERMSG));
-	if ((r = try_one(ANY, src_ptr, caller_ptr)) == OK)
+	if ((r = try_one(ANY, src_ptr, caller_ptr)) == OK) {
+		*last = privp->s_id;
 		return(r);
+	}
   }
 
   return(ESRCH);
@@ -1481,7 +1546,7 @@ static int try_one(endpoint_t receive_e, struct proc *src_ptr,
 	 * SENDREC and thus should not satisfy the receiving part of the
 	 * SENDREC. This message is to be delivered later.
 	 */
-	if ((flags & AMF_NOREPLY) && (dst_ptr->p_misc_flags & MF_REPLY_PEND)) 
+	if ((flags & AMF_NOREPLY) && (dst_ptr->p_misc_flags & MF_REPLY_PEND))
 		continue;
 
 	/* Destination is ready to receive the message; deliver it */
@@ -1656,18 +1721,18 @@ void enqueue(
 		  RTS_SET(p, RTS_PREEMPTED); /* calls dequeue() */
   }
 #ifdef CONFIG_SMP
-  /*
-   * if the process was enqueued on a different cpu and the cpu is idle, i.e.
-   * the time is off, we need to wake up that cpu and let it schedule this new
-   * process
-   */
-  else if (get_cpu_var(rp->p_cpu, cpu_is_idle)) {
-	  smp_schedule(rp->p_cpu);
+  else {
+	  /* The remote CPU must check its queue both on wakeup and
+	   * when a higher-priority process becomes runnable. */
+	  struct proc *p = get_cpu_var(rp->p_cpu, proc_ptr);
+	  if (get_cpu_var(rp->p_cpu, cpu_is_idle) ||
+	      (p && p->p_priority > q && (priv(p)->s_flags & PREEMPTIBLE)))
+		  smp_schedule(rp->p_cpu);
   }
 #endif
 
   /* Make note of when this process was added to queue */
-  read_tsc_64(&(get_cpulocal_var(proc_ptr)->p_accounting.enter_queue));
+  read_tsc_64(&rp->p_accounting.enter_queue);
 
 
 #if DEBUG_SANITYCHECKS
@@ -1715,7 +1780,7 @@ static void enqueue_head(struct proc *rp)
   }
 
   /* Make note of when this process was added to queue */
-  read_tsc_64(&(get_cpulocal_var(proc_ptr->p_accounting.enter_queue)));
+  read_tsc_64(&rp->p_accounting.enter_queue);
 
 
   /* Process accounting for scheduling */
@@ -1788,6 +1853,16 @@ void dequeue(struct proc *rp)
 	rp->p_accounting.enter_queue = 0;
   }
 
+#ifdef CONFIG_SMP
+  /* A service that age_services() moved up has had its turn once it stops
+   * for any reason other than preemption.
+   */
+  if ((rp->p_misc_flags & MF_AGED) && (rp->p_rts_flags & ~RTS_PREEMPTED)) {
+	rp->p_misc_flags &= ~(MF_AGED | MF_AGE_END);
+	rp->p_priority = aged_base_q[proc_nr(rp) + NR_TASKS];
+  }
+#endif
+
   /* For ps(1), remember when the process was last dequeued. */
   rp->p_dequeued = get_monotonic();
 
@@ -1795,6 +1870,130 @@ void dequeue(struct proc *rp)
   assert(runqueues_ok_local());
 #endif
 }
+
+#ifdef CONFIG_SMP
+/*===========================================================================*
+ *				end_aged_turn				     *
+ *===========================================================================*/
+static void end_aged_turn(struct proc *rp)
+{
+/* The current process returns to its own queue and to competing for the CPU;
+ * switch_to_user() enqueues it again.
+ */
+  RTS_SET(rp, RTS_PREEMPTED);			/* calls dequeue() */
+  rp->p_misc_flags &= ~(MF_AGED | MF_AGE_END);
+  rp->p_priority = aged_base_q[proc_nr(rp) + NR_TASKS];
+}
+
+/*===========================================================================*
+ *				yield_nonpreemptible			     *
+ *===========================================================================*/
+static void yield_nonpreemptible(struct proc *rp)
+{
+/* VM is not preemptible: it may be halfway through a change to page tables.
+ * With clients on other CPUs it may also never run out of requests. It asks for
+ * the next one now, so it is safe to let anybody with a higher priority go
+ * first. A message that was received already is delivered when it runs again.
+ */
+  static u64_t start;		/* of its time slice; there is only one VM */
+  struct proc **rdy_head;
+  u64_t now, slice = ms_2_cpu_time(1) * VM_SLICE_US / 1000;
+  int q;
+
+  read_tsc_64(&now);
+  if (!proc_is_runnable(rp)) {
+	start = now;
+	return;
+  }
+
+  /* VM is above PM and VFS, too. If it only made way for services that waited
+   * for AGE_MS, each step of a call to them would take that long. */
+  if (now - start >= slice) {
+	raise_services(rp, slice, 0);
+	start = now;
+  }
+
+  if (rp->p_misc_flags & MF_AGE_END) {
+	end_aged_turn(rp);
+	return;
+  }
+
+  rdy_head = get_cpu_var(rp->p_cpu, run_q_head);
+  for (q = 0; q < rp->p_priority; q++) {
+	if (rdy_head[q] != NULL) {
+		RTS_SET(rp, RTS_PREEMPTED);	/* calls dequeue() */
+		return;
+	}
+  }
+}
+
+/*===========================================================================*
+ *				age_services				     *
+ *===========================================================================*/
+void age_services(void)
+{
+/* Called from the clock on the BSP, AGE_HZ times per second. All services run
+ * on the BSP, while their clients on the other CPUs can keep PM, VFS and VM
+ * busy without end. (On a single CPU the clients need that CPU too.) Queues
+ * are strict, so the services below those would not run at all: drivers stall,
+ * and RS takes them for dead and restarts them. Move a service that was ready
+ * for AGE_MS without getting the CPU above the others until it blocks (see
+ * dequeue()) or, as it may be a busy one too, until the next call. So busy
+ * services take turns. With two CPUs there are user processes on the BSP as
+ * well; they get a turn after a longer wait.
+ */
+  struct proc *curr = get_cpulocal_var(proc_ptr);
+
+  if ((curr->p_misc_flags & MF_AGED) && proc_is_runnable(curr)) {
+	/* It had its turn. */
+	if (priv(curr)->s_flags & PREEMPTIBLE)
+		end_aged_turn(curr);
+	else
+		curr->p_misc_flags |= MF_AGE_END;
+  }
+
+  raise_services(curr, ms_2_cpu_time(AGE_MS),
+	ms_2_cpu_time(AGE_USER_MS));
+}
+
+/*===========================================================================*
+ *				raise_services				     *
+ *===========================================================================*/
+static void raise_services(const struct proc *curr, u64_t limit,
+	u64_t user_limit)
+{
+/* Raise the services on this CPU that have been ready for 'limit' cycles or longer,
+ * and the user processes for 'user_limit' (0: leave them). */
+  struct proc *rp, *next;
+  struct proc **rdy_head = get_cpulocal_var(run_q_head);
+  u64_t now, wait;
+  int q;
+
+  read_tsc_64(&now);
+
+  for (q = AGE_Q + 1; q < NR_SCHED_QUEUES; q++) {
+	for (rp = rdy_head[q]; rp != NULL; rp = next) {
+		next = rp->p_nextready;
+
+		if (rp == curr)
+			continue;
+		wait = (priv(rp)->s_flags & SYS_PROC) ? limit : user_limit;
+		if (wait == 0)
+			continue;
+		/* Queued by another CPU just now: its TSC may be ahead. */
+		if (now <= rp->p_accounting.enter_queue ||
+		    now - rp->p_accounting.enter_queue < wait)
+			continue;
+
+		RTS_SET(rp, RTS_PREEMPTED);		/* calls dequeue() */
+		aged_base_q[proc_nr(rp) + NR_TASKS] = q;
+		rp->p_misc_flags |= MF_AGED;
+		rp->p_priority = AGE_Q;
+		RTS_UNSET(rp, RTS_PREEMPTED);		/* calls enqueue() */
+	}
+  }
+}
+#endif
 
 /*===========================================================================*
  *				pick_proc				     * 
@@ -1948,6 +2147,15 @@ void copr_not_available_handler(void)
 	disable_fpu_exception();
 
 	p = get_cpulocal_var(proc_ptr);
+
+	/* On SMP, taking the BKL at entry also serviced this CPU's scheduling
+	 * mailbox, which may have stopped the process (RC_STOP, VM inhibit).
+	 * The requester relies on its saved context, so it must not resume
+	 * here.  Leave the FPU alone; the trap repeats once it runs again, and
+	 * switch_to_user picks another process now.
+	 */
+	if (!proc_is_runnable(p))
+		return;
 
 	/* if FPU is not owned by anyone, do not store anything */
 	local_fpu_owner = get_cpulocal_var_ptr(fpu_owner);

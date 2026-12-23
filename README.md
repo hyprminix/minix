@@ -18,8 +18,9 @@ see the [quick start](https://github.com/hyprminix/hyprminix#quick-start).
 
 > **Status:** a working desktop in QEMU on x86-64: Hyprland with
 > animations and blur (Mesa llvmpipe), terminals, WebKit, git, neovim,
-> Python, Rust and Go programs. No real-hardware graphics, SMP or audio
-> yet. See the [Roadmap](#roadmap).
+> Python, Rust and Go programs. It uses
+> [all CPUs, up to eight](docs/amd64.md#multiprocess-scheduling).
+> Real-hardware graphics and audio are still missing. See the [Roadmap](#roadmap).
 
 ---
 
@@ -75,7 +76,7 @@ has. Status: ✅ done, 🟡 partial or emulated, ❌ missing.
 | Capability | Linux | MINIX (this fork) |
 |---|---|---|
 | Modern toolchains | gcc/clang, Rust, Go | ✅ gcc 13.3 + binutils 2.43 cross toolchain; Rust nightly with std; Go |
-| Threads | 1:1 kernel threads | ✅ kernel threads behind `libpthread`, ELF TLS on amd64; one CPU (no SMP) |
+| Threads | 1:1 kernel threads | ✅ kernel threads behind `libpthread`, ELF TLS on amd64, one CPU per process |
 | `eventfd` / `timerfd` / `signalfd` | kernel | 🟡 libc emulation (socketpair, multiplexed itimer, pipe) |
 | `epoll` | kernel | 🟡 libc emulation over `poll()`; level-triggered only; epoll fds can be polled and nested |
 | POSIX shm + writable `MAP_SHARED` files | ✅ | 🟡 works, including sparse files; changes are not written back to disk |
@@ -88,7 +89,8 @@ has. Status: ✅ done, 🟡 partial or emulated, ❌ missing.
 | Device discovery (udev) | ✅ | 🟡 `libudev-minix`: the libudev API over a fixed device list; no hotplug |
 | Packages | apt, dnf, … | ✅ `mpkg` with signed repositories |
 | GPU acceleration, real hardware display | ✅ | ❌ QEMU's display only |
-| SMP, audio, USB HID, power management | ✅ | ❌ not started |
+| SMP | ✅ | ✅ amd64: processes and threads on up to 8 CPUs, one kernel lock; tested in QEMU |
+| Audio, USB HID, power management | ✅ | ❌ not started |
 
 ---
 
@@ -117,11 +119,12 @@ before the phase counts as done.
 | 15 | kitty terminal | ✅ |
 | 16 | Go | ✅ |
 | 17 | Package manager (`mpkg`), desktop from packages, the HyprMinix distribution | ✅ |
+| 18 | amd64 SMP | ✅ on by default; tested in QEMU only, not on real hardware |
 
-The amd64 (x86-64) port is the main architecture; i386 support stays in
-the tree but is no longer built or tested. Possible next steps: SMP,
-display drivers for real hardware, audio, more ports (Firefox needs
-Rust), and shrinking the patch set.
+The amd64 (x86-64) port is the main architecture. i386 support stays in
+the tree but is no longer built or tested. Other possible next steps
+include display drivers for real hardware, audio, more ports (Firefox
+needs Rust), and shrinking the patch set.
 
 ---
 

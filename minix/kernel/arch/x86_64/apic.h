@@ -98,7 +98,7 @@
 #include "kernel/kernel.h"
 
 EXTERN vir_bytes lapic_addr;
-EXTERN vir_bytes lapic_eoi_addr;
+EXTERN int x2apic_enabled;
 EXTERN int ioapic_enabled;
 EXTERN int bsp_lapic_id;
 
@@ -124,6 +124,7 @@ EXTERN unsigned nioapics;
 
 
 int lapic_enable(unsigned cpu);
+int lapic_enable_in_msr(void);
 void ioapic_unmask_irq(unsigned irq);
 void ioapic_mask_irq(unsigned irq);
 void ioapic_reset_pic(void);
@@ -146,24 +147,21 @@ void apic_idt_init(int reset);
 
 #ifdef CONFIG_SMP
 int apic_send_startup_ipi(unsigned cpu, phys_bytes trampoline);
-int apic_send_init_ipi(unsigned cpu, phys_bytes trampoline);
 unsigned int apicid(void);
 void ioapic_set_id(vir_bytes addr, unsigned int id);
-#else
-int apic_single_cpu_init(void);
 #endif
+int apic_bsp_init(void);
 
 void lapic_set_timer_periodic(const unsigned freq);
 void lapic_set_timer_one_shot(const u32_t value);
 void lapic_stop_timer(void);
-void lapic_restart_timer(void);
 
 void ioapic_set_irq(unsigned irq);
 void apic_irq_handle(int irq);
 void ioapic_unset_irq(unsigned irq);
 
 /* signal the end of interrupt handler to apic */
-#define apic_eoi() do { *((volatile u32_t *) lapic_eoi_addr) = 0; } while(0)
+void apic_eoi(void);
 
 void ioapic_eoi(int irq);
 
@@ -193,10 +191,33 @@ void apic_ipi_halt_intr(void);
 
 #define cpu_feature_apic_on_chip() _cpufeature(_CPUF_I386_APIC_ON_CHIP)
 
-#define lapic_read(what)	(*((volatile u32_t *)((what))))
-#define lapic_write(what, data)	do {			\
-	(*((volatile u32_t *)((what)))) = data;		\
-} while(0)
+/*
+ * Local APIC registers, named by their address in xAPIC mode.  In x2APIC
+ * mode the register at offset N is MSR 0x800 + N / 16 instead.  Exceptions
+ * there: ICR is one 64-bit register (lapic_write_icr), DFR does not exist,
+ * and ID, LDR and the timer's current count cannot be written.
+ */
+#define X2APIC_MSR(what)	(0x800 + (u32_t)(((what) & 0xfff) >> 4))
+#define X2APIC_SELF_IPI		0x83f
+
+static inline u32_t lapic_read(vir_bytes what)
+{
+	u32_t lo, hi;
+
+	if (!x2apic_enabled)
+		return *(volatile u32_t *)what;
+	__asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(X2APIC_MSR(what)));
+	return lo;
+}
+
+static inline void lapic_write(vir_bytes what, u32_t data)
+{
+	if (!x2apic_enabled)
+		*(volatile u32_t *)what = data;
+	else
+		__asm__ volatile("wrmsr" : : "a"(data), "d"(0),
+		    "c"(X2APIC_MSR(what)) : "memory");
+}
 
 #endif /* __ASSEMBLY__ */
 

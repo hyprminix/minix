@@ -72,6 +72,12 @@ static int anon_pagefault(struct vmproc *vmp, struct vir_region *region,
 
 	assert(ph->ph->refcount > 0);
 
+	/* Is the memory ready already, e.g. because another thread had the same
+	 * page fault?
+	 */
+	if(ph->ph->phys != MAP_NONE && (ph->ph->refcount < 2 || !write))
+		return OK;
+
 	if((new_page_cl = alloc_mem(1, allocflags)) == NO_MEM) {
 		printf("anon_pagefault: out of memory\n");
 		return ENOMEM;
@@ -85,11 +91,6 @@ static int anon_pagefault(struct vmproc *vmp, struct vir_region *region,
 
 		return OK;
 	}
-
-	if(ph->ph->refcount < 2 || !write) {
-		/* memory is ready already */
-		return OK;
-	}	
 
         assert(region->flags & VR_WRITABLE);
 

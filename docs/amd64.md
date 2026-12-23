@@ -27,7 +27,8 @@ application gates pass.
   as ELF32 for Multiboot loaders; a 32-bit stub enters long mode.  All
   physical memory is direct-mapped in the kernel half, which replaces the
   i386 temporary mapping windows.  Traps use software interrupts only; PIC
-  and PIT, single CPU.  Contexts that would return to a noncanonical address
+  and PIT by default, with opt-in APIC and multiprocessor scheduling.
+  Contexts that would return to a noncanonical address
   become SIGSEGV; `sigreturn` validates the context before using it.
 * Boot: the 32-bit boot code (`sys/arch/i386/stand`: mbr, bootxx,
   boot_monitor) is built for amd64 too and loads the ELF32 kernel container
@@ -112,6 +113,152 @@ docker/dev.sh ./releasetools/x86_qemu.py --arch amd64 --net --nic rtl8139 \
 docker/dev.sh python3 releasetools/x86_boot_smoke.py --obj ../obj.docker.amd64 \
     --log .harness/amd64-smoke.log
 ```
+
+### Secondary CPU startup
+
+The default kernel uses the local and I/O APICs and runs on all enabled
+processors listed in the ACPI MADT, up to eight (`CONFIG_MAX_CPUS`). Without
+an APIC it falls back to the 8259 PIC and PIT and one CPU. Boot variables
+turn parts of this off:
+
+| Variable | Effect |
+|---|---|
+| `no_smp=1` | APIC, boot CPU only |
+| `no_apic=1` | 8259 PIC and PIT, boot CPU only |
+| `smp_sched=0` | starts the other CPUs but leaves them halted (for tests) |
+| `x2apic=0` | xAPIC mode, see below |
+
+All testing so far was in QEMU. If a real machine does not boot, try
+`no_smp=1`, then `no_apic=1`: choose "Edit menu option" in the boot menu and
+add it after `rootdevname=...`. `update_bootcfg` keeps the variables of the
+running system in new menu entries.
+
+`CONFIG_SMP=no` builds the kernel and SCHED for one CPU
+(`minix/kernel/smp.mk` has the defaults). Clean both object directories when
+changing it or the CPU limit.
+
+Under a hypervisor that offers it, the local APICs run in x2APIC mode:
+their registers are MSRs, which are cheaper to emulate than memory-mapped
+ones. The boot message `Boot cpu apic id 0, x2APIC mode` tells. `x2apic=0`
+keeps them in xAPIC mode, `x2apic=1` asks for x2APIC on real hardware too,
+where it is off by default because it may need interrupt remapping.
+
+The boot CPU sends INIT and startup IPIs one processor at a time. A
+trampoline below 1 MB switches each application processor (AP) to long
+mode using a separate page table. Each AP loads a private GDT, TSS,
+kernel stack, double-fault stack and GS base. With `smp_sched=0` the APs then
+halt with interrupts disabled, and only the boot CPU is available for
+scheduling. To check that state in QEMU:
+
+```sh
+for n in 2 4; do
+    docker/dev.sh ./releasetools/x86_qemu.py --arch amd64 --raw \
+        --kargs smp_sched=0 --smp "$n" --check-parked-aps \
+        --cmd 'uname -mp' --expect amd64 --cmd 'cat /proc/cpuinfo' \
+        --log ".harness/parked-$n.log" || exit 1
+done
+```
+
+The harness checks the QEMU register dump after login and the guest
+commands. Each AP must be halted in 64-bit kernel mode with interrupts
+off and have its own stack, GS base, GDT and TSS.
+
+### Multiprocess scheduling
+
+Processes and threads run across all CPUs. Once VM installs its page
+table, the APs start local timers and join the scheduler. Kernel work is
+serialized by the big kernel lock. The boot CPU keeps time and runs
+init and system services. SCHED assigns each new ordinary process to the
+CPU with the fewest assigned processes. With three or more CPUs it leaves
+the boot CPU to the services: a user process there runs only when PM, VFS
+and the drivers are idle, and a busy client on an AP can keep them busy
+indefinitely. With two CPUs it uses both. SCHED keeps the assignment across
+time slices and priority changes. Idle APs keep their local timers periodic
+and halt with interrupts enabled. A scheduling IPI wakes them when work arrives.
+
+Every cross-CPU wakeup costs an IPI, and under a hypervisor a local APIC
+access is a VM exit unless the hardware virtualizes the APIC. The kernel
+therefore sends an IPI with one MSR write (two register writes in xAPIC
+mode). Round trips between processes on two APs, on a Ryzen 9900X with
+QEMU/KVM and four CPUs, against 17 us and 12 us on one CPU:
+
+| Local APIC | pipe | signal |
+|---|---|---|
+| xAPIC, emulated | 94 us | 171 us |
+| x2APIC, emulated | 60 us | 97 us |
+| either mode, hardware (AVIC) | 33 us | 39 us |
+
+On AMD, KVM leaves the APIC to the hardware only if the 8253 does not
+re-inject lost ticks: `-global kvm-pit.lost_tick_policy=discard`.
+`x86_qemu.py` passes that unless the guest boots with `no_apic=1`. Do not use
+it without the APIC, as the 8253 is the clock then: that includes kernels
+from before 2026-12-23, which need `no_apic=0` to use the APIC. Most of what remains is
+the halt and wakeup of the idle CPU.
+
+All services run on the boot CPU, and clients on the APs can keep PM, VFS
+and VM busy without a pause. The SMP kernel keeps that from starving
+anybody. A service that has been ready for 50 ms without running moves
+above VM until it blocks, or for one such period at most; user processes
+on the boot CPU (with two CPUs) do so after 500 ms. VM is not preemptible,
+but lets waiting services go first between two requests once it has worked
+for 100 us. A receive from ANY takes asynchronous messages from their
+senders in turn, and alternates them with the queue of blocked senders.
+Without these rules RS restarts drivers that never got to answer its
+heartbeat request, and page faults that need VFS wait forever.
+
+An idle CPU has the page table of VM loaded, but takes no part in
+invalidations for it: it only uses the kernel part.
+
+Threads can share a page table across CPUs. When VM changes access
+rights or replaces a present mapping, it asks the kernel to invalidate
+translations for that page table. The kernel tracks the physical root
+loaded in CR3 on each CPU and waits for each affected CPU to reload CR3
+before returning. VM completes invalidation before it returns from
+`mprotect` or releases unmapped frames for reuse.
+
+Boot the kernel and VM together. Until VM confirms support by flushing
+its own root, the kernel reports one CPU to SCHED and rejects explicit
+requests to schedule work on secondary CPUs. An older VM therefore
+keeps user processes on the boot CPU.
+
+To test changes without touching the installed boot modules and disk image,
+run from the source root after building an amd64 release and disk image.
+The helper refreshes the release sysroot's MINIX headers and builds a
+separate kernel and services under `.harness/amd64-smp8`. It embeds the
+new procfs in the memory driver and builds the TLB regression, test110 and
+test111 as guest programs. The payload also carries the matching libpthread
+and rtld. The installed boot modules and disk image stay intact.
+
+```sh
+docker/dev.sh sh releasetools/amd64_smp_build.sh
+D="$PWD/.harness/amd64-smp8"
+for n in 2 4; do
+    docker/dev.sh ./releasetools/x86_qemu.py --arch amd64 --payload "$D/payload" \
+        --bootdir "$D/boot" --smp "$n" \
+        --cmd /mnt/tlb --expect 'SMP TLB passed on APIC' \
+        --cmd 'cp /mnt/ld.elf_so /usr/libexec/ld.elf_so.new && mv -f /usr/libexec/ld.elf_so.new /usr/libexec/ld.elf_so' \
+        --cmd 'cd /tmp && LD_LIBRARY_PATH=/mnt /mnt/test111' \
+        --expect 'Test 111 ok' \
+        --cmd 'sysctl hw.ncpu hw.ncpuonline kern.cp_time' \
+        --expect "hw.ncpu = $n" --expect "hw.ncpuonline = $n" \
+        --cmd 'cat /proc/cpuinfo' --cmd 'ps -axo pid,cpuid,comm' \
+        --check-smp --timeout 160 --log "$D/schedule-$n.log" || exit 1
+done
+```
+
+The TLB test primes a writable mapping on an AP. A thread on another
+CPU asks VM, on the boot CPU, to change the mapping. The test checks the fault address and page
+contents for read-only and inaccessible mappings, then checks fixed
+remapping and fork copy-on-write isolation. Before test111, the command
+atomically renames the rebuilt rtld into the disposable root snapshot;
+`LD_LIBRARY_PATH=/mnt` selects the rebuilt libpthread. The base image is
+not modified.
+
+The harness samples QEMU registers before, during and after a group of
+CPU-bound shell jobs. All CPUs must start in interruptible idle, run
+user code with distinct page tables in the same sample (with three or
+more CPUs, all APs; the boot CPU then runs only services), and return to
+interruptible idle. The guest then powers off.
 
 ### Modern out-of-tree toolchain
 
@@ -220,9 +367,11 @@ has not been exercised on amd64 yet:
 
 ## Remaining work
 
-* No `syscall`/`sysret` fast path, APIC, SMP, NX.  ACPI: only the
-  kernel's table reader (`arch/x86_64/acpi.c`, through the direct map), for
-  power-off; `MKACPI` stays `no` (no userland ACPI driver or APIC routing).
+* SMP is untested on real hardware, and the kernel has one big lock. All
+  services share the boot CPU. The kernel reads ACPI tables for
+  power-off, processor discovery and interrupt routing. The userland ACPI driver
+  remains disabled (`MKACPI=no`).
+* No `syscall`/`sysret` fast path or NX.
 * Memory above 4GB: drivers that DMA from static buffers obtained with
   `sys_umap` rather than `alloc_contig` (dec21140A, fxp, audio) are not
   built for amd64 and would need care; ATAPI transfers to buffers above

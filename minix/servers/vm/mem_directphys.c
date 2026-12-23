@@ -53,7 +53,11 @@ static int phys_pagefault(struct vmproc *vmp, struct vir_region *region,
 {
 	phys_bytes arg = region->param.phys, phmem;
 	assert(arg != MAP_NONE);
-	assert(ph->ph->phys == MAP_NONE);
+
+	/* Two threads can read the same page at once, on different CPUs. */
+	if(ph->ph->phys != MAP_NONE)
+		return OK;
+
 	phmem = arg + ph->offset;
 	assert(phmem != MAP_NONE);
 	ph->ph->phys = phmem;

@@ -82,9 +82,17 @@ advance(struct vnode *dirp, struct lookup *resolve, struct fproc *rfp)
 		 * normal, because the putnode resulted in a use count of 1 in
 		 * the FS. Other data is still valid, because the vnode was
 		 * marked as pending lock, so get_free_vnode hasn't
-		 * reinitialized the vnode yet. */
+		 * reinitialized the vnode yet. The exception is the inode
+		 * that a FIFO is mapped to: the lookup took no reference on
+		 * it, so it is gone, and PFS may use its number for another
+		 * pipe by now. Opening the FIFO maps it again. */
 		vp->v_fs_count = 1;
-		if (vp->v_mapfs_e != NONE) vp->v_mapfs_count = 1;
+		if (vp->v_mapfs_e != NONE) {
+			vp->v_mapfs_e = NONE;
+			vp->v_mapinode_nr = 0;
+			vp->v_mapfs_count = 0;
+			vp->v_size = res.fsize;
+		}
 	} else {
 		vp->v_fs_count++;	/* We got a reference from the FS */
 	}

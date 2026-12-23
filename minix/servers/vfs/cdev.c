@@ -166,6 +166,7 @@ cdev_opcl(int op, dev_t dev, int fd, int flags)
 	assert(op == CDEV_OPEN || op == CDEV_CLOSE);
 	assert(fd != -1 || op == CDEV_CLOSE);
 
+retry:
 	/* Determine task dmap. */
 	if ((dp = cdev_get(dev, &minor_dev)) == NULL)
 		return ENXIO;
@@ -218,6 +219,18 @@ cdev_opcl(int op, dev_t dev, int fd, int flags)
 
 	self->w_task = NONE;
 	assert(self->w_drv_sendrec == NULL);
+
+	/*
+	 * If the driver died or was restarted, the request is gone and there is
+	 * no reply.  An open can simply be sent to the new instance (if there
+	 * is none, the lookup above fails).  The new instance knows nothing
+	 * about earlier opens, so there is nothing left to close.
+	 */
+	if (dev_mess.m_type == EIO) {
+		if (op == CDEV_OPEN)
+			goto retry;
+		return EIO;
+	}
 
 	/* Process the reply. */
 	r = dev_mess.m_lchardriver_vfs_reply.status;
@@ -487,6 +500,9 @@ cdev_cancel(dev_t dev, endpoint_t endpt __unused, cp_grant_id_t grant)
 	/* Clean up. */
 	if (GRANT_VALID(grant))
 		(void)cpf_revoke(grant);
+
+	if (dev_mess.m_type == EIO)	/* the driver died */
+		return EIO;
 
 	/* Return the result.  Note that the request may have completed. */
 	r = dev_mess.m_lchardriver_vfs_reply.status;

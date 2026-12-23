@@ -68,6 +68,10 @@ void vm_suspend(struct proc *caller, const struct proc *target,
         const int writeflag);
 void enqueue(struct proc *rp);
 void dequeue(struct proc *rp);
+#ifdef CONFIG_SMP
+#define AGE_HZ	20	/* calls of age_services() per second */
+void age_services(void);
+#endif
 void switch_to_user(void);
 void arch_proc_reset(struct proc *rp);
 void arch_proc_setcontext(struct proc *rp, struct stackframe_s *state,

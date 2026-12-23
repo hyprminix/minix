@@ -11,11 +11,11 @@
  */
 #include <assert.h>
 
+#include <stdlib.h>
 #include <unistd.h>
 #include <minix/portio.h>
 
 #include <minix/syslib.h>
-#include <machine/cmos.h>
 
 #include <minix/u64.h>
 
@@ -86,7 +86,7 @@
 #define APIC_ICR_LEVEL_DEASSERT		(0 << 14)
 
 #define APIC_ICR_TRIGGER		(1 << 15)
-#define APIC_ICR_TM_LEVEL		IS_CLEAR(APIC_ICR_TRIGGER)
+#define APIC_ICR_TM_LEVEL		IS_SET(APIC_ICR_TRIGGER)
 #define APIC_ICR_TM_EDGE		IS_CLEAR(APIC_ICR_TRIGGER)
 
 #define APIC_ICR_INT_MASK		(1 << 16)
@@ -98,6 +98,7 @@
 
 #define IA32_APIC_BASE	0x1b
 #define IA32_APIC_BASE_ENABLE_BIT	11
+#define IA32_APIC_BASE_X2APIC_BIT	10
 
 /* FIXME we should spread the irqs across as many priority levels as possible
  * due to buggy hw */
@@ -140,19 +141,13 @@ static struct irq io_apic_irq[NR_IRQ_VECTORS];
 #include "kernel/spinlock.h"
 
 
-#define lapic_write_icr1(val)	lapic_write(LAPIC_ICR1, val)
-#define lapic_write_icr2(val)	lapic_write(LAPIC_ICR2, val)
-
-#define lapic_read_icr1(x)	lapic_read(LAPIC_ICR1)
-#define lapic_read_icr2(x)	lapic_read(LAPIC_ICR2)
-
 #define is_boot_apic(apicid)	((apicid) == bsp_lapic_id)
 
 #define VERBOSE_APIC(x) x
 
 int ioapic_enabled;
 vir_bytes lapic_addr;
-vir_bytes lapic_eoi_addr;
+int x2apic_enabled;	/* the local APICs are used through MSRs */
 int bsp_lapic_id;
 
 static volatile unsigned probe_ticks;
@@ -378,6 +373,10 @@ void ioapic_disable_all(void)
  */
 static void lapic_self_ipi(unsigned vector)
 {
+	if (x2apic_enabled) {
+		ia32_msr_write(X2APIC_SELF_IPI, 0, vector & APIC_ICR_VECTOR);
+		return;
+	}
 	while (lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING)
 		arch_pause();
 	lapic_write(LAPIC_ICR1, APIC_ICR_DEST_SELF | APIC_ICR_DM_FIXED |
@@ -454,8 +453,32 @@ void ioapic_mask_irq(unsigned irq)
 
 unsigned int apicid(void)
 {
-	return lapic_read(LAPIC_ID) >> 24;
+	u32_t id = lapic_read(LAPIC_ID);
+
+	return x2apic_enabled ? id : id >> 24;
 }
+
+void apic_eoi(void)
+{
+	lapic_write(LAPIC_EOI, 0);
+}
+
+#ifdef CONFIG_SMP
+/* Send an interprocessor interrupt: the command, and the APIC ID it goes to
+ * unless it uses a destination shorthand. */
+static void lapic_write_icr(u32_t dest, u32_t command)
+{
+	if (x2apic_enabled) {
+		/* Unlike an uncached write, this one does not wait for
+		 * earlier stores, which the other CPU is about to read. */
+		__asm__ volatile("mfence; lfence" : : : "memory");
+		ia32_msr_write(X2APIC_MSR(LAPIC_ICR1), dest, command);
+	} else {
+		lapic_write(LAPIC_ICR2, dest << 24);
+		lapic_write(LAPIC_ICR1, command);
+	}
+}
+#endif
 
 static int calib_clk_handler(irq_hook_t * UNUSED(hook))
 {
@@ -505,10 +528,6 @@ static void apic_calibrate_clocks(unsigned cpu)
 	 * */
 	val = 0xffffffff;
 	lapic_write (LAPIC_TIMER_ICR, val);
-
-	/* Set Current count register */
-	val = 0;
-	lapic_write (LAPIC_TIMER_CCR, val);
 
 	lvtt = lapic_read(LAPIC_TIMER_DCR) & ~0x0b;
 	 /* Set Divide configuration register to 1 */
@@ -586,14 +605,13 @@ void lapic_set_timer_one_shot(const u32_t usec)
 
 	ticks_per_us = (lapic_bus_freq[cpu] / 1000000) * config_apic_timer_x;
 
-	lapic_write(LAPIC_TIMER_ICR, usec * ticks_per_us);
-
 	lvtt = APIC_TDCR_1;
 	lapic_write(LAPIC_TIMER_DCR, lvtt);
 
-	/* configure timer as one-shot */
-	lvtt = APIC_TIMER_INT_VECTOR;
+	/* Polled boot delays must not leave a timer IRQ pending. */
+	lvtt = APIC_TIMER_INT_VECTOR | APIC_LVTT_MASK;
 	lapic_write(LAPIC_LVTTR, lvtt);
+	lapic_write(LAPIC_TIMER_ICR, usec * ticks_per_us);
 }
 
 void lapic_set_timer_periodic(const unsigned freq)
@@ -620,16 +638,8 @@ void lapic_stop_timer(void)
 	u32_t lvtt;
 	lvtt = lapic_read(LAPIC_LVTTR);
 	lapic_write(LAPIC_LVTTR, lvtt | APIC_LVTT_MASK);
-	/* zero the current counter so it can be restarted again */
+	/* this also zeroes the current counter so it can be restarted again */
 	lapic_write(LAPIC_TIMER_ICR, 0);
-	lapic_write(LAPIC_TIMER_CCR, 0);
-}
-
-void lapic_restart_timer(void)
-{
-	/* restart the timer only if the counter reached zero, i.e. expired */
-	if (lapic_read(LAPIC_TIMER_CCR) == 0)
-		lapic_set_timer_one_shot(1000000/system_hz);
 }
 
 void lapic_microsec_sleep(unsigned count)
@@ -652,7 +662,8 @@ static int lapic_disable_in_msr(void)
 
 	ia32_msr_read(IA32_APIC_BASE, &msr_hi, &msr_lo);
 
-	msr_lo &= ~(1 << IA32_APIC_BASE_ENABLE_BIT);
+	msr_lo &= ~((1 << IA32_APIC_BASE_ENABLE_BIT) |
+	    (1 << IA32_APIC_BASE_X2APIC_BIT));
 	ia32_msr_write(IA32_APIC_BASE, msr_hi, msr_lo);
 
 	return 1;
@@ -696,7 +707,32 @@ void lapic_disable(void)
 #endif /* CONFIG_SMP */
 }
 
-static int lapic_enable_in_msr(void)
+/*
+ * Decide on the boot CPU whether to use x2APIC mode.  Under a hypervisor
+ * each access to a memory-mapped register is an emulated instruction; an
+ * MSR write is far cheaper.  Real hardware gains little, and may need
+ * interrupt remapping in this mode, so there it takes x2apic=1.  Firmware
+ * that turned the mode on already leaves no choice.
+ */
+static void x2apic_detect(void)
+{
+	u32_t eax = 1, ebx = 0, ecx = 0, edx = 0, hi, lo;
+	const char *value;
+
+	_cpuid(&eax, &ebx, &ecx, &edx);
+	if (!(ecx & (1 << 21)))
+		return;
+	ia32_msr_read(IA32_APIC_BASE, &hi, &lo);
+	if (lo & (1 << IA32_APIC_BASE_X2APIC_BIT))
+		x2apic_enabled = 1;
+	else if ((value = env_get("x2apic")) != NULL)
+		x2apic_enabled = atoi(value) != 0;
+	else
+		x2apic_enabled = (ecx >> 31) & 1;	/* hypervisor */
+}
+
+/* Turn on this CPU's local APIC, in the mode the boot CPU chose. */
+int lapic_enable_in_msr(void)
 {
 	u32_t msr_hi, msr_lo;
 
@@ -721,6 +757,11 @@ static int lapic_enable_in_msr(void)
 
 	msr_lo |= (1 << IA32_APIC_BASE_ENABLE_BIT);
 	ia32_msr_write(IA32_APIC_BASE, msr_hi, msr_lo);
+	if (x2apic_enabled) {
+		/* only possible from the enabled state */
+		msr_lo |= (1 << IA32_APIC_BASE_X2APIC_BIT);
+		ia32_msr_write(IA32_APIC_BASE, msr_hi, msr_lo);
+	}
 
 	return 1;
 }
@@ -732,7 +773,8 @@ int lapic_enable(unsigned cpu)
 	if (!lapic_addr)
 		return 0;
 
-	cpu_has_tsc = _cpufeature(_CPUF_I386_TSC);
+	if (cpu_is_bsp(cpu))
+		cpu_has_tsc = _cpufeature(_CPUF_I386_TSC);
 	if (!cpu_has_tsc) {
 		printf("CPU lacks timestamp counter, "
 			"cannot calibrate LAPIC timer\n");
@@ -745,7 +787,6 @@ int lapic_enable(unsigned cpu)
 	/* set the highest priority for ever */
 	lapic_write(LAPIC_TPR, 0x0);
 
-	lapic_eoi_addr = LAPIC_EOI;
 	/* clear error state register. */
 	val = lapic_errstatus ();
 
@@ -758,14 +799,21 @@ int lapic_enable(unsigned cpu)
 
 	apic_eoi();
 
-	/* Program Logical Destination Register. */
-	val = lapic_read(LAPIC_LDR) & ~0xFF000000;
-	val |= (cpu & 0xFF) << 24;
-	lapic_write(LAPIC_LDR, val);
+	if (!x2apic_enabled) {
+		/* Program Logical Destination Register: one bit per CPU in
+		 * flat mode.  The kernel does not use logical destinations,
+		 * but KVM stops using the hardware's APIC virtualization
+		 * when the IDs of two CPUs overlap.
+		 */
+		val = lapic_read(LAPIC_LDR) & ~0xFF000000;
+		if (cpu < 8)
+			val |= 1U << (24 + cpu);
+		lapic_write(LAPIC_LDR, val);
 
-	/* Program Destination Format Register for Flat mode. */
-	val = lapic_read(LAPIC_DFR) | 0xF0000000;
-	lapic_write (LAPIC_DFR, val);
+		/* Program Destination Format Register for Flat mode. */
+		val = lapic_read(LAPIC_DFR) | 0xF0000000;
+		lapic_write (LAPIC_DFR, val);
+	}
 
 	val = lapic_read (LAPIC_LVTER) & 0xFFFFFF00;
 	lapic_write (LAPIC_LVTER, val);
@@ -790,8 +838,15 @@ int lapic_enable(unsigned cpu)
 	(void) lapic_read (LAPIC_SIVR);
 	apic_eoi();
 
-	apic_calibrate_clocks(cpu);
-	BOOT_VERBOSE(printf("APIC timer calibrated\n"));
+	/* Only the BSP owns the PIT. APs use the same bus clock. */
+	if (cpu_is_bsp(cpu)) {
+		apic_calibrate_clocks(cpu);
+		BOOT_VERBOSE(printf("APIC timer calibrated\n"));
+	}
+#ifdef CONFIG_SMP
+	else
+		lapic_bus_freq[cpu] = lapic_bus_freq[bsp_cpu_id];
+#endif
 
 	return 1;
 }
@@ -1076,36 +1131,37 @@ int detect_ioapics(void)
 
 void apic_send_ipi(unsigned vector, unsigned cpu, int type)
 {
-	u32_t icr1, icr2;
+	u32_t icr;
 
 	if (ncpus == 1)
 		/* no need of sending an IPI */
 		return;
 
-	while (lapic_read_icr1() & APIC_ICR_DELIVERY_PENDING) 
-		arch_pause();
+	if (type == APIC_IPI_DEST && (cpu >= ncpus || !cpu_is_ready(cpu)))
+		panic("SMP: invalid IPI destination %u", cpu);
 
-	icr1 = lapic_read_icr1() & 0xFFF0F800;
-	icr2 = lapic_read_icr2() & 0xFFFFFF;
+	/* Every local APIC access can be a VM exit under a hypervisor, and an
+	 * IPI is sent on most cross-CPU wakeups. So write just the command
+	 * (in xAPIC mode, its two halves). Modern CPUs accept a new command
+	 * at once (the delivery status bit is gone on P6 family and later
+	 * local APICs, and always idle when emulated), and the reserved bits
+	 * below the destination field may be written as zero.
+	 */
+	icr = APIC_ICR_DM_FIXED | APIC_ICR_LEVEL_ASSERT | vector;
 
 	switch (type) {
 		case APIC_IPI_DEST:
-			if (!cpu_is_ready(cpu))
-				return;
-			lapic_write_icr2(icr2 |	(cpuid2apicid[cpu] << 24));
-			lapic_write_icr1(icr1 |	APIC_ICR_DEST_FIELD | vector);
+			lapic_write_icr(cpuid2apicid[cpu],
+			    icr | APIC_ICR_DEST_FIELD);
 			break;
 		case APIC_IPI_SELF:
-			lapic_write_icr2(icr2);
-			lapic_write_icr1(icr1 |	APIC_ICR_DEST_SELF | vector);
+			lapic_write_icr(0, icr | APIC_ICR_DEST_SELF);
 			break;
 		case APIC_IPI_TO_ALL_BUT_SELF:
-			lapic_write_icr2(icr2);
-			lapic_write_icr1(icr1 |	APIC_ICR_DEST_ALL_BUT_SELF | vector);
+			lapic_write_icr(0, icr | APIC_ICR_DEST_ALL_BUT_SELF);
 			break;
 		case APIC_IPI_TO_ALL:
-			lapic_write_icr2(icr2);
-			lapic_write_icr1(icr1 |	APIC_ICR_DEST_ALL | vector);
+			lapic_write_icr(0, icr | APIC_ICR_DEST_ALL);
 			break;
 		default:
 			printf("WARNING : unknown send ipi type request\n");
@@ -1113,127 +1169,34 @@ void apic_send_ipi(unsigned vector, unsigned cpu, int type)
 
 }
 
-int apic_send_startup_ipi(unsigned cpu, phys_bytes trampoline)
+/* Integrated local APICs use INIT followed by two startup IPIs. There is no
+ * need to modify the BIOS warm reset vector or CMOS shutdown code. */
+static int send_boot_ipi(unsigned cpu, u32_t command, unsigned delay)
 {
-	int timeout;
-	u32_t errstatus = 0;
-	int i;
+	unsigned timeout;
 
-	/* INIT-SIPI-SIPI sequence */
-
-	for (i = 0; i < 2; i++) {
-		u32_t val;
-		
-		/* clear err status */
-		lapic_errstatus();
-
-		/* set target pe */
-		val = lapic_read(LAPIC_ICR2) & 0xFFFFFF;
-		val |= cpuid2apicid[cpu] << 24;
-		lapic_write(LAPIC_ICR2, val);
-
-		/* send SIPI */
-		val = lapic_read(LAPIC_ICR1) & 0xFFF32000;
-		val |= APIC_ICR_LEVEL_ASSERT |APIC_ICR_DM_STARTUP;
-		val |= (((u32_t)trampoline >> 12)&0xff);
-		lapic_write(LAPIC_ICR1, val);
-
-		timeout = 1000;
-
-		/* wait for 200 micro-seconds*/
-		lapic_microsec_sleep (200);
-		errstatus = 0;
-
-		while ((lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING) &&
-				!errstatus) {
-			errstatus = lapic_errstatus();
-			timeout--;
-			if (!timeout) break;
-		}
-
-		/* skip this one and continue with another cpu */
-		if (errstatus)
-			return -1;
+	(void)lapic_errstatus();
+	lapic_write_icr(cpuid2apicid[cpu], command);
+	lapic_microsec_sleep(delay);
+	for (timeout = 1000; timeout > 0; timeout--) {
+		if (!(lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING))
+			return lapic_errstatus() ? -1 : 0;
+		arch_pause();
 	}
-
-	return 0;
+	return -1;
 }
 
-int apic_send_init_ipi(unsigned cpu, phys_bytes trampoline) 
+int apic_send_startup_ipi(unsigned cpu, phys_bytes trampoline)
 {
-	u32_t ptr, errstatus = 0;
-	int timeout;
+	u32_t sipi = APIC_ICR_DM_STARTUP | APIC_ICR_LEVEL_ASSERT |
+	    (u32_t)(trampoline >> 12);
 
-	/* set the warm reset vector */
-	ptr = (u32_t)(trampoline & 0xF);
-	*(volatile u16_t *) PHYS_TO_DMAP(0x467) = (u16_t) ptr;
-	ptr = (u32_t)(trampoline >> 4);
-	*(volatile u16_t *) PHYS_TO_DMAP(0x469) = (u16_t) ptr;
-
-	/* set shutdown code */
-	outb (RTC_INDEX, 0xF);
-	outb (RTC_IO, 0xA);
-
-	/* clear error state register. */
-	(void) lapic_errstatus();
-
-	/* assert INIT IPI , No Shorthand, destination mode : physical */
-	lapic_write(LAPIC_ICR2, (lapic_read (LAPIC_ICR2) & 0xFFFFFF) |
-					(cpuid2apicid[cpu] << 24));
-	lapic_write(LAPIC_ICR1, (lapic_read (LAPIC_ICR1) & 0xFFF32000) |
-		APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL | APIC_ICR_LEVEL_ASSERT);
-
-	timeout = 1000;
-
-	/* sleep for 200 micro-seconds */
-	lapic_microsec_sleep(200);
-
-	errstatus = 0;
-
-	while ((lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING) && !errstatus) {
-		errstatus = lapic_errstatus();
-		timeout--;
-		if (!timeout) break;
-	}
-
-	if (errstatus) 
-		return -1; /* to continue with a new processor */
-
-	/* clear error state register. */
-	lapic_errstatus();
-
-	/* deassert INIT IPI , No Shorthand, destination mode : physical */
-	lapic_write(LAPIC_ICR2, (lapic_read (LAPIC_ICR2) & 0xFFFFFF) |
-					(cpuid2apicid[cpu] << 24));
-	lapic_write(LAPIC_ICR1, (lapic_read (LAPIC_ICR1) & 0xFFF32000) |
-		APIC_ICR_DEST_ALL | APIC_ICR_TM_LEVEL);
-
-	timeout = 1000;
-	errstatus = 0;
-
-	/* sleep for 200 micro-seconds */
-	lapic_microsec_sleep(200);
-
-	while ((lapic_read(LAPIC_ICR1)&APIC_ICR_DELIVERY_PENDING) && !errstatus) {
-		errstatus = lapic_errstatus();
-		timeout--;
-		if(!timeout) break;
-	}
-
-	if (errstatus) 
-		return -1; /* with the new processor */
-
-	/* clear error state register.  */
-	(void) lapic_errstatus();
-
-	/* wait 10ms */
-	lapic_microsec_sleep (10000);
-
-	return 0;
+	return send_boot_ipi(cpu, APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL |
+	    APIC_ICR_LEVEL_ASSERT, 10000) ||
+	    send_boot_ipi(cpu, sipi, 200) || send_boot_ipi(cpu, sipi, 200);
 }
 #endif
 
-#ifndef CONFIG_SMP
 /* The local APIC's registers, in the direct map: the base its MSR gives. */
 static vir_bytes lapic_base(void)
 {
@@ -1247,12 +1210,13 @@ static vir_bytes lapic_base(void)
 	return (vir_bytes) PHYS_TO_DMAP(base);
 }
 
-int apic_single_cpu_init(void)
+int apic_bsp_init(void)
 {
 	if (!cpu_feature_apic_on_chip())
 		return 0;
 
 	lapic_addr = lapic_base();
+	x2apic_detect();
 	ioapic_enabled = 0;
 
 	if (!lapic_enable(0)) {
@@ -1261,7 +1225,8 @@ int apic_single_cpu_init(void)
 	}
 
 	bsp_lapic_id = apicid();
-	printf("Boot cpu apic id %d\n", bsp_lapic_id);
+	printf("Boot cpu apic id %d%s\n", bsp_lapic_id,
+	    x2apic_enabled ? ", x2APIC mode" : "");
 
 	/* acpi_init() ran in arch_init() already */
 
@@ -1280,7 +1245,6 @@ int apic_single_cpu_init(void)
 	idt_reload();
 	return 1;
 }
-#endif
 
 static eoi_method_t set_eoi_method(unsigned irq)
 {

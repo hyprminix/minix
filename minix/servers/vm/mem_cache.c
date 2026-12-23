@@ -183,7 +183,11 @@ static int cache_pagefault(struct vmproc *vmp, struct vir_region *region,
 	void *state, int len, int *io)
 {
 	vir_bytes offset = ph->offset;
-	assert(ph->ph->phys == MAP_NONE);
+
+	/* Another thread may have had the same page fault already. */
+	if(ph->ph->phys != MAP_NONE)
+		return OK;
+
 	assert(region->param.pb_cache);
 	pb_unreferenced(region, ph, 0);
 	pb_link(ph, region->param.pb_cache, offset, region);

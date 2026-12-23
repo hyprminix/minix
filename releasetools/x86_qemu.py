@@ -217,6 +217,11 @@ class QemuMinix:
                     "-device", f"{a.nic},netdev=net0"]
         accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
         cmd += ["-accel", accel]
+        if accel == "kvm" and "no_apic=0" in append.split():
+            # KVM on AMD emulates the local APIC in software as long as the
+            # 8253 re-injects lost ticks.  MINIX with the APIC uses the 8253
+            # for calibration only, so let the hardware (AVIC) do it.
+            cmd += ["-global", "kvm-pit.lost_tick_policy=discard"]
 
         env = dict(os.environ)
         self.errlog = tempfile.NamedTemporaryFile(prefix="x86_qemu-err-", delete=False)
@@ -502,12 +507,16 @@ class QemuMinix:
             return False
         # Oversubscribe the guest to exercise timer preemption. Use the
         # shell's own children so that cleanup only targets our workers.
+        # Each tells when it runs: until then it ignores SIGTERM, like the
+        # interactive shell it was forked from, and would survive the kill.
         self.send(f"pids=; i={3 * self.args.smp}; while [ $i -gt 0 ]; do "
-                  "while :; do :; done & pids=\"$pids $!\"; "
+                  "{ echo H:UP:$i; while :; do :; done; } & pids=\"$pids $!\"; "
                   "i=$((i-1)); done; echo H:WORKERS:$?; read reply; "
                   "kill $pids; rc=$?; wait $pids; echo H:STOPPED:$rc\r")
         try:
             self.wait_re(r"H:WORKERS:\d", left(), "SMP worker startup")
+            self.wait_re(r"(?:H:UP:\d[\s\S]*){%d}" % (3 * self.args.smp),
+                         left(), "SMP workers running")
             ok = "H:WORKERS:0" in self.buf and sample(False)
         finally:
             self.send("\r")

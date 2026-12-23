@@ -118,8 +118,14 @@ docker/dev.sh python3 releasetools/x86_boot_smoke.py --obj ../obj.docker.amd64 \
 
 The default kernel uses the 8259 PIC and PIT. With `no_apic=0` it uses the
 local and I/O APICs. A kernel built with `CONFIG_SMP=yes` and a CPU limit
-above one also starts enabled xAPIC processors listed in the ACPI MADT.
+above one also starts enabled processors listed in the ACPI MADT.
 Add `no_smp=1` to use the APIC on the boot CPU alone.
+
+Under a hypervisor that offers it, the local APICs run in x2APIC mode:
+their registers are MSRs, which are cheaper to emulate than memory-mapped
+ones. The boot message `Boot cpu apic id 0, x2APIC mode` tells. `x2apic=0`
+keeps them in xAPIC mode, `x2apic=1` asks for x2APIC on real hardware too,
+where it is off by default because it may need interrupt remapping.
 
 The boot CPU sends INIT and startup IPIs one processor at a time. A
 trampoline below 1 MB switches each application processor (AP) to long
@@ -165,12 +171,23 @@ indefinitely. With two CPUs it uses both. SCHED keeps the assignment across
 time slices and priority changes. Idle APs keep their local timers periodic
 and halt with interrupts enabled. A scheduling IPI wakes them when work arrives.
 
-Every cross-CPU wakeup costs an IPI, and under a hypervisor each xAPIC
-register access is a VM exit. The kernel therefore sends an IPI with just
-the two ICR writes. On QEMU/KVM a pipe round trip between processes on two
-APs takes about 90 us and a signal round trip about 165 us, against about
-17 us and 12 us when both run on one CPU. Signal-heavy workloads such as
-test79 are therefore several times slower than on one CPU.
+Every cross-CPU wakeup costs an IPI, and under a hypervisor a local APIC
+access is a VM exit unless the hardware virtualizes the APIC. The kernel
+therefore sends an IPI with one MSR write (two register writes in xAPIC
+mode). Round trips between processes on two APs, on a Ryzen 9900X with
+QEMU/KVM and four CPUs, against 17 us and 12 us on one CPU:
+
+| Local APIC | pipe | signal |
+|---|---|---|
+| xAPIC, emulated | 94 us | 171 us |
+| x2APIC, emulated | 60 us | 97 us |
+| either mode, hardware (AVIC) | 33 us | 39 us |
+
+On AMD, KVM leaves the APIC to the hardware only if the 8253 does not
+re-inject lost ticks: `-global kvm-pit.lost_tick_policy=discard`.
+`x86_qemu.py` passes that when the guest boots with `no_apic=0`. Do not use
+it without the APIC, as the 8253 is the clock then. Most of what remains is
+the halt and wakeup of the idle CPU.
 
 All services run on the boot CPU, and clients on the APs can keep PM, VFS
 and VM busy without a pause. The SMP kernel keeps that from starving

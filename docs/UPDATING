@@ -1,3 +1,9 @@
+20261223:
+	amd64 kernels booted with no_apic=0 under a hypervisor use the
+	local APICs in x2APIC mode; x2apic=0 turns that off. On AMD hosts,
+	give QEMU -global kvm-pit.lost_tick_policy=discard for no_apic=0
+	guests (releasetools/x86_qemu.py does).
+
 20261222:
 	Fixes for SMP: rebuild and install the kernel, RS, VFS and VM
 	together (make hdboot), and /service/uds.  RS now reports when it

@@ -54,8 +54,7 @@ ENTRY(apic_hwint##irq)							\
 /* A local APIC interrupt: the handler, then end of interrupt. */
 #define LAPIC_INTR_HANDLER(func)					\
 	call	_C_LABEL(func)						;\
-	movq	_C_LABEL(lapic_eoi_addr)(%rip), %rax			;\
-	movl	$0, (%rax)						;
+	call	_C_LABEL(apic_eoi)					;
 
 #define lapic_intr(func)						\
 	TEST_INT_IN_KERNEL(0, 0f)					;\

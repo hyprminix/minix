@@ -42,7 +42,9 @@ void smp_ap_boot(unsigned cpu)
 {
 	prot_load_selectors(cpu);
 	vm_enable_paging();
-	if (cpuid != cpu || apicid() != cpuid2apicid[cpu] || !lapic_enable(cpu))
+	/* The APIC ID can only be read in the mode the boot CPU chose. */
+	if (cpuid != cpu || !lapic_enable_in_msr() ||
+	    apicid() != cpuid2apicid[cpu] || !lapic_enable(cpu))
 		park_cpu();
 
 	cpu_identify();

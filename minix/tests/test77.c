@@ -20,6 +20,7 @@
 #include <grp.h>
 #include <fcntl.h>
 #include <util.h>
+#include <sys/ioctl.h>
 
 #define ITERATIONS 10
 
@@ -1269,6 +1270,64 @@ test77j(void)
 	if (close(masterfd) < 0) e(0);
 }
 
+/*
+ * Test exiting session leaders against pipe creation in another process.  When
+ * a session leader exits, VFS revokes its terminal from all open files, and it
+ * used to crash on those of a pipe(2) call still in progress.
+ */
+static void
+test77k(void)
+{
+	pid_t pid, pipepid;
+	time_t end;
+	int fd[2], masterfd, slavefd, status;
+
+	subtest = 11;
+
+	pipepid = fork();
+	switch (pipepid) {
+	case 0:
+		for (;;) {
+			if (pipe(fd) < 0) exit(1);
+			close(fd[0]);
+			close(fd[1]);
+		}
+	case -1:
+		e(0);
+		return;
+	}
+
+	end = time(NULL) + 2;
+	while (time(NULL) < end) {
+		if (openpty(&masterfd, &slavefd, NULL, NULL, NULL) < 0) {
+			e(0);
+			break;
+		}
+
+		pid = fork();
+		switch (pid) {
+		case 0:
+			if (setsid() < 0) exit(1);
+			if (ioctl(slavefd, TIOCSCTTY, 0) < 0) exit(2);
+			exit(0);
+		case -1:
+			e(0);
+			break;
+		default:
+			if (waitpid(pid, &status, 0) != pid) e(0);
+			if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+				e(0);
+		}
+
+		if (close(slavefd) < 0) e(0);
+		if (close(masterfd) < 0) e(0);
+	}
+
+	if (kill(pipepid, SIGKILL) < 0) e(0);
+	if (waitpid(pipepid, &status, 0) != pipepid) e(0);
+	if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGKILL) e(0);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1279,7 +1338,7 @@ main(int argc, char **argv)
 	if (argc == 2)
 		m = atoi(argv[1]);
 	else
-		m = 0x3FF;
+		m = 0x7FF;
 
 	for (i = 0; i < ITERATIONS; i++) {
 		if (m & 0x01) test77a();
@@ -1292,6 +1351,7 @@ main(int argc, char **argv)
 		if (m & 0x80) test77h();
 		if (m & 0x100) test77i();
 		if (m & 0x200) test77j();
+		if (m & 0x400) test77k();
 	}
 
 	quit();

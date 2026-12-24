@@ -18,6 +18,7 @@
 #include <sys/time.h>
 #include <errno.h>
 #include <limits.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <string.h>
@@ -32,6 +33,7 @@ static struct tfd {
 	clockid_t clockid;
 	uint64_t next_ns;	/* absolute deadline, UINT64_MAX = disarmed */
 	uint64_t period_ns;	/* 0 = oneshot */
+	volatile sig_atomic_t fired;	/* the pipe may hold expirations */
 } tfds[MAX_TIMERFDS];
 static int ntfds;
 static int tfd_installed;	/* SIGALRM handler installed */
@@ -110,6 +112,7 @@ tfd_sigalrm(int sig)
 		if (tfds[i].next_ns != UINT64_MAX && tfds[i].next_ns <= now) {
 			/* push one expiration; drop when pipe full */
 			(void)write(tfds[i].wfd, &one, 8);
+			tfds[i].fired = 1;
 			if (tfds[i].period_ns)
 				tfds[i].next_ns = now + tfds[i].period_ns;
 			else
@@ -156,6 +159,7 @@ timerfd_create(int clockid, int flags)
 	tfds[i].clockid = clockid;
 	tfds[i].next_ns = UINT64_MAX;
 	tfds[i].period_ns = 0;
+	tfds[i].fired = 0;
 	tfd_unlock(&omask);
 
 	if (flags & TFD_NONBLOCK)
@@ -202,6 +206,25 @@ tfd_find(int fd)
 	return -1;
 }
 
+/* Setting a timer discards the expirations that were not read, as on Linux.
+ * libwayland depends on it: it never reads its timerfd, and its event loop
+ * would find it readable forever.  Call with the table locked. */
+static void
+tfd_drain(struct tfd *t)
+{
+	struct pollfd pfd;
+	uint64_t buf[16];
+
+	if (!t->fired)
+		return;
+	pfd.fd = t->rfd;	/* may be a blocking descriptor */
+	pfd.events = POLLIN;
+	while (poll(&pfd, 1, 0) == 1 && (pfd.revents & POLLIN))
+		if (read(t->rfd, buf, sizeof(buf)) <= 0)
+			break;
+	t->fired = 0;
+}
+
 int
 timerfd_settime(int fd, int flags, const struct itimerspec *new,
 	struct itimerspec *old)
@@ -229,6 +252,7 @@ timerfd_settime(int fd, int flags, const struct itimerspec *new,
 	}
 
 	tfd_lock(&omask);
+	tfd_drain(&tfds[i]);
 	if (new->it_value.tv_sec == 0 && new->it_value.tv_nsec == 0) {
 		tfds[i].next_ns = UINT64_MAX;	/* disarm */
 	} else {

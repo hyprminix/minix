@@ -63,8 +63,51 @@ void smp_ipi_halt_handler(void)
 
 void smp_schedule(unsigned cpu)
 {
+#ifdef __x86_64__
+	int state = IDLE_POLL;
+
+	/* We hold the BKL, which a CPU needs to become idle or to leave idle.
+	 * It gives up polling without the BKL though: if it gets there first,
+	 * its state is IDLE_HALT, and the IPI ends the halt even when sent
+	 * before it, as interrupts are off until then. */
+	if (get_cpu_var(cpu, cpu_is_idle) &&
+	    (__atomic_compare_exchange_n(get_cpu_var_ptr(cpu, idle_state),
+	    &state, IDLE_WOKEN, FALSE, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) ||
+	    state == IDLE_WOKEN))
+		return;
+#endif
 	arch_send_smp_schedule_ipi(cpu);
 }
+
+#ifdef __x86_64__
+/* Called by an idle CPU without the BKL and with interrupts disabled. Wait
+ * for work for a while. Return TRUE if the CPU has been woken up or has taken
+ * an interrupt, or FALSE if it is to halt. */
+int smp_idle_poll(void)
+{
+	int *state = get_cpulocal_var_ptr(idle_state);
+	int polling = IDLE_POLL;
+	u64_t start, now, limit;
+
+	limit = ms_2_cpu_time(1) * IDLE_POLL_US / 1000;
+	read_tsc_64(&start);
+	do {
+		if (__atomic_load_n(state, __ATOMIC_ACQUIRE) != IDLE_POLL)
+			return TRUE;
+		/* An interrupt handler ends the idle time, takes the BKL and
+		 * returns here with interrupts disabled. */
+		interrupts_enable();
+		arch_pause();
+		interrupts_disable();
+		if (!*(volatile int *)get_cpulocal_var_ptr(cpu_is_idle))
+			return TRUE;
+		read_tsc_64(&now);
+	} while (now - start < limit);
+
+	return !__atomic_compare_exchange_n(state, &polling, IDLE_HALT, FALSE,
+	    __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
+#endif
 
 /* Wait without the BKL. Two CPUs may send requests to each other
  * while interrupts are disabled, so service our own mailbox too. */

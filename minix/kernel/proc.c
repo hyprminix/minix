@@ -61,14 +61,17 @@ static struct proc * pick_proc(void);
 static void enqueue_head(struct proc *rp);
 
 #ifdef CONFIG_SMP
-static void yield_nonpreemptible(struct proc *rp);
+static void yield_service(struct proc *rp);
 static void raise_services(const struct proc *curr, u64_t limit,
 	u64_t user_limit);
 #define AGE_Q	1	/* above VM, see system.conf */
 #define AGE_MS	50	/* waiting this long is too long */
 #define AGE_USER_MS 500	/* the same for user processes */
-#define VM_SLICE_US 100	/* time for VM before waiting services go first */
+#define SLICE_US 100	/* time for a service before waiting ones go first */
 static char aged_base_q[NR_TASKS + NR_PROCS];	/* own queue if MF_AGED */
+/* When a process last became ready after being blocked; 0 if it is blocked.
+ * Preemption does not change it, unlike p_accounting.enter_queue. */
+static u64_t ready_since[NR_TASKS + NR_PROCS];
 #endif
 
 /* all idles share the same idle_priv structure */
@@ -211,6 +214,9 @@ static void idle(void)
 
 #ifdef CONFIG_SMP
 	get_cpulocal_var(cpu_is_idle) = 1;
+#ifdef __x86_64__
+	get_cpulocal_var(idle_state) = smp_idle_polls() ? IDLE_POLL : IDLE_HALT;
+#endif
 	/* Keep periodic AP timers running in idle.  Only the BSP keeps wall
 	 * time, and a wakeup must not cancel the AP's current countdown.
 	 */
@@ -225,6 +231,11 @@ static void idle(void)
 
 	/* start accounting for the idle time */
 	context_stop(proc_addr(KERNEL));
+#if defined(CONFIG_SMP) && defined(__x86_64__)
+	if (smp_idle_polls() && smp_idle_poll())
+		; /* there may be work */
+	else
+#endif
 #if !SPROFILE
 	halt_cpu();
 #else
@@ -641,8 +652,8 @@ static int do_sync_ipc(struct proc * caller_ptr, /* who made the call */
   }
 
 #ifdef CONFIG_SMP
-  if (call_nr == RECEIVE && !(priv(caller_ptr)->s_flags & PREEMPTIBLE))
-	yield_nonpreemptible(caller_ptr);
+  if (call_nr == RECEIVE && (priv(caller_ptr)->s_flags & SYS_PROC))
+	yield_service(caller_ptr);
 #endif
 
   /* Now, return the result of the system call to the caller. */
@@ -1733,7 +1744,10 @@ void enqueue(
 
   /* Make note of when this process was added to queue */
   read_tsc_64(&rp->p_accounting.enter_queue);
-
+#ifdef CONFIG_SMP
+  if (ready_since[proc_nr(rp) + NR_TASKS] == 0)
+	ready_since[proc_nr(rp) + NR_TASKS] = rp->p_accounting.enter_queue;
+#endif
 
 #if DEBUG_SANITYCHECKS
   assert(runqueues_ok_local());
@@ -1854,6 +1868,9 @@ void dequeue(struct proc *rp)
   }
 
 #ifdef CONFIG_SMP
+  if (rp->p_rts_flags & ~RTS_PREEMPTED)
+	ready_since[proc_nr(rp) + NR_TASKS] = 0;
+
   /* A service that age_services() moved up has had its turn once it stops
    * for any reason other than preemption.
    */
@@ -1886,37 +1903,45 @@ static void end_aged_turn(struct proc *rp)
 }
 
 /*===========================================================================*
- *				yield_nonpreemptible			     *
+ *				yield_service				     *
  *===========================================================================*/
-static void yield_nonpreemptible(struct proc *rp)
+static void yield_service(struct proc *rp)
 {
-/* VM is not preemptible: it may be halfway through a change to page tables.
- * With clients on other CPUs it may also never run out of requests. It asks for
- * the next one now, so it is safe to let anybody with a higher priority go
- * first. A message that was received already is delivered when it runs again.
+/* A service asks for its next message. With clients on other CPUs there is
+ * often one already, or it comes a moment later: a client that has its answer
+ * sends the next request at once. Queues are strict, so a service below would
+ * never get further than a few instructions before it is preempted again. Every
+ * SLICE_US, let the services go first that have had work for as long.
+ *
+ * VM is not preemptible, as it may be halfway through a change to page tables.
+ * It is safe to let anybody with a higher priority go first here. A message that
+ * was received already is delivered when the service runs again.
  */
-  static u64_t start;		/* of its time slice; there is only one VM */
+  static u64_t last;		/* all services run on the BSP */
   struct proc **rdy_head;
-  u64_t now, slice = ms_2_cpu_time(1) * VM_SLICE_US / 1000;
+  u64_t now, slice = ms_2_cpu_time(1) * SLICE_US / 1000;
   int q;
 
   read_tsc_64(&now);
-  if (!proc_is_runnable(rp)) {
-	start = now;
-	return;
+  if (now - last >= slice) {
+	last = now;
+	raise_services(rp, slice, 0);
+	/* A turn above the others lasts one slice, too. */
+	if (rp->p_misc_flags & MF_AGED)
+		rp->p_misc_flags |= MF_AGE_END;
   }
 
-  /* VM is above PM and VFS, too. If it only made way for services that waited
-   * for AGE_MS, each step of a call to them would take that long. */
-  if (now - start >= slice) {
-	raise_services(rp, slice, 0);
-	start = now;
-  }
+  /* It is waiting for a message, or raise_services() has preempted it. */
+  if (!proc_is_runnable(rp))
+	return;
 
   if (rp->p_misc_flags & MF_AGE_END) {
 	end_aged_turn(rp);
 	return;
   }
+
+  if (priv(rp)->s_flags & PREEMPTIBLE)
+	return;
 
   rdy_head = get_cpu_var(rp->p_cpu, run_q_head);
   for (q = 0; q < rp->p_priority; q++) {
@@ -1962,11 +1987,11 @@ void age_services(void)
 static void raise_services(const struct proc *curr, u64_t limit,
 	u64_t user_limit)
 {
-/* Raise the services on this CPU that have been ready for 'limit' cycles or longer,
- * and the user processes for 'user_limit' (0: leave them). */
+/* Raise the services on this CPU that have had work for 'limit' cycles or longer,
+ * and the user processes that have waited for 'user_limit' (0: leave them). */
   struct proc *rp, *next;
   struct proc **rdy_head = get_cpulocal_var(run_q_head);
-  u64_t now, wait;
+  u64_t now, wait, since;
   int q;
 
   read_tsc_64(&now);
@@ -1977,12 +2002,18 @@ static void raise_services(const struct proc *curr, u64_t limit,
 
 		if (rp == curr)
 			continue;
-		wait = (priv(rp)->s_flags & SYS_PROC) ? limit : user_limit;
+		if (priv(rp)->s_flags & SYS_PROC) {
+			wait = limit;
+			since = ready_since[proc_nr(rp) + NR_TASKS];
+		} else {
+			/* It may compute for long: count from its last turn. */
+			wait = user_limit;
+			since = rp->p_accounting.enter_queue;
+		}
 		if (wait == 0)
 			continue;
 		/* Queued by another CPU just now: its TSC may be ahead. */
-		if (now <= rp->p_accounting.enter_queue ||
-		    now - rp->p_accounting.enter_queue < wait)
+		if (now <= since || now - since < wait)
 			continue;
 
 		RTS_SET(rp, RTS_PREEMPTED);		/* calls dequeue() */

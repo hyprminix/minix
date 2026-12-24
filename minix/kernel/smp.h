@@ -60,6 +60,21 @@ void smp_ipi_halt_handler(void);
 void smp_ipi_sched_handler(void);
 
 void smp_schedule(unsigned cpu);
+#ifdef __x86_64__
+/* An idle CPU looks for work for a moment before it halts (smp_idle_poll()),
+ * so that a wakeup soon after needs no IPI. */
+#define IDLE_HALT	0	/* halted or about to: needs an IPI */
+#define IDLE_POLL	1	/* looks at this word */
+#define IDLE_WOKEN	2	/* told to look at its run queue */
+#define IDLE_POLL_US	50
+
+/* With two CPUs there are user processes on the BSP, below the services. They
+ * run while the clients on the other CPU take their time to wake up: if those
+ * send their next request at once, they get no time at all. */
+#define smp_idle_polls()	(ncpus > 2)
+
+int smp_idle_poll(void);
+#endif
 /* stop a processes on a different cpu */
 void smp_schedule_stop_proc(struct proc * p);
 /* stop a process on a different cpu because its address space is being changed */

@@ -1,4 +1,8 @@
 20261224:
+	MINIX 4.0.2: OS_RELEASE is 4.0.2 and OS_REV 400000200.  mpkg uses the
+	4.0.2 repository from now on.
+
+20261224:
 	timerfd_settime() discards expirations that were not read, as on
 	Linux.  libwayland's event loop depends on it: an idle Hyprland
 	desktop kept a CPU busy.  Rebuild and install libc.

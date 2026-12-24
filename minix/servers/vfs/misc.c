@@ -826,7 +826,8 @@ static void free_proc(int flags)
           for (i = 0; i < OPEN_MAX; i++) {
 		if ((rfilp = rfp->fp_filp[i]) == NULL) continue;
 		if (rfilp->filp_mode == FILP_CLOSED) continue;
-		vp = rfilp->filp_vno;
+		/* No vnode yet: a pipe(2) call waiting for PFS. */
+		if ((vp = rfilp->filp_vno) == NULL) continue;
 		if (!S_ISCHR(vp->v_mode)) continue;
 		if (vp->v_sdev != dev) continue;
 		lock_filp(rfilp, VNODE_READ);

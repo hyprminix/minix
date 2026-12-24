@@ -1,4 +1,8 @@
 20261223:
+	VFS no longer crashes when a session leader exits while another
+	process is in pipe(2).  Rebuild and install VFS (make hdboot).
+
+20261223:
 	amd64 uses the APIC and all CPUs (up to 8) by default.  Boot with
 	no_smp=1 for one CPU, or with no_apic=1 for the 8259 PIC and the
 	8253 as before; build with CONFIG_SMP=no for a kernel without SMP.

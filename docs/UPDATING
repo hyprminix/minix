@@ -1,4 +1,14 @@
 20261224:
+	timerfd_settime() discards expirations that were not read, as on
+	Linux.  libwayland's event loop depends on it: an idle Hyprland
+	desktop kept a CPU busy.  Rebuild and install libc.
+	VFS no longer panics ("process has two calls") when a process closes
+	sockets one after another.  Rebuild and install VFS (make hdboot).
+	With three or more CPUs, an idle one looks for work for 50 us before
+	it halts.  This makes calls to services from other CPUs about as
+	fast as on one CPU.
+
+20261224:
 	MINIX 4.0.1: OS_RELEASE is 4.0.1 and OS_REV 400000100.  mpkg fetches
 	packages for the running release (uname -r), so it uses the 4.0.1
 	repository from now on.

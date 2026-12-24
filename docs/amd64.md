@@ -176,11 +176,18 @@ indefinitely. With two CPUs it uses both. SCHED keeps the assignment across
 time slices and priority changes. Idle APs keep their local timers periodic
 and halt with interrupts enabled. A scheduling IPI wakes them when work arrives.
 
-Every cross-CPU wakeup costs an IPI, and under a hypervisor a local APIC
+With three or more CPUs, a CPU that becomes idle first looks for work for
+50 us (`IDLE_POLL_US`) before it halts. (With two, user processes share the
+boot CPU with the services, and would get no time if clients never paused.) Whoever wakes it in that time sets a flag instead of
+sending an IPI. Services that answer each other across CPUs are then as fast
+as on one CPU: with QEMU/KVM on a Ryzen 9900X and four CPUs, a pipe round
+trip takes 17 us and a signal round trip 12.5 us, the same as with one.
+
+Other cross-CPU wakeups cost an IPI, and under a hypervisor a local APIC
 access is a VM exit unless the hardware virtualizes the APIC. The kernel
 therefore sends an IPI with one MSR write (two register writes in xAPIC
-mode). Round trips between processes on two APs, on a Ryzen 9900X with
-QEMU/KVM and four CPUs, against 17 us and 12 us on one CPU:
+mode). The same round trips when each wakeup takes an IPI (measured before
+idle CPUs looked for work first):
 
 | Local APIC | pipe | signal |
 |---|---|---|
@@ -192,16 +199,16 @@ On AMD, KVM leaves the APIC to the hardware only if the 8253 does not
 re-inject lost ticks: `-global kvm-pit.lost_tick_policy=discard`.
 `x86_qemu.py` passes that unless the guest boots with `no_apic=1`. Do not use
 it without the APIC, as the 8253 is the clock then: that includes kernels
-from before 2026-12-23, which need `no_apic=0` to use the APIC. Most of what remains is
-the halt and wakeup of the idle CPU.
+from before 2026-12-23, which need `no_apic=0` to use the APIC.
 
 All services run on the boot CPU, and clients on the APs can keep PM, VFS
 and VM busy without a pause. The SMP kernel keeps that from starving
 anybody. A service that has been ready for 50 ms without running moves
 above VM until it blocks, or for one such period at most; user processes
 on the boot CPU (with two CPUs) do so after 500 ms. VM is not preemptible,
-but lets waiting services go first between two requests once it has worked
-for 100 us. A receive from ANY takes asynchronous messages from their
+but lets others go first between two requests. Every 100 us, a service that
+asks for its next message lets those go first that have had work for as long,
+even if they were preempted meanwhile. A receive from ANY takes asynchronous messages from their
 senders in turn, and alternates them with the queue of blocked senders.
 Without these rules RS restarts drivers that never got to answer its
 heartbeat request, and page faults that need VFS wait forever.

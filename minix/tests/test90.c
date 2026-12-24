@@ -12,6 +12,7 @@
 #include <sys/ioctl.h>
 #include <sys/sysctl.h>
 #include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <stddef.h>
@@ -4162,6 +4163,68 @@ test90z(void)
 }
 
 /*
+ * Test closing sockets back to back while VFS has to wait for PFS.  The reply
+ * of the socket driver used to let the process continue, and make its next
+ * call, before VFS was done with the close call, on which VFS panicked.
+ */
+static void
+test90aa(void)
+{
+	pid_t busy[4], closer[4];
+	time_t end;
+	int i, domain, status, fd[8], pfd[2];
+
+	subtest = 27;
+
+	for (i = 0; i < 4; i++) {
+		busy[i] = fork();
+		switch (busy[i]) {
+		case 0:
+			for (;;) {
+				if (pipe(pfd) < 0) exit(1);
+				close(pfd[0]);
+				close(pfd[1]);
+			}
+		case -1:
+			e(0);
+			return;
+		}
+	}
+
+	for (i = 0; i < 4; i++) {
+		closer[i] = fork();
+		switch (closer[i]) {
+		case 0:
+			/* Two drivers, as their priorities differ. */
+			domain = (i & 1) ? AF_INET : AF_UNIX;
+			end = time(NULL) + 5;
+			while (time(NULL) < end) {
+				for (i = 0; i < 8; i++)
+					if ((fd[i] = socket(domain,
+					    SOCK_DGRAM, 0)) < 0) exit(1);
+				for (i = 0; i < 8; i++)
+					if (close(fd[i]) != 0) exit(2);
+			}
+			exit(0);
+		case -1:
+			e(0);
+			return;
+		}
+	}
+
+	for (i = 0; i < 4; i++) {
+		if (waitpid(closer[i], &status, 0) != closer[i]) e(0);
+		if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) e(0);
+	}
+
+	for (i = 0; i < 4; i++) {
+		if (kill(busy[i], SIGKILL) != 0) e(0);
+		if (waitpid(busy[i], &status, 0) != busy[i]) e(0);
+		if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGKILL) e(0);
+	}
+}
+
+/*
  * Test program for UDS.
  */
 int
@@ -4203,6 +4266,7 @@ main(int argc, char ** argv)
 		if (m & 0x0800000) test90x();
 		if (m & 0x1000000) test90y();
 		if (m & 0x2000000) test90z();
+		if (m & 0x4000000) test90aa();
 	}
 
 	quit();

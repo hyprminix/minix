@@ -235,6 +235,20 @@ test_timerfd(void)
 	if (read(fd, &cnt, 8) != 8 || cnt != 1) e(39);
 	if (readable(fd, 400) != 0) e(40);	/* one-shot: no refire */
 
+	/* setting the timer discards an expiration that was not read, and so
+	 * does disarming it (libwayland never reads its timerfd) */
+	its.it_value.tv_nsec = 50 * 1000000;
+	if (timerfd_settime(fd, 0, &its, NULL) != 0) e(110);
+	if (readable(fd, 5000) != 1) e(111);
+	its.it_value.tv_nsec = 400 * 1000000;
+	if (timerfd_settime(fd, 0, &its, NULL) != 0) e(112);
+	if (readable(fd, 0) != 0) e(113);
+	if (readable(fd, 5000) != 1) e(114);
+	memset(&its, 0, sizeof(its));
+	if (timerfd_settime(fd, 0, &its, NULL) != 0) e(115);
+	if (readable(fd, 0) != 0) e(116);
+	if (read(fd, &cnt, 8) != -1 || errno != EAGAIN) e(117);
+
 	/* periodic 50ms: several expirations accumulate over ~1s */
 	its.it_value.tv_nsec = 50 * 1000000;
 	its.it_interval.tv_nsec = 50 * 1000000;

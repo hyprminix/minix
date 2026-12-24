@@ -450,8 +450,8 @@ close_filp(struct filp * f, int may_suspend)
  * cases, this function will always return OK.  It will never return another
  * error code, for reasons explained below.
  */
-  int r, rw;
-  dev_t dev;
+  int r, rw, suspend_close = FALSE;
+  dev_t dev = NO_DEV;
   struct vnode *vp;
 
   /* Must be locked */
@@ -506,15 +506,15 @@ close_filp(struct filp * f, int may_suspend)
 			if (f->filp_flags & O_NONBLOCK)
 				may_suspend = FALSE;
 
-			r = sdev_close(dev, may_suspend);
-
 			/*
-			 * Returning a non-OK error is a bad idea, because it
-			 * will leave the application wondering whether closing
-			 * the file descriptor actually succeeded.
+			 * A suspending close must come last: its reply lets
+			 * the process continue, and make its next call, even
+			 * if this thread is still busy with this one.
 			 */
-			if (r != SUSPEND)
-				r = OK;
+			if (may_suspend)
+				suspend_close = TRUE;
+			else
+				(void) sdev_close(dev, FALSE);
 		}
 
 		f->filp_mode = FILP_CLOSED;
@@ -548,6 +548,17 @@ close_filp(struct filp * f, int may_suspend)
   }
 
   mutex_unlock(&f->filp_lock);
+
+  if (suspend_close) {
+	/*
+	 * Returning a non-OK error is a bad idea, because it will leave the
+	 * application wondering whether closing the file descriptor actually
+	 * succeeded.
+	 */
+	r = sdev_close(dev, TRUE);
+	if (r != SUSPEND)
+		r = OK;
+  }
 
   return r;
 }

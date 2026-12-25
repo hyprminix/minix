@@ -55,6 +55,9 @@ int do_fork(message *msg)
   vmc = &vmproc[childproc];	/* child */
   assert(vmc->vm_slot == childproc);
 
+  if(!mem_user_ok(vmp, map_copy_pages(vmp)))
+	return ENOMEM;
+
   /* The child is basically a copy of the parent. */
   origpt = vmc->vm_pt;
   *vmc = *vmp;
@@ -104,11 +107,8 @@ int do_fork(message *msg)
 	 * and its return value needn't be checked.
 	 */
 	vir = msgaddr;
-	if (handle_memory_once(vmc, vir, sizeof(message), 1) != OK)
-	    panic("do_fork: handle_memory for child failed\n");
-	vir = msgaddr;
-	if (handle_memory_once(vmp, vir, sizeof(message), 1) != OK)
-	    panic("do_fork: handle_memory for parent failed\n");
+	(void) handle_memory_once(vmc, vir, sizeof(message), 1);
+	(void) handle_memory_once(vmp, vir, sizeof(message), 1);
   }
 
   /* Inform caller of new child endpoint. */

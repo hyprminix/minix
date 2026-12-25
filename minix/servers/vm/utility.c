@@ -403,16 +403,17 @@ int _brk(void *addr)
 {
 	/* brk is a special case function to allow vm itself to
 	   allocate memory in it's own (cacheable) HEAP */
-	vir_bytes target = roundup((vir_bytes)addr, VM_PAGE_SIZE), v;
+	vir_bytes target = roundup((vir_bytes)addr, VM_PAGE_SIZE), start, v;
 	extern char _end;
 	extern char *_brksize;
 	static vir_bytes prevbrk = (vir_bytes) &_end;
 	struct vmproc *vmprocess = &vmproc[VM_PROC_NR];
 
-	for(v = roundup(prevbrk, VM_PAGE_SIZE); v < target;
-		v += VM_PAGE_SIZE) {
+	start = roundup(prevbrk, VM_PAGE_SIZE);
+
+	for(v = start; v < target; v += VM_PAGE_SIZE) {
 		phys_bytes mem, newpage = alloc_mem(1, 0);
-		if(newpage == NO_MEM) return -1;
+		if(newpage == NO_MEM) goto fail;
 		mem = CLICK2ABS(newpage);
 		if(pt_writemap(vmprocess, &vmprocess->vm_pt,
 			v, mem, VM_PAGE_SIZE,
@@ -424,10 +425,17 @@ int _brk(void *addr)
 #endif
 			, 0) != OK) {
 			free_mem(newpage, 1);
-			return -1;
+			goto fail;
 		}
-		prevbrk = v + VM_PAGE_SIZE;
 	}
+	if(target < start) {
+		/* The heap shrinks: return its last pages. */
+		if(pt_writemap(vmprocess, &vmprocess->vm_pt, target,
+			MAP_NONE, start - target, 0,
+			WMF_OVERWRITE | WMF_FREE) != OK)
+			panic("brk: pt_writemap failed");
+	}
+	prevbrk = target;
 
         _brksize = (char *) addr;
 
@@ -435,6 +443,15 @@ int _brk(void *addr)
         	panic("flushtlb failed");
 
 	return 0;
+
+fail:
+	/* Give back what was allocated: the heap does not grow. */
+	if(v > start && pt_writemap(vmprocess, &vmprocess->vm_pt, start,
+		MAP_NONE, v - start, 0, WMF_OVERWRITE | WMF_FREE) != OK)
+		panic("brk: pt_writemap failed");
+        if(sys_vmctl(SELF, VMCTL_FLUSHTLB, 0) != OK)
+        	panic("flushtlb failed");
+	return -1;
 }
 
 /*===========================================================================*

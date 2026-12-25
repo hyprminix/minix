@@ -19,6 +19,7 @@ struct phys_region;
 /* acl.c */
 void acl_init(void);
 int acl_check(struct vmproc *vmp, int call);
+int acl_is_user(struct vmproc *vmp);
 void acl_set(struct vmproc *vmp, bitchunk_t *mask, int sys_proc);
 void acl_fork(struct vmproc *vmp);
 void acl_clear(struct vmproc *vmp);
@@ -30,6 +31,9 @@ void reservedqueue_add(void *, void *, phys_bytes);
 void alloc_cycle(void);
 void mem_sanitycheck(const char *file, int line);
 phys_clicks alloc_mem(phys_clicks clicks, u32_t flags);
+phys_clicks mem_total_pages(void);
+int mem_user_ok(struct vmproc *vmp, phys_clicks pages);
+vir_bytes map_copy_pages(struct vmproc *vmp);
 void memstats(int *nodes, int *pages, int *largest);
 void printmemstats(void);
 void usedpages_reset(void);
@@ -203,7 +207,7 @@ int map_ph_writept(struct vmproc *vmp, struct vir_region *vr,
 
 struct vir_region* map_region_lookup_type(struct vmproc *vmp, u32_t flags);
 int map_get_phys(struct vmproc *vmp, vir_bytes addr, phys_bytes *r);
-int map_get_ref(struct vmproc *vmp, vir_bytes addr, u8_t *cnt);
+int map_get_ref(struct vmproc *vmp, vir_bytes addr, u32_t *cnt);
 unsigned int physregions(struct vir_region *vr);
 
 void get_usage_info(struct vmproc *vmp, struct vm_usage_info *vui);

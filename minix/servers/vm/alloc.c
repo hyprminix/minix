@@ -43,6 +43,7 @@ static bitchunk_t free_pages_bitmap[PAGE_BITMAP_CHUNKS];
 #define PAGE_CACHE_MAX 10000
 static int free_page_cache[PAGE_CACHE_MAX];
 static int free_page_cache_size = 0;
+static phys_clicks nr_free_pages = 0;	/* bits set in free_pages_bitmap */
 
 /* Used for sanity check. */
 static phys_bytes mem_low, mem_high;
@@ -285,6 +286,39 @@ phys_clicks alloc_mem(phys_clicks clicks, u32_t memflags)
   return mem;
 }
 
+phys_clicks mem_total_pages(void)
+{
+	return total_pages;
+}
+
+/*===========================================================================*
+ *				mem_user_ok				     *
+ *===========================================================================*/
+int mem_user_ok(struct vmproc *vmp, phys_clicks pages)
+{
+/* Return whether 'pages' pages may be allocated for the given process.  Some
+ * memory is kept for system services: most of them cannot continue without
+ * memory, so an ordinary process must not be able to use up all of it.
+ */
+	phys_clicks reserve, want;
+
+	if(!acl_is_user(vmp))
+		return TRUE;
+
+	reserve = total_pages / 64;
+	if(reserve < 256) reserve = 256;
+	if(reserve > 4096) reserve = 4096;
+
+	if(pages > (phys_clicks) total_pages)
+		return FALSE;
+
+	want = pages + reserve;
+	if(nr_free_pages < want)
+		cache_freepages(want - nr_free_pages + 64);
+
+	return nr_free_pages >= want;
+}
+
 void mem_add_total_pages(int pages)
 {
 	total_pages += pages;
@@ -326,6 +360,7 @@ void mem_init(struct memory *chunks)
   total_pages = 0;
 
   memset(free_pages_bitmap, 0, sizeof(free_pages_bitmap));
+  nr_free_pages = 0;
 
   /* Use the chunks of physical memory to allocate holes. */
   for (i=NR_MEMS-1; i>=0; i--) {
@@ -469,6 +504,7 @@ static phys_bytes alloc_pages(int pages, int memflags)
 	lastscan = mem;
 
 	for(i = mem; i < mem + pages; i++) {
+		if(page_isfree(i)) nr_free_pages--;
 		UNSET_BIT(free_pages_bitmap, i);
 	}
 
@@ -496,6 +532,7 @@ static void free_pages(phys_bytes pageno, int npages)
 #endif
 
 	for(i = pageno; i <= lim; i++) {
+		if(!page_isfree(i)) nr_free_pages++;
 		SET_BIT(free_pages_bitmap, i);
 		if(free_page_cache_size < PAGE_CACHE_MAX) {
 			free_page_cache[free_page_cache_size++] = i;

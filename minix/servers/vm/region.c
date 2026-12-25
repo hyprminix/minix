@@ -365,7 +365,11 @@ static vir_bytes region_find_slot_range(struct vmproc *vmp,
 
 #define FREEVRANGE(start, end) {					\
 	assert(!foundflag);						\
-	FREEVRANGE_TRY(((start)+VM_PAGE_SIZE), ((end)-VM_PAGE_SIZE));	\
+	/* The range may be empty or start at 0: do not wrap around. */	\
+	if((end) > (start) && (end) - (start) > 2 * VM_PAGE_SIZE) {	\
+		FREEVRANGE_TRY(((start)+VM_PAGE_SIZE),			\
+			((end)-VM_PAGE_SIZE));				\
+	}								\
 	if(!foundflag) {						\
 		FREEVRANGE_TRY((start), (end));				\
 	}								\
@@ -421,7 +425,7 @@ static vir_bytes region_find_slot(struct vmproc *vmp,
 	 * possible. remember that a zero maxv is a special case.
 	 */
 
-	if(maxv && hint < maxv && hint >= minv) {
+	if(maxv && hint < maxv && hint > minv) {
 		v = region_find_slot_range(vmp, minv, hint, length);
 
 		if(v != SLOT_FAIL)
@@ -453,10 +457,25 @@ vir_bytes region_find_aligned_slot(struct vmproc *vmp,
 	return roundup(v, align);
 }
 
-static unsigned int phys_slot(vir_bytes len)
+static vir_bytes phys_slot(vir_bytes len)
 {
 	assert(!(len % VM_PAGE_SIZE));
 	return len / VM_PAGE_SIZE;
+}
+
+/*
+ * Return whether a table for 'slots' pages may be allocated for a process.
+ * These tables can be large, whether the memory is used or not, so keep each
+ * below 1/32 of memory: enough to map 16 times the system's memory.
+ */
+static int region_table_ok(struct vmproc *vmp, vir_bytes slots)
+{
+	vir_bytes pages;
+
+	pages = slots * sizeof(struct phys_region *) / VM_PAGE_SIZE + 2;
+
+	return !acl_is_user(vmp) || (pages <= mem_total_pages() / 32 &&
+	    mem_user_ok(vmp, pages));
 }
 
 static struct vir_region *region_new(struct vmproc *vmp, vir_bytes startv, vir_bytes length,
@@ -465,7 +484,10 @@ static struct vir_region *region_new(struct vmproc *vmp, vir_bytes startv, vir_b
 	struct vir_region *newregion;
 	struct phys_region **newphysregions;
 	static u32_t id;
-	int slots = phys_slot(length);
+	vir_bytes slots = phys_slot(length);
+
+	if(!region_table_ok(vmp, slots))
+		return NULL;
 
 	if(!(SLABALLOC(newregion))) {
 		printf("vm: region_new: could not allocate\n");
@@ -509,6 +531,9 @@ struct vir_region *map_page_region(struct vmproc *vmp, vir_bytes minv,
 
 	SANITYCHECK(SCL_FUNCTIONS);
 
+	if (length == 0 || length > VM_DATATOP || minv % VM_PAGE_SIZE)
+		return NULL;
+
 	startv = region_find_slot(vmp, minv, maxv, length);
 	if (startv == SLOT_FAIL)
 		return NULL;
@@ -528,7 +553,8 @@ struct vir_region *map_page_region(struct vmproc *vmp, vir_bytes minv,
 	}
 
 	if(mapflags & MF_PREALLOC) {
-		if(map_handle_memory(vmp, newregion, 0, length, 1,
+		if(map_handle_memory(vmp, newregion, 0, length,
+			!!(newregion->flags & VR_WRITABLE),
 			NULL, 0, 0) != OK) {
 			printf("VM: map_page_region: prealloc failed\n");
 			map_free(newregion);
@@ -710,6 +736,10 @@ int map_pf(struct vmproc *vmp,
 {
 	struct phys_region *ph;
 	int r = OK;
+
+	/* Even a page that exists already needs administration to map it. */
+	if(!mem_user_ok(vmp, 4))
+		return ENOMEM;
 
 	offset -= offset % VM_PAGE_SIZE;
 
@@ -982,6 +1012,25 @@ int map_proc_copy(struct vmproc *dst, struct vmproc *src)
 /*========================================================================*
  *			     map_proc_copy_range			     	  *
  *========================================================================*/
+/* Estimate how many pages VM itself needs to copy a process. */
+vir_bytes map_copy_pages(struct vmproc *vmp)
+{
+	struct vir_region *vr;
+	region_iter v_iter;
+	vir_bytes bytes = 0;
+
+	region_start_iter_least(&vmp->vm_regions_avl, &v_iter);
+	while((vr = region_get_iter(&v_iter))) {
+		bytes += phys_slot(vr->length) * sizeof(struct phys_region *);
+		region_incr_iter(&v_iter);
+	}
+	/* Per page in use: a phys_region and page table entry. */
+	bytes += vmp->vm_total / VM_PAGE_SIZE *
+		(sizeof(struct phys_region) + sizeof(vir_bytes));
+
+	return bytes / VM_PAGE_SIZE + 32;
+}
+
 int map_proc_copy_range(struct vmproc *dst, struct vmproc *src,
 	struct vir_region *start_src_vr, struct vir_region *end_src_vr)
 {
@@ -1043,7 +1092,11 @@ int map_region_extend_upto_v(struct vmproc *vmp, vir_bytes v)
 	vir_bytes offset = v, limit, extralen;
 	struct vir_region *vr, *nextvr;
 	struct phys_region **newpr;
-	int newslots, prevslots, addedslots, r;
+	vir_bytes newslots, prevslots, addedslots;
+	int r;
+
+	if(v > VM_DATATOP)
+		return ENOMEM;
 
 	offset = roundup(offset, VM_PAGE_SIZE);
 
@@ -1083,6 +1136,9 @@ int map_region_extend_upto_v(struct vmproc *vmp, vir_bytes v)
 		return OK;
 	}
 
+	if(!region_table_ok(vmp, newslots))
+		return ENOMEM;
+
 	if(!(newpr = realloc(vr->physblocks,
 		newslots * sizeof(struct phys_region *)))) {
 		printf("VM: map_region_extend_upto_v: realloc failed\n");
@@ -1108,7 +1164,7 @@ int map_unmap_region(struct vmproc *vmp, struct vir_region *r,
  * memory it used to reference if any.
  */
 	vir_bytes regionstart;
-	int freeslots = phys_slot(len);
+	vir_bytes freeslots = phys_slot(len);
 
 	SANITYCHECK(SCL_FUNCTIONS);
 
@@ -1137,7 +1193,7 @@ int map_unmap_region(struct vmproc *vmp, struct vir_region *r,
 	} else if(offset == 0) {
 		struct phys_region *pr;
 		vir_bytes voffset;
-		int remslots;
+		vir_bytes remslots;
 
 		if(!r->def_memtype->ev_lowshrink) {
 			printf("VM: low-shrinking not implemented for %s\n",
@@ -1196,7 +1252,7 @@ static int split_region(struct vmproc *vmp, struct vir_region *vr,
 {
 	struct vir_region *r1 = NULL, *r2 = NULL;
 	vir_bytes rem_len = vr->length - split_len;
-	int slots1, slots2;
+	vir_bytes slots1, slots2;
 	vir_bytes voffset;
 	int n1 = 0, n2 = 0;
 
@@ -1222,7 +1278,6 @@ static int split_region(struct vmproc *vmp, struct vir_region *vr,
 
 	if(!(r2 = region_new(vmp, vr->vaddr+split_len, rem_len, vr->flags,
 		vr->def_memtype))) {
-		map_free(r1);
 		goto bail;
 	}
 
@@ -1451,7 +1506,7 @@ int map_get_phys(struct vmproc *vmp, vir_bytes addr, phys_bytes *r)
 /*========================================================================*
  *				map_get_ref				  *
  *========================================================================*/
-int map_get_ref(struct vmproc *vmp, vir_bytes addr, u8_t *cnt)
+int map_get_ref(struct vmproc *vmp, vir_bytes addr, u32_t *cnt)
 {
 	struct vir_region *vr;
 

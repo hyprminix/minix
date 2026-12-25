@@ -75,7 +75,8 @@ edit()
     minix-service $opt edit $binlocation -label $service "$@"
 }
 
-set -- `sysenv bootopt` "$@"
+# The boot menu's single user entry sets bootopts=-s.
+set -- `sysenv bootopts || sysenv bootopt` "$@"
 while getopts 'saf' opt
 do
     case $opt in

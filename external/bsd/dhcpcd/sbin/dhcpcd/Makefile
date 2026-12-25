@@ -1,70 +1,93 @@
-# $NetBSD: Makefile,v 1.26 2015/08/21 10:44:43 roy Exp $
+# $NetBSD: Makefile,v 1.58 2026/08/17 11:56:16 roy Exp $
 #
-
-PROG=		dhcpcd
-SRCS=		common.c control.c dhcpcd.c duid.c eloop.c
-SRCS+=		if.c if-options.c script.c
-SRCS+=		dhcp-common.c dhcpcd-embedded.c
-SRCS+=		if-bsd.c
 
 WARNS?=		6
 USE_FORT?=	yes	# network client (local server)
 
+.include <bsd.init.mk>
+.include "../../Makefile.inc"
+
+PROG=		dhcpcd
+SRCS=		common.c control.c dhcpcd.c duid.c eloop.c logerr.c
+SRCS+=		if.c if-options.c route.c sa.c script.c
+SRCS+=		dhcp-common.c dhcpcd-embedded.c
+SRCS+=		if-bsd.c
+
+# Disable privilege separation and sandboxing
+# This should be fine for ramdisk based installers
+.if !defined(SMALLPROG)
+CPPFLAGS+=	-DPRIVSEP -DPRIVSEP_USER=\"_dhcpcd\"
+SRCS+=		privsep.c privsep-root.c privsep-inet.c privsep-control.c
+SRCS+=		privsep-bsd.c
+.endif
+
 CPPFLAGS+=	-DHAVE_CONFIG_H
 
-.include <bsd.own.mk>
-
-.if defined(__MINIX)
-CWARNFLAGS.gcc+=	-Wno-maybe-uninitialized
-.endif # defined(__MINIX)
-
-SRCS+=		auth.c hmac_md5.c
-
 USE_INET?=	yes
+
+.if defined(SMALLPROG)
+CPPFLAGS+=	-DSMALL
+.else
+CPPFLAGS+=	-DAUTH
+SRCS+=		auth.c
+.endif
+
 .if (${USE_INET} != "no")
 CPPFLAGS+=	-DINET
-SRCS+=		arp.c dhcp.c ipv4.c ipv4ll.c
+SRCS+=		bpf.c bpf-bsd.c dhcp.c ipv4.c
+.if !defined(SMALLPROG)
+SRCS+=		privsep-bpf.c
 .endif
 
-.if (${USE_INET6} != "no")
+.if (${MKLIBCSANITIZER:Uno} == "yes")
+.if (${ACTIVE_CC} == "gcc" && ${HAVE_GCC:U0} == 8)
+COPTS.dhcp.c+=	-Wno-error=sign-conversion
+.endif
+.endif
+
+.if !defined(SMALLPROG)
+CPPFLAGS+=	-DARP
+SRCS+=		arp.c
+CPPFLAGS+=	-DARPING
+CPPFLAGS+=	-DIPV4LL
+SRCS+=		ipv4ll.c
+.endif
+.endif
+
+.if (!defined(SMALLPROG) || defined(SMALLPROG_INET6)) && (${USE_INET6} != "no")
 CPPFLAGS+=	-DINET6
-SRCS+=		ipv6.c ipv6nd.c dhcp6.c
+SRCS+=		ipv6.c ipv6nd.c
+# -DSMALL already strips out prefix delegation
+# A network could be IPv6 only and require DHCPv6
+CPPFLAGS+=	-DDHCP6
+SRCS+=		dhcp6.c
 .endif
 
-DIST=		${NETBSDSRCDIR}/external/bsd/dhcpcd/dist
-CPPFLAGS+=	-I${DIST}
+CPPFLAGS+=	-I${SRCDIR}/include -I${DIST}/src
 
-.PATH: ${DIST} ${DIST}/crypt ${LIBC_NET}
+DPADD+=		${LIBUTIL}
+LDADD+=		-lutil
 
-SCRIPTS=			dhcpcd-run-hooks
-SCRIPTSDIR_dhcpcd-run-hooks=	/libexec
+.if defined(__MINIX)
+# Functions that our libraries do not have (yet), from upstream's compat
+SRCS+=		pidfile.c hmac.c memset_explicit.c
+CPPFLAGS+=	-DPIDFILE_LOCAL -I${DIST}/compat
+.PATH: ${DIST}/compat
+# reallocarray(3)
+CPPFLAGS+=	-D_OPENBSD_SOURCE
+# #warnings about route(4) and bpf(4) features that MINIX does not have
+COPTS.if-bsd.c+=	"-Wno-\#warnings"
+COPTS.bpf-bsd.c+=	"-Wno-\#warnings"
+.endif # defined(__MINIX)
+
+.PATH: ${DIST}/src ${DIST}/src/crypt ${LIBC_NET}
 
 CONFIGFILES=			dhcpcd.conf
 FILESDIR_dhcpcd.conf=		/etc
+FILESMODE_dhcpcd.conf=		644	# -rw-r--r--
 
-HOOKS=			01-test 02-dump 10-wpa_supplicant 15-timezone
-HOOKS+=			20-resolv.conf 29-lookup-hostname 30-hostname
-HOOKS+=			50-ntp.conf
+MAN=			dhcpcd.conf.5 dhcpcd.8 
 
-FILES=			${HOOKS:C,^,${DIST}/dhcpcd-hooks/,}
-FILESDIR=		/libexec/dhcpcd-hooks
-
-MAN=			dhcpcd.conf.5 dhcpcd.8 dhcpcd-run-hooks.8
-
-CLEANFILES=		dhcpcd.conf.5 dhcpcd.8 \
-			dhcpcd-run-hooks dhcpcd-run-hooks.8
-
-.for f in dhcpcd-run-hooks dhcpcd.conf.5 dhcpcd.8 dhcpcd-run-hooks.8
-${f}:	${f}.in
-	${TOOL_SED} -e 's:@SYSCONFDIR@:/etc:g' -e 's:@DBDIR@:/var/db:g' \
-	    -e 's:@LIBDIR@:/lib:g' \
-	    -e 's:@RUNDIR@:/var/run:g' \
-	    -e 's:@HOOKDIR@:/libexec/dhcpcd-hooks:g' \
-	    -e 's:@SCRIPT@:/libexec/dhcpcd-run-hooks:g' \
-	    -e 's:@SERVICEEXISTS@::g' \
-	    -e 's:@SERVICECMD@::g' \
-	    -e 's:@SERVICESTATUS@::g' \
-	    ${DIST}/${f}.in > $@
-.endfor
+COPTS.logerr.c+=    ${${ACTIVE_CC} == "clang" && ${MACHINE_ARCH} == "powerpc":? -O0 :}
 
 .include <bsd.prog.mk>

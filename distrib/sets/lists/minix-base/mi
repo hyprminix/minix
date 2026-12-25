@@ -221,11 +221,11 @@
 ./libexec                                               minix-base
 ./libexec/dhcpcd-hooks                                  minix-base
 ./libexec/dhcpcd-hooks/01-test                          minix-base
-./libexec/dhcpcd-hooks/02-dump                          minix-base
-./libexec/dhcpcd-hooks/10-wpa_supplicant                minix-base
-./libexec/dhcpcd-hooks/15-timezone                      minix-base
+./libexec/dhcpcd-hooks/02-dump                          minix-base      obsolete
+./libexec/dhcpcd-hooks/10-wpa_supplicant                minix-base      obsolete
+./libexec/dhcpcd-hooks/15-timezone                      minix-base      obsolete
 ./libexec/dhcpcd-hooks/20-resolv.conf                   minix-base
-./libexec/dhcpcd-hooks/29-lookup-hostname               minix-base
+./libexec/dhcpcd-hooks/29-lookup-hostname               minix-base      obsolete
 ./libexec/dhcpcd-hooks/30-hostname                      minix-base
 ./libexec/dhcpcd-hooks/50-ntp.conf                      minix-base
 ./libexec/dhcpcd-run-hooks                              minix-base
@@ -1263,6 +1263,12 @@
 ./usr/share/examples/blacklist/npf.conf                 minix-base
 ./usr/share/examples/dhcp                               minix-base      obsolete
 ./usr/share/examples/dhcp/dhcpd.conf                    minix-base      obsolete
+./usr/share/examples/dhcpcd                             minix-base
+./usr/share/examples/dhcpcd/dhcpcd.conf                 minix-base
+./usr/share/examples/dhcpcd/hooks                       minix-base
+./usr/share/examples/dhcpcd/hooks/10-wpa_supplicant     minix-base
+./usr/share/examples/dhcpcd/hooks/15-timezone           minix-base
+./usr/share/examples/dhcpcd/hooks/29-lookup-hostname    minix-base
 ./usr/share/examples/ftpd                               minix-base
 ./usr/share/examples/libsaslc                           minix-base
 ./usr/share/examples/libsaslc/README                    minix-base      crypto
@@ -3950,6 +3956,7 @@
 ./usr/var/run                                           minix-base
 ./var                                                   minix-base
 ./var/chroot                                            minix-base
+./var/chroot/dhcpcd                                     minix-base
 ./var/chroot/named                                      minix-base      obsolete
 ./var/chroot/named/dev                                  minix-base      obsolete
 ./var/chroot/named/etc                                  minix-base      obsolete
@@ -3969,6 +3976,7 @@
 ./var/chroot/rtadvd/var/run                             minix-base
 ./var/chroot/tcpdump                                    minix-base
 ./var/db                                                minix-base
+./var/db/dhcpcd                                         minix-base
 ./var/db/obsolete                                       minix-base
 ./var/db/obsolete/minix-base                            minix-base
 ./var/db/obsolete/minix                                 minix-base      obsolete

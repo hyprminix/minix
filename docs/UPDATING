@@ -1,4 +1,21 @@
 20261225:
+	dhcpcd is 10.5.3 instead of 6.9.3, in external/bsd/dhcpcd.  Most of it
+	now runs without root rights, as the new user _dhcpcd in
+	/var/chroot/dhcpcd.  On installed systems, add the user and the group
+	(number 35, see etc/master.passwd and etc/group), and run
+	mkdir -p /var/chroot/dhcpcd /var/db/dhcpcd; chmod 750 /var/db/dhcpcd.
+	The files in /var/run are in /var/run/dhcpcd now, the leases and the
+	DUID (it was /etc/dhcpcd.duid) in /var/db/dhcpcd.  The hooks
+	10-wpa_supplicant, 15-timezone and 29-lookup-hostname are now examples
+	in /usr/share/examples/dhcpcd/hooks.
+	Three fixes that it needs: recvmsg() in libc no longer changes the
+	caller's I/O vector when that has more than one element (programs that
+	are linked statically must be linked again); the right to connect to a
+	local socket now follows from the supplementary groups of the program
+	that connects (VFS: make hdboot); and up to 32 programs, not 4, can
+	have a link socket, which ifconfig needs.
+
+20261225:
 	The base system has OpenSSL 3.5.10 instead of 1.0.1p, in
 	crypto/external/apache2/openssl (from NetBSD-current).  libcrypto and
 	libssl are now libcrypto.so.16 and libssl.so.16, and programs that use

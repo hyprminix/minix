@@ -55,8 +55,8 @@
 ./etc/defaults/security.conf	type=file mode=0444
 ./etc/defaults/weekly.conf	type=file mode=0444
 ./etc/dhcpcd.conf		type=file mode=0644
-./etc/dhcpcd.duid		type=file mode=0644 optional
-./etc/dhcpcd.hook		type=file mode=0644 optional
+./etc/dhcpcd.enter-hook		type=file mode=0644 optional
+./etc/dhcpcd.exit-hook		type=file mode=0644 optional
 ./etc/disktab			type=file mode=0644
 ./etc/dm.conf			type=file mode=0644
 ./etc/dumpdates			type=file mode=0664 gname=operator optional tags=exclude

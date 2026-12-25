@@ -46,7 +46,11 @@ sleep 1
 
 # Start with dhcpcd, which may be launched directly from ifconfig.if(5) scripts
 # and therefore may not be enabled in, and thus stopped by, rc.d scripts below.
+# It then has a PID file for the interface: stop every instance.
 service dhcpcd onestop >/dev/null 2>&1
+for _pidfile in /var/run/dhcpcd/*pid; do
+	[ -f "$_pidfile" ] && kill $(cat "$_pidfile") 2>/dev/null
+done
 
 # Then stop and start all known network daemons using their rc.d scripts.
 regex='/('"$(echo $RC_SCRIPTS | tr ' ' '|')"')$'

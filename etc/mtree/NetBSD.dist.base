@@ -199,6 +199,8 @@
 ./usr/share/examples
 ./usr/share/examples/atf
 ./usr/share/examples/blacklist
+./usr/share/examples/dhcpcd
+./usr/share/examples/dhcpcd/hooks
 ./usr/share/examples/ftpd
 ./usr/share/examples/kyua-cli
 ./usr/share/examples/libsaslc
@@ -703,12 +705,14 @@
 ./usr/var/run
 ./var
 ./var/chroot
+./var/chroot/dhcpcd
 ./var/chroot/rtadvd		type=dir  mode=0755
 ./var/chroot/rtadvd/etc		type=dir  mode=0755
 ./var/chroot/rtadvd/var		type=dir  mode=0755
 ./var/chroot/rtadvd/var/run	type=dir  mode=0775 gname=_rtadvd
 ./var/chroot/tcpdump		mode=0755
 ./var/db
+./var/db/dhcpcd			mode=0750
 ./var/db/obsolete
 ./var/db/xdm
 ./var/db/xkb

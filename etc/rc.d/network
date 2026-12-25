@@ -517,7 +517,14 @@ network_stop_interfaces()
 		eval args=\$ifconfig_$int
 		if [ -n "$args" ] || [ -f /etc/ifconfig.$int ]; then
 			echo -n " $int"
-			if [ -f /var/run/dhcpcd-$int.pid ]; then
+			for fam in "" -4 -6; do
+				if [ -f /var/run/dhcpcd/$int$fam.pid ]; then
+					/sbin/dhcpcd -k $fam $int 2> /dev/null
+				fi
+			done
+			# Started from ifconfig.$int, but in manager mode.
+			if [ -f /var/run/dhcpcd/pid ] && ! checkyesno dhcpcd
+			then
 				/sbin/dhcpcd -k $int 2> /dev/null
 			fi
 			/sbin/ifconfig $int down

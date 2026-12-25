@@ -1,0 +1,17 @@
+This is dhcpcd 10.5.3, in the layout of NetBSD's external/bsd/dhcpcd (which has
+10.5.2; its dist/ files are those of the upstream release, unchanged).
+
+dist/ has these fixes from upstream's git repository that are newer than the
+release: 8f5706ef4 b9392682b db1a5fe53 feb6230a0 4b6b308f8 3072687d9 28d6e05e9
+f17154819 c89fc879b a790d68fe 1d30fd4d6.  They can go when a release has them.
+
+dist/compat has the functions that our libraries lack, also from upstream.
+
+The other changes for MINIX are marked __minix:
+- eloop.c: poll(2) in place of ppoll(2), without losing signals
+- pidfile.c, dhcpcd.c: flock(2) locks are not inherited by a child
+- if.h: IPv4 address flags and IP_RECVIF, which exist only in the headers
+- if-bsd.c, privsep-bsd.c: no vlan(4)
+- privsep*.c: a separate socket for the control proxy's group checks.  This is
+  a race that all systems have
+- dhcpcd.conf: noalias

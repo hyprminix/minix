@@ -1,4 +1,8 @@
 20261225:
+	MINIX 4.0.3: OS_RELEASE is 4.0.3 and OS_REV 400000300.  mpkg uses the
+	4.0.3 repository from now on.
+
+20261225:
 	Ordinary users can no longer stop the system, or damage files of
 	others, with a number of system calls.  Rebuild and install everything
 	and make a new boot image: these fixes are in the services, libsys,

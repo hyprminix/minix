@@ -11,6 +11,35 @@ struct shm_struct {
 static struct shm_struct shm_list[SHMMNI];
 static unsigned int shm_list_nr = 0; /* highest in-use slot number plus one */
 
+/*
+ * Return whether another 'size' bytes of shared memory may be allocated.  All
+ * shared memory together may use at most half of the system's memory.
+ */
+static int
+shm_may_alloc(size_t size)
+{
+	struct vm_stats_info vsi;
+	size_t limit, used;
+	unsigned int i;
+
+	if (vm_info_stats(&vsi) != OK)
+		return FALSE;
+	limit = (size_t)vsi.vsi_total / 2 * vsi.vsi_pagesize;
+
+	/* Leave some memory for the rest of the system. */
+	if (size / vsi.vsi_pagesize + vsi.vsi_total / 32 >
+	    vsi.vsi_free + vsi.vsi_cached)
+		return FALSE;
+
+	used = 0;
+	for (i = 0; i < shm_list_nr; i++)
+		if (shm_list[i].shmid_ds.shm_perm.mode & SHM_ALLOC)
+			used += roundup(shm_list[i].shmid_ds.shm_segsz,
+			    PAGE_SIZE);
+
+	return used <= limit && size <= limit - used;
+}
+
 static struct shm_struct *
 shm_find_key(key_t key)
 {
@@ -78,6 +107,13 @@ do_shmget(message * m)
 		if (size <= 0)
 			return EINVAL;
 
+		if (!shm_may_alloc(size)) {
+			/* Removed segments may still be waiting for cleanup. */
+			update_refcount_and_destroy();
+			if (!shm_may_alloc(size))
+				return ENOMEM;
+		}
+
 		/* Find a free entry. */
 		for (i = 0; i < __arraycount(shm_list); i++)
 			if (!(shm_list[i].shmid_ds.shm_perm.mode & SHM_ALLOC))
@@ -86,11 +122,13 @@ do_shmget(message * m)
 			return ENOSPC;
 
 		/*
-		 * Allocate memory to share.  For now, we store the page
+		 * Allocate memory to share, all of it now, so that running out
+		 * of memory is an error here and not a fault.  For now, we store the page
 		 * reference as a numerical value so as to avoid issues with
 		 * live update.  TODO: a proper solution.
 		 */
-		page = mmap(0, size, PROT_READ | PROT_WRITE, MAP_ANON, -1, 0);
+		page = mmap(0, size, PROT_READ | PROT_WRITE,
+		    MAP_ANON | MAP_PREALLOC, -1, 0);
 		if (page == MAP_FAILED)
 			return ENOMEM;
 		memset(page, 0, size);
@@ -172,7 +210,7 @@ do_shmat(message * m)
 void
 update_refcount_and_destroy(void)
 {
-	u8_t rc;
+	int rc;
 	unsigned int i;
 
 	for (i = 0; i < shm_list_nr; i++) {
@@ -180,7 +218,7 @@ update_refcount_and_destroy(void)
 			continue;
 
 		rc = vm_getrefcount(sef_self(), (void *)shm_list[i].page);
-		if (rc == (u8_t)-1) {
+		if (rc == -1) {
 			printf("IPC: can't find physical region.\n");
 			continue;
 		}

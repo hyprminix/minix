@@ -10,6 +10,7 @@
 #include <minix/type.h>
 #include <minix/syslib.h>
 #include <minix/rmib.h>
+#include <minix/vm.h>
 
 #include <sys/types.h>
 #include <sys/param.h>

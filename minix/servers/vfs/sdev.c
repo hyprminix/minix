@@ -351,6 +351,16 @@ sdev_readwrite(dev_t dev, vir_bytes data_buf, size_t data_len,
 	if ((sp = get_smap_by_dev(dev, &sock_id)) == NULL)
 		return EIO;
 
+	/*
+	 * The driver relies on a valid grant if there is a length.  Without
+	 * a buffer there is no control data or address; copying regular data
+	 * from or to such a buffer fails in the driver.
+	 */
+	if (ctl_buf == 0)
+		ctl_len = 0;
+	if (addr_buf == 0)
+		addr_len = 0;
+
 	/* Allocate resources. */
 	data_grant = GRANT_INVALID;
 	ctl_grant = GRANT_INVALID;
@@ -362,7 +372,7 @@ sdev_readwrite(dev_t dev, vir_bytes data_buf, size_t data_len,
 	 * though it is a bad idea as the return value will then be zero, which
 	 * may also indicate EOF (as per W. Richard Stevens).
 	 */
-	if (data_buf != 0) {
+	if (data_buf != 0 || data_len > 0) {
 		data_grant = cpf_grant_magic(sp->smap_endpt, who_e, data_buf,
 		    data_len, bits);
 		if (!GRANT_VALID(data_grant))

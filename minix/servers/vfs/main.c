@@ -86,7 +86,11 @@ int main(void)
 		continue;
 
 	transid = TRNS_GET_ID(m_in.m_type);
-	if (IS_VFS_FS_TRANSID(transid)) {
+	/* Only file systems and VM reply to requests from worker threads.  From
+	 * any other process, this is just a bad call number.
+	 */
+	if (IS_VFS_FS_TRANSID(transid) &&
+	    (who_e == VM_PROC_NR || find_vmnt(who_e) != NULL)) {
 		wp = worker_get((thread_t) transid - VFS_TRANSID);
 		if (wp == NULL || wp->w_fp == NULL) {
 			printf("VFS: spurious message %d from endpoint %d\n",

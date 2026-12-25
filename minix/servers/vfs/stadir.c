@@ -241,6 +241,10 @@ static int fill_statvfs(struct vmnt *vmp, endpoint_t endpt, vir_bytes buf_addr,
  */
   struct statvfs buf;
 
+  /* Pipes, sockets and the like are not on a mounted file system. */
+  if (vmp == NULL)
+	return EINVAL;
+
   if (!(flags & ST_NOWAIT)) {
 	/* Get fresh statistics from the file system. */
 	if (update_statvfs(vmp, &buf) != OK)

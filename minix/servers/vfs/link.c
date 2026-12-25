@@ -30,7 +30,7 @@ int do_link(void)
 {
 /* Perform the link(name1, name2) system call. */
   int r = OK;
-  struct vnode *vp = NULL, *dirp = NULL;
+  struct vnode *vp = NULL, *dirp = NULL, *vp_l, *dirp_l;
   struct vmnt *vmp1 = NULL, *vmp2 = NULL;
   char fullpath[PATH_MAX];
   struct lookup resolve;
@@ -45,18 +45,24 @@ int do_link(void)
   /* linkat() without AT_SYMLINK_FOLLOW links a symbolic link itself */
   lookup_init(&resolve, fullpath,
 	(job_m_in.m_lc_vfs_link.flags & AT_SYMLINK_NOFOLLOW) ?
-	PATH_RET_SYMLINK : PATH_NOFLAGS, &vmp1, &vp);
-  resolve.l_vmnt_lock = VMNT_WRITE;
+	PATH_RET_SYMLINK : PATH_NOFLAGS, &vmp1, &vp_l);
+  resolve.l_vmnt_lock = VMNT_READ;
   resolve.l_vnode_lock = VNODE_READ;
 
   /* See if 'name1' (file to be linked to) exists. */
   if (fetch_name(vname1, vname1_length, fullpath) != OK) return(err_code);
   if ((vp = eat_path(&resolve, fp)) == NULL) return(err_code);
 
+  /* Keep the reference only.  The path of 'name2' may lead through this same
+   * vnode if it is a directory, or through its file system.
+   */
+  unlock_vnode(vp);
+  unlock_vmnt(vmp1);
+
   /* Does the final directory of 'name2' exist? */
   at_use2();
-  lookup_init(&resolve, fullpath, PATH_NOFLAGS, &vmp2, &dirp);
-  resolve.l_vmnt_lock = VMNT_READ;
+  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &vmp2, &dirp_l);
+  resolve.l_vmnt_lock = VMNT_WRITE;
   resolve.l_vnode_lock = VNODE_WRITE;
   if (fetch_name(vname2, vname2_length, fullpath) != OK)
 	r = err_code;
@@ -64,8 +70,6 @@ int do_link(void)
 	r = err_code;
 
   if (r != OK) {
-	unlock_vnode(vp);
-	unlock_vmnt(vmp1);
 	put_vnode(vp);
 	return(r);
   }
@@ -80,12 +84,42 @@ int do_link(void)
 	r = req_link(vp->v_fs_e, dirp->v_inode_nr, fullpath,
 		     vp->v_inode_nr);
 
-  unlock_vnode(vp);
   unlock_vnode(dirp);
-  if (vmp2 != NULL) unlock_vmnt(vmp2);
-  unlock_vmnt(vmp1);
+  unlock_vmnt(vmp2);
   put_vnode(vp);
   put_vnode(dirp);
+  return(r);
+}
+
+/*===========================================================================*
+ *				check_sticky				     *
+ *===========================================================================*/
+static int check_sticky(struct vnode *dirp, char *name)
+{
+/* If the sticky bit is set on a directory, only the owner of a file in there
+ * or a privileged user is allowed to unlink or rename that file.  The caller
+ * has locked the directory and its vmnt.
+ */
+  struct vnode *vp, *vp_l;
+  struct vmnt *vmp;
+  struct lookup resolve;
+  int r = OK;
+
+  if ((dirp->v_mode & S_ISVTX) != S_ISVTX) return(OK);
+
+  /* Look up inode of file to unlink to retrieve owner */
+  lookup_init(&resolve, name, PATH_RET_SYMLINK, &vmp, &vp_l);
+  resolve.l_vmnt_lock = VMNT_READ;
+  resolve.l_vnode_lock = VNODE_READ;
+  if ((vp = advance(dirp, &resolve, fp)) == NULL) return(err_code);
+
+  if (vp->v_uid != fp->fp_effuid && fp->fp_effuid != SU_UID)
+	r = EPERM;
+
+  /* The name may refer to the directory itself, which stays locked. */
+  if (vp_l != NULL) unlock_vnode(vp);
+  if (vmp != NULL) unlock_vmnt(vmp);
+  put_vnode(vp);
   return(r);
 }
 
@@ -99,11 +133,11 @@ int do_unlink(void)
  * may be used by the superuser to do dangerous things; rmdir() may not.
  * The syscall might provide 'name' embedded in the message.
  */
-  struct vnode *dirp, *dirp_l, *vp;
-  struct vmnt *vmp, *vmp2;
+  struct vnode *dirp, *dirp_l;
+  struct vmnt *vmp;
   int r;
   char fullpath[PATH_MAX];
-  struct lookup resolve, stickycheck;
+  struct lookup resolve;
 
   if (copy_path(fullpath, sizeof(fullpath)) != OK)
 	return(err_code);
@@ -133,26 +167,19 @@ int do_unlink(void)
 
   /* Also, if the sticky bit is set, only the owner of the file or a privileged
      user is allowed to unlink */
-  if ((dirp->v_mode & S_ISVTX) == S_ISVTX) {
-	/* Look up inode of file to unlink to retrieve owner */
-	lookup_init(&stickycheck, resolve.l_path, PATH_RET_SYMLINK, &vmp2, &vp);
-	stickycheck.l_vmnt_lock = VMNT_READ;
-	stickycheck.l_vnode_lock = VNODE_READ;
-	vp = advance(dirp, &stickycheck, fp);
-	assert(vmp2 == NULL);
-	if (vp != NULL) {
-		if (vp->v_uid != fp->fp_effuid && fp->fp_effuid != SU_UID)
-			r = EPERM;
-		unlock_vnode(vp);
-		put_vnode(vp);
-	} else
-		r = err_code;
-	if (r != OK) {
-		unlock_vnode(dirp);
-		unlock_vmnt(vmp);
-		put_vnode(dirp);
-		return(r);
-	}
+  if ((r = check_sticky(dirp, fullpath)) != OK) {
+	unlock_vnode(dirp);
+	unlock_vmnt(vmp);
+	put_vnode(dirp);
+	return(r);
+  }
+
+  /* A directory can be removed only by the name that its parent has for it. */
+  if (job_call_nr != VFS_UNLINK && !strcmp(fullpath, ".")) {
+	unlock_vnode(dirp);
+	unlock_vmnt(vmp);
+	put_vnode(dirp);
+	return(EINVAL);
   }
 
   upgrade_vmnt_lock(vmp);
@@ -173,12 +200,12 @@ int do_unlink(void)
 int do_rename(void)
 {
 /* Perform the rename(name1, name2) system call. */
-  int r = OK, r1;
-  struct vnode *old_dirp = NULL, *new_dirp = NULL, *new_dirp_l = NULL, *vp;
-  struct vmnt *oldvmp, *newvmp, *vmp2;
+  int r;
+  struct vnode *old_dirp, *new_dirp, *vp_l;
+  struct vmnt *vmp;
   char old_name[PATH_MAX];
   char fullpath[PATH_MAX];
-  struct lookup resolve, stickycheck;
+  struct lookup resolve;
   vir_bytes vname1, vname2;
   size_t vname1_length, vname2_length;
 
@@ -187,87 +214,78 @@ int do_rename(void)
   vname2 = job_m_in.m_lc_vfs_link.name2;
   vname2_length = job_m_in.m_lc_vfs_link.len2;
 
-  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &oldvmp, &old_dirp);
-  /* Do not yet request exclusive lock on vmnt to prevent deadlocks later on */
+  /* First find both directories, without having one locked while looking for
+   * the other: another rename may do the same in the opposite order.
+   */
+  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &vmp, &vp_l);
   resolve.l_vmnt_lock = VMNT_WRITE;
   resolve.l_vnode_lock = VNODE_WRITE;
 
   /* See if 'name1' (existing file) exists.  Get dir and file inodes. */
   if (fetch_name(vname1, vname1_length, fullpath) != OK) return(err_code);
   if ((old_dirp = last_dir(&resolve, fp)) == NULL) return(err_code);
-
-  /* If the sticky bit is set, only the owner of the file or a privileged
-     user is allowed to rename */
-  if ((old_dirp->v_mode & S_ISVTX) == S_ISVTX) {
-	/* Look up inode of file to unlink to retrieve owner */
-	lookup_init(&stickycheck, resolve.l_path, PATH_RET_SYMLINK, &vmp2, &vp);
-	stickycheck.l_vmnt_lock = VMNT_READ;
-	stickycheck.l_vnode_lock = VNODE_READ;
-	vp = advance(old_dirp, &stickycheck, fp);
-	assert(vmp2 == NULL);
-	if (vp != NULL) {
-		if(vp->v_uid != fp->fp_effuid && fp->fp_effuid != SU_UID)
-			r = EPERM;
-		unlock_vnode(vp);
-		put_vnode(vp);
-	} else
-		r = err_code;
-	if (r != OK) {
-		unlock_vnode(old_dirp);
-		unlock_vmnt(oldvmp);
-		put_vnode(old_dirp);
-		return(r);
-	}
-  }
+  unlock_vnode(old_dirp);
+  unlock_vmnt(vmp);
 
   /* Save the last component of the old name */
-  if (strlen(fullpath) >= sizeof(old_name)) {
-	unlock_vnode(old_dirp);
-	unlock_vmnt(oldvmp);
-	put_vnode(old_dirp);
-	return(ENAMETOOLONG);
-  }
   strlcpy(old_name, fullpath, PATH_MAX);
 
   /* See if 'name2' (new name) exists.  Get dir inode */
   at_use2();
-  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &newvmp, &new_dirp_l);
-  resolve.l_vmnt_lock = VMNT_READ;
+  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &vmp, &vp_l);
+  resolve.l_vmnt_lock = VMNT_WRITE;
   resolve.l_vnode_lock = VNODE_WRITE;
-  if (fetch_name(vname2, vname2_length, fullpath) != OK) r = err_code;
-  else if ((new_dirp = last_dir(&resolve, fp)) == NULL) r = err_code;
-
-  /* We used a separate vnode pointer to see whether we obtained a lock on the
-   * new_dirp vnode. If the new directory and old directory are the same, then
-   * the VNODE_WRITE lock on new_dirp will fail. In that case, new_dirp_l will
-   * be NULL, but new_dirp will not.
-   */
-  if (new_dirp == old_dirp) assert(new_dirp_l == NULL);
-
-  if (r != OK) {
-	unlock_vnode(old_dirp);
-	unlock_vmnt(oldvmp);
+  if (fetch_name(vname2, vname2_length, fullpath) != OK ||
+      (new_dirp = last_dir(&resolve, fp)) == NULL) {
+	r = err_code;
 	put_vnode(old_dirp);
 	return(r);
   }
+  unlock_vnode(new_dirp);
+  unlock_vmnt(vmp);
 
-  /* Both parent directories must be on the same device. */
-  if (old_dirp->v_fs_e != new_dirp->v_fs_e) r = EXDEV;
-
-  /* Parent dirs must be writable, searchable and on a writable device */
-  if ((r1 = forbidden(fp, old_dirp, W_BIT|X_BIT)) != OK ||
-      (r1 = forbidden(fp, new_dirp, W_BIT|X_BIT)) != OK) r = r1;
-
-  if (r == OK) {
-	upgrade_vmnt_lock(oldvmp); /* Upgrade to exclusive access */
-	r = req_rename(old_dirp->v_fs_e, old_dirp->v_inode_nr, old_name,
-		       new_dirp->v_inode_nr, fullpath);
+  /* The entries that make up the directory tree itself have to stay. */
+  if (!strcmp(old_name, ".") || !strcmp(old_name, "..") ||
+      !strcmp(fullpath, ".") || !strcmp(fullpath, "..")) {
+	put_vnode(old_dirp);
+	put_vnode(new_dirp);
+	return(EINVAL);
   }
 
+  /* Both parent directories must be on the same device. */
+  if (old_dirp->v_fs_e != new_dirp->v_fs_e) {
+	put_vnode(old_dirp);
+	put_vnode(new_dirp);
+	return(EXDEV);
+  }
+
+  /* Now lock both.  With exclusive access to the file system, nobody else can
+   * be waiting for one of them while having the other.
+   */
+  vmp = old_dirp->v_vmnt;
+  if ((r = lock_vmnt(vmp, VMNT_EXCL)) != OK) {
+	put_vnode(old_dirp);
+	put_vnode(new_dirp);
+	return(r);
+  }
+  lock_vnode(old_dirp, VNODE_WRITE);
+  if (new_dirp != old_dirp) lock_vnode(new_dirp, VNODE_WRITE);
+
+  /* If the sticky bit is set, only the owner of the file or a privileged
+     user is allowed to rename */
+  r = check_sticky(old_dirp, old_name);
+
+  /* Parent dirs must be writable, searchable and on a writable device */
+  if (r == OK) r = forbidden(fp, old_dirp, W_BIT|X_BIT);
+  if (r == OK) r = forbidden(fp, new_dirp, W_BIT|X_BIT);
+
+  if (r == OK)
+	r = req_rename(old_dirp->v_fs_e, old_dirp->v_inode_nr, old_name,
+		       new_dirp->v_inode_nr, fullpath);
+
+  if (new_dirp != old_dirp) unlock_vnode(new_dirp);
   unlock_vnode(old_dirp);
-  unlock_vmnt(oldvmp);
-  if (new_dirp_l) unlock_vnode(new_dirp_l);
-  if (newvmp) unlock_vmnt(newvmp);
+  unlock_vmnt(vmp);
 
   put_vnode(old_dirp);
   put_vnode(new_dirp);
@@ -400,7 +418,7 @@ int do_slink(void)
   vir_bytes vname1, vname2;
   size_t vname1_length, vname2_length;
 
-  lookup_init(&resolve, fullpath, PATH_NOFLAGS, &vmp, &vp);
+  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &vmp, &vp);
   resolve.l_vmnt_lock = VMNT_WRITE;
   resolve.l_vnode_lock = VNODE_WRITE;
 

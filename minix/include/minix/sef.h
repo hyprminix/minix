@@ -323,7 +323,7 @@ void sef_setcb_gcov(sef_cb_gcov_t cb);
 #define INTERCEPT_SEF_FI_REQUESTS 1
 #define SEF_FI_REQUEST_TYPE COMMON_REQ_FI_CTL
 #define IS_SEF_FI_REQUEST(mp, status) \
-    (m_ptr->m_type == COMMON_REQ_FI_CTL)
+    ((mp)->m_type == COMMON_REQ_FI_CTL && (mp)->m_source == RS_PROC_NR)
 
 /* Fault injection tool support. */
 #define SEF_FI_ALLOW_EDFI               1

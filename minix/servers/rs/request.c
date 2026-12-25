@@ -471,7 +471,9 @@ int do_init_ready(message *m_ptr)
   who_p = _ENDPOINT_P(m_ptr->m_source);
   result = m_ptr->m_rs_init.result;
 
-  rp = rproc_ptr[who_p];
+  /* Only system services send this message. */
+  if ((rp = rproc_ptr[who_p]) == NULL)
+      return EPERM;
   rpub = rp->r_pub;
 
   /* Make sure the originating service was requested to initialize. */
@@ -897,7 +899,9 @@ int do_upd_ready(message *m_ptr)
   int i;
 
   who_p = _ENDPOINT_P(m_ptr->m_source);
-  rp = rproc_ptr[who_p];
+  /* Only system services send this message. */
+  if ((rp = rproc_ptr[who_p]) == NULL)
+      return EPERM;
   result = m_ptr->m_rs_update.result;
 
   /* Make sure the originating service was requested to prepare for update. */

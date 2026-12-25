@@ -1216,8 +1216,8 @@ int mode_con(char *p)
 /* XXX note: some other mkfs programs consider L to create hardlinks */
   if (c1 == '-') mode |= S_IFREG;
   if (c2 == 'u') mode |= S_ISUID;
-  if (c3 == 'g') mode |= S_ISGID;
-/* XXX There are no way to encode S_ISVTX */
+  if (c3 == 'g' || c3 == 'G') mode |= S_ISGID;
+  if (c3 == 't' || c3 == 'G') mode |= S_ISVTX;
   return(mode);
 }
 

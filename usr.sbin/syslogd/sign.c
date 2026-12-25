@@ -1,4 +1,4 @@
-/*	$NetBSD: sign.c,v 1.6 2015/02/10 20:38:15 christos Exp $	*/
+/*	$NetBSD: sign.c,v 1.10 2026/07/03 10:08:40 msaitoh Exp $	*/
 
 /*-
  * Copyright (c) 2008 The NetBSD Foundation, Inc.
@@ -55,7 +55,7 @@
  * 1. check; next draft will be clearer and specify the format as implemented.
  * 2. check; definitely only DSA in this version.
  * 3. remains a problem, so far no statement from authors or WG.
- * 4. check; used EVP_dss1 method implements FIPS.
+ * 4. check; used EVP_sha1 method implements FIPS.
  */
 /*
  * Limitations of this implementation:
@@ -66,7 +66,7 @@
  */
 
 #include <sys/cdefs.h>
-__RCSID("$NetBSD: sign.c,v 1.6 2015/02/10 20:38:15 christos Exp $");
+__RCSID("$NetBSD: sign.c,v 1.10 2026/07/03 10:08:40 msaitoh Exp $");
 
 #ifndef DISABLE_SIGN
 #include "syslogd.h"
@@ -99,15 +99,19 @@ sign_global_init(struct filed *Files)
 	EVP_MD_CTX_init(GlobalSign.sigctx);
 
 	/* the signature algorithm depends on the type of key */
-	if (EVP_PKEY_DSA == EVP_PKEY_type(GlobalSign.pubkey->type)) {
-		GlobalSign.sig = EVP_dss1();
+	switch (EVP_PKEY_base_id(GlobalSign.pubkey)) {
+	case EVP_PKEY_DSA:
+		GlobalSign.sig = EVP_sha1();
 		GlobalSign.sig_len_b64 = SIGN_B64SIGLEN_DSS;
-/* this is the place to add non-DSA key types and algorithms
-	} else if (EVP_PKEY_RSA == EVP_PKEY_type(GlobalSign.pubkey->type)) {
+		break;
+#ifdef notyet
+	/* this is the place to add non-DSA key types and algorithms */
+	case EVP_PKEY_RSA:
 		GlobalSign.sig = EVP_sha1();
 		GlobalSign.sig_len_b64 = 28;
-*/
-	} else {
+		break;
+#endif
+	default:
 		logerror("key type not supported for syslog-sign");
 		return false;
 	}
@@ -115,7 +119,6 @@ sign_global_init(struct filed *Files)
 	assert(GlobalSign.keytype == 'C' || GlobalSign.keytype == 'K');
 	assert(GlobalSign.pubkey_b64 && GlobalSign.privkey &&
 	    GlobalSign.pubkey);
-	assert(GlobalSign.privkey->pkey.dsa->priv_key);
 
 	GlobalSign.gbc = 0;
 	STAILQ_INIT(&GlobalSign.SigGroups);
@@ -126,7 +129,7 @@ sign_global_init(struct filed *Files)
 	EVP_MD_CTX_init(GlobalSign.mdctx);
 
 	/* values for SHA-1 */
-	GlobalSign.md = EVP_dss1();
+	GlobalSign.md = EVP_sha1();
 	GlobalSign.md_len_b64 = 28;
 	GlobalSign.ver = "0111";
 
@@ -191,7 +194,7 @@ sign_get_keys(void)
 		 */
 		FREE_SSL(ssl);
 
-		if (EVP_PKEY_DSA != EVP_PKEY_type(pubkey->type)) {
+		if (EVP_PKEY_DSA != EVP_PKEY_base_id(pubkey)) {
 			DPRINTF(D_SIGN, "X.509 cert has no DSA key\n");
 			EVP_PKEY_free(pubkey);
 			privkey = NULL;
@@ -234,8 +237,15 @@ sign_get_keys(void)
 			logerror("EVP_PKEY_new() failed");
 			return false;
 		}
-		dsa = DSA_generate_parameters(SIGN_GENCERT_BITS, NULL, 0,
-			NULL, NULL, NULL, NULL);
+		if ((dsa = DSA_new()) == NULL) {
+			logerror("DSA_new() failed");
+			return false;
+		}
+		if (!DSA_generate_parameters_ex(dsa, SIGN_GENCERT_BITS, NULL,
+			0, NULL, NULL, NULL)) {
+			logerror("DSA_generate_parameters_ex() failed");
+			return false;
+		}
 		if (!DSA_generate_key(dsa)) {
 			logerror("DSA_generate_key() failed");
 			return false;
@@ -299,18 +309,18 @@ sign_sg_init(struct filed *Files)
 	 */
 
 #define ALLOC_OR_FALSE(x) do {				\
-	if(!((x) = calloc(1, sizeof(*(x))))) {		\
+	if (!((x) = calloc(1, sizeof(*(x))))) {		\
 		logerror("Unable to allocate memory");	\
 		return false;				\
 	}						\
-} while (/*CONSTCOND*/0)
+} while (0)
 
 #define ALLOC_SG(x) do {				\
 	ALLOC_OR_FALSE(x);				\
 	(x)->last_msg_num = 1; /* cf. section 4.2.5 */	\
 	STAILQ_INIT(&(x)->hashes);			\
 	STAILQ_INIT(&(x)->files);			\
-} while (/*CONSTCOND*/0)
+} while (0)
 
 /* alloc(fq) and add to SGs file queue */
 #define ASSIGN_FQ() do {				\
@@ -319,7 +329,7 @@ sign_sg_init(struct filed *Files)
 	f->f_sg = newsg;				\
 	DPRINTF(D_SIGN, "SG@%p <--> f@%p\n", newsg, f); \
 	STAILQ_INSERT_TAIL(&newsg->files, fq, entries); \
-} while (/*CONSTCOND*/0)
+} while (0)
 
 	switch (GlobalSign.sg) {
 	case 0:
@@ -482,11 +492,11 @@ sign_global_free(void)
 		EVP_PKEY_free(GlobalSign.pubkey);
 		GlobalSign.pubkey = NULL;
 	}
-	if(GlobalSign.mdctx) {
+	if (GlobalSign.mdctx) {
 		EVP_MD_CTX_destroy(GlobalSign.mdctx);
 		GlobalSign.mdctx = NULL;
 	}
-	if(GlobalSign.sigctx) {
+	if (GlobalSign.sigctx) {
 		EVP_MD_CTX_destroy(GlobalSign.sigctx);
 		GlobalSign.sigctx = NULL;
 	}
@@ -504,11 +514,7 @@ sign_send_certificate_block(struct signature_group_t *sg)
 	char *tstamp;
 	char payload[SIGN_MAX_PAYLOAD_LENGTH];
 	char sd[SIGN_MAX_SD_LENGTH];
-#if !defined(NDEBUG) && defined(__minix)
-	size_t payload_len, sd_len, fragment_len;
-#else
 	size_t payload_len, fragment_len;
-#endif /* !defined(NDEBUG) && defined(__minix) */
 	size_t payload_index = 0;
 
 	/* do nothing if CBs already sent or if there was no message in SG */
@@ -533,11 +539,9 @@ sign_send_certificate_block(struct signature_group_t *sg)
 		else
 			fragment_len = SIGN_MAX_FRAG_LENGTH;
 
-#if !defined(NDEBUG) && defined(__minix)
 		/* format SD */
-		sd_len =
-#endif /* !defined(NDEBUG) && defined(__minix) */
-		    snprintf(sd, sizeof(sd), "[ssign-cert "
+		size_t sd_len __diagused;
+		sd_len = snprintf(sd, sizeof(sd), "[ssign-cert "
 		    "VER=\"%s\" RSID=\"%" PRIuFAST64 "\" SG=\"%d\" "
 		    "SPRI=\"%d\" TBPL=\"%zu\" INDEX=\"%zu\" "
 		    "FLEN=\"%zu\" FRAG=\"%.*s\" "

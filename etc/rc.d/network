@@ -70,7 +70,7 @@ network_start_hostname()
 		# DHCP later, as we will probably get the
 		# hostname at that time.
 		#
-		if ! checkyesno dhclient && ! checkyesno dhcpcd && \
+		if ! checkyesno dhcpcd && \
 			[ -z "$(hostname)" ]
 		then
 			warn "\$hostname not set."
@@ -540,7 +540,6 @@ network_stop_route()
 }
 
 load_rc_config $name
-load_rc_config_var dhclient dhclient
 load_rc_config_var dhcpcd dhcpcd
 load_rc_config_var ipfilter ipfilter
 run_rc_command "$1"

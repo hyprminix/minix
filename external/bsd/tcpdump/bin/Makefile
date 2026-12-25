@@ -194,6 +194,7 @@ SRCS+=	print-ip6.c
 
 .if (${MKCRYPTO} != "no")
 CPPFLAGS+=-DHAVE_LIBCRYPTO=1 
+COPTS+=	-Wno-error=deprecated-declarations
 LDADD+=	-lcrypto -lcrypt
 DPADD+=	${LIBCRYPTO} ${LIBCRYPT}
 .endif

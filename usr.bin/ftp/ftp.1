@@ -2257,6 +2257,15 @@ Default is port returned by a
 .Fn getservbyname
 lookup of
 .Dq ftpgate/tcp .
+.It Ev FTPSSLNOVERIFY
+If set, the certificates of HTTPS servers are not checked.
+Without it,
+.Nm
+only accepts a certificate for the right host that comes from an authority in
+.Pa /etc/openssl/cert.pem
+(or in the file that
+.Ev SSL_CERT_FILE
+names).
 .It Ev FTPUSERAGENT
 The value to send for the
 .Tn HTTP

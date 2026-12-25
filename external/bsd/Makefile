@@ -44,6 +44,7 @@ SUBDIR+= librtld_db
 .endif
 
 #MINIX:
-SUBDIR+= blacklist dhcp nvi
+#MINIX: dhcp (ISC) removed; dhcpcd is the DHCP client
+SUBDIR+= blacklist nvi
 
 .include <bsd.subdir.mk>

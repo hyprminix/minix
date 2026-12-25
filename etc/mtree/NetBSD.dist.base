@@ -44,7 +44,6 @@
 ./etc/fonts/conf.d
 ./etc/kyua
 ./etc/mtree
-./etc/namedb
 ./etc/openssl
 ./etc/openssl/certs
 ./etc/openssl/misc
@@ -133,6 +132,8 @@
 ./usr/lib/keymaps
 ./usr/lib/lua
 ./usr/lib/lua/5.3
+./usr/lib/openssl
+./usr/lib/openssl/modules
 ./usr/lib/pkgconfig
 ./usr/lib/security
 ./usr/libdata
@@ -181,7 +182,6 @@
 ./usr/share
 ./usr/share/atf
 ./usr/share/calendar
-./usr/share/dhcpd
 ./usr/share/doc
 ./usr/share/doc/psd
 ./usr/share/doc/reference
@@ -199,7 +199,6 @@
 ./usr/share/examples
 ./usr/share/examples/atf
 ./usr/share/examples/blacklist
-./usr/share/examples/dhcp
 ./usr/share/examples/ftpd
 ./usr/share/examples/kyua-cli
 ./usr/share/examples/libsaslc
@@ -704,19 +703,6 @@
 ./usr/var/run
 ./var
 ./var/chroot
-./var/chroot/named
-./var/chroot/named/dev
-./var/chroot/named/etc
-./var/chroot/named/etc/namedb
-./var/chroot/named/etc/namedb/cache	mode=0775 uname=named gname=named
-./var/chroot/named/etc/namedb/keys	type=dir mode=0775 uname=named gname=named
-./var/chroot/named/usr
-./var/chroot/named/usr/libexec
-./var/chroot/named/var
-./var/chroot/named/var/run	mode=0775 gname=named
-./var/chroot/named/var/run/lwresd	mode=0775 gname=named
-./var/chroot/named/var/run/named	mode=0775 gname=named
-./var/chroot/named/var/tmp	mode=01775 gname=named
 ./var/chroot/rtadvd		type=dir  mode=0755
 ./var/chroot/rtadvd/etc		type=dir  mode=0755
 ./var/chroot/rtadvd/var		type=dir  mode=0755
@@ -730,8 +716,6 @@
 ./var/heimdal
 ./var/mail			mode=1777
 ./var/run
-./var/run/lwresd		mode=0775 gname=named
-./var/run/named			mode=0775 gname=named
 ./var/spool
 ./var/spool/ftp
 ./var/spool/ftp/bin

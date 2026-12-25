@@ -33,4 +33,7 @@ LDADD+=	-lssl -lcrypto
 CPPFLAGS+=-DDISABLE_TLS -DDISABLE_SIGN
 .endif
 
+COPTS.tls.c+=	-Wno-error=deprecated-declarations
+COPTS.sign.c+=	-Wno-error=deprecated-declarations
+
 .include <bsd.prog.mk>

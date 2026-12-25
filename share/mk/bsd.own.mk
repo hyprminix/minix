@@ -158,6 +158,12 @@ HAVE_LIBGCC?=	yes
 HAVE_LIBGCC_EH?=	yes
 .endif # ${MKGCC} == "yes"
 
+#
+# What OpenSSL is used?
+#
+HAVE_OPENSSL?=	35
+EXTERNAL_OPENSSL_SUBDIR=apache2/openssl
+
 .if ${USETOOLS:Uno} == "yes"
 MKLLVM?=	yes
 .endif # ${USETOOLS:Uno} == "yes"

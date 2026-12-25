@@ -13,7 +13,8 @@ CWARNFLAGS.clang+=	-Wno-unused-value -Wno-parentheses
 
 .include <bsd.own.mk>
 
-.if ${MKCRYPTO} == "no"
+#MINIX: only dig, host and nslookup are built, without DNSSEC validation
+.if ${MKCRYPTO} == "no" || defined(__MINIX)
 NAMED_USE_OPENSSL?=no
 .else
 NAMED_USE_OPENSSL?=yes
@@ -66,9 +67,10 @@ DBG=-g3 -gstabs
 .if defined(NAMED_DEBUG)
 LDADD+=		-lbind9_g -llwres_g -lisccfg_g -ldns_g -lisccc_g -lisc_g
 .else
-LDADD+=		-lbind9 -llwres -lisccfg -ldns -lisccc -lisc
-DPADD+=		${LIBBIND9} ${LIBDNS} ${LIBLWRES}
-DPADD+=		${LIBISCCFG} ${LIBISCCC} ${LIBISC}
+#MINIX: the libraries are private (lib/Makefile.inc)
+.for L in bind9 lwres isccfg dns isccc isc
+PROGDPLIBS+=	$L ${NETBSDSRCDIR}/external/bsd/bind/lib/lib$L
+.endfor
 .endif
 .else
 CPPFLAGS+= -DLIBINTERFACE=${LIBINTERFACE} \
@@ -110,8 +112,8 @@ LIBDPLIBS+=	$L ${NETBSDSRCDIR}/crypto/external/bsd/heimdal/lib/lib$L
 LDADD+= -lcrypto -lcrypt
 DPADD+= ${LIBCRYPTO} ${LIBCRYPT}
 .else
-.if exists(${NETBSDSRCDIR}/crypto/external/bsd/openssl/lib/libcrypto)
-LIBDPLIBS+=	crypto ${NETBSDSRCDIR}/crypto/external/bsd/openssl/lib/libcrypto
+.if exists(${NETBSDSRCDIR}/crypto/external/${EXTERNAL_OPENSSL_SUBDIR}/lib/libcrypto)
+LIBDPLIBS+=	crypto ${NETBSDSRCDIR}/crypto/external/${EXTERNAL_OPENSSL_SUBDIR}/lib/libcrypto
 .else
 LIBDPLIBS+=	crypto ${NETBSDSRCDIR}/lib/libcrypto
 .endif

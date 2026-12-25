@@ -1,4 +1,23 @@
 20261225:
+	The base system has OpenSSL 3.5.10 instead of 1.0.1p, in
+	crypto/external/apache2/openssl (from NetBSD-current).  libcrypto and
+	libssl are now libcrypto.so.16 and libssl.so.16, and programs that use
+	the old ones must be rebuilt.  DTLS, QUIC and engines are left out.
+	ftp, fetch, pkg_add and everything else that uses libfetch, such as
+	mpkg, now check the certificates of https servers, with Mozilla's list
+	of authorities in /etc/openssl/cert.pem.  The clock must be about right
+	for that.  FTPSSLNOVERIFY=1 (ftp) and SSL_NO_VERIFY_PEER=1 (libfetch)
+	turn the check off.
+	These old programs are gone: BIND's server and its tools (named,
+	lwresd, rndc, nsupdate, delv, dnssec-*, named-*), the ISC DHCP programs
+	(dhclient, dhcpd, dhcrelay, omshell), netpgp and netpgpkeys, with their
+	libraries.  dig, host and nslookup stay, but no longer check DNSSEC
+	signatures; dhcpcd is the DHCP client; netpgpverify stays.  Remove the
+	old files from installed systems by hand, or install a new image.
+	syslogd makes RSA certificates of 2048 bits for TLS when asked to make
+	one; make a new one if yours is a DSA certificate.
+
+20261225:
 	MINIX 4.0.3: OS_RELEASE is 4.0.3 and OS_REV 400000300.  mpkg uses the
 	4.0.3 repository from now on.
 

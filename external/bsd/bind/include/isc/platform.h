@@ -329,12 +329,16 @@
 /*
  * Define if AES must be provided by OpenSSL.
  */
+#ifdef OPENSSL
 #define ISC_PLATFORM_OPENSSLAES 1
+#endif
 
 /*
  * Define if AES support is wanted
  */
+#ifdef OPENSSL
 #define ISC_PLATFORM_WANTAES 1
+#endif
 
 /*
  * Defines for the noreturn attribute.

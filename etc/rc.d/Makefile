@@ -30,7 +30,7 @@ CONFIGFILES=\
 		\
 		bootconf.sh \
 		\
-		dhclient dhcpcd dhcpd dhcrelay downinterfaces \
+		dhcpcd downinterfaces \
 		fsck ftpd \
 		\
 		\
@@ -40,7 +40,7 @@ CONFIGFILES=\
 		local \
 		\
 		mountcritlocal mountcritremote \
-		named network npf \
+		network npf \
 		\
 		pwcheck \
 		\

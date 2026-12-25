@@ -183,7 +183,6 @@ SUBDIR+=        ../external/cddl/osnet/lib/libctf
 SUBDIR+=	../external/public-domain/xz/lib	# depends on libpthread
 
 .if (${MKCRYPTO} != "no")
-SUBDIR+=	../crypto/external/bsd/netpgp/libmj
 SUBDIR+=	../crypto/external/bsd/netpgp/lib/verify # depends on libz
 .endif
 
@@ -208,7 +207,7 @@ SUBDIR+=	libnpf		# depends on libprop
 .endif
 
 .if (${MKCRYPTO} != "no")
-SUBDIR+=	../crypto/external/bsd/openssl/lib # depends on libcrypt
+SUBDIR+=	../crypto/external/${EXTERNAL_OPENSSL_SUBDIR}/lib # depends on libcrypt
 .endif
 
 SUBDIR+=	../external/bsd/file/lib	# depends on libz
@@ -275,7 +274,6 @@ SUBDIR+=	../crypto/external/bsd/heimdal/lib	# depends on libcrypto
 
 .if (${MKCRYPTO} != "no")
 #SUBDIR+=	../crypto/external/bsd/openssh/lib # depends on libcrypto, libz
-SUBDIR+=	../crypto/external/bsd/netpgp/lib  # depends on libcrypto, ...
 .endif
 
 SUBDIR+=	../external/bsd/libevent/lib	# depends on libcrypto

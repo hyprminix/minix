@@ -66,17 +66,15 @@ bozo_clear_ssl_queue(bozohttpd_t *httpd)
 	unsigned long sslcode = ERR_get_error();
 
 	do {
-		static const char sslfmt[] = "SSL Error: %s:%s:%s";
+		static const char sslfmt[] = "SSL Error: %s:%s";
 
 		if (httpd->logstderr || isatty(STDERR_FILENO)) {
 			fprintf(stderr, sslfmt,
 			    ERR_lib_error_string(sslcode),
-			    ERR_func_error_string(sslcode),
 			    ERR_reason_error_string(sslcode));
 		} else {
 			syslog(LOG_ERR, sslfmt,
 			    ERR_lib_error_string(sslcode),
-			    ERR_func_error_string(sslcode),
 			    ERR_reason_error_string(sslcode));
 		}
 	} while (0 != (sslcode = ERR_get_error()));
@@ -193,7 +191,7 @@ bozo_ssl_init(bozohttpd_t *httpd)
 	SSL_library_init();
 	SSL_load_error_strings();
 
-	sslinfo->ssl_method = SSLv23_server_method();
+	sslinfo->ssl_method = TLS_server_method();
 	sslinfo->ssl_context = SSL_CTX_new(sslinfo->ssl_method);
 
 	if (NULL == sslinfo->ssl_context)

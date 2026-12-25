@@ -8,7 +8,9 @@ PROG=	lock
 DPADD+= ${LIBCRYPT}
 LDADD+= -lcrypt
 BINOWN= root
+.if !defined(__MINIX)
 BINMODE=4555
+.endif
 
 .if (${USE_PAM} != "no")
 CPPFLAGS+=-DUSE_PAM

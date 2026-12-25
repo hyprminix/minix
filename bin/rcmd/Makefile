@@ -9,7 +9,9 @@ PROG=	rcmd
 SRCS=	rsh.c getport.c
 CPPFLAGS+=-DIN_RCMD
 BINOWN=	root
+.if !defined(__MINIX)
 BINMODE=4555
+.endif
 .PATH:	${NETBSDSRCDIR}/usr.bin/rsh
 
 .include <bsd.prog.mk>

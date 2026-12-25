@@ -304,7 +304,7 @@ do
 		# Floppy disk drive N has minor N.
 		minor=`expr ${dev} : '..\\(.\\)'`
 
-		makedev ${dev} b 2 ${minor} ${uname} ${gname} 666
+		makedev ${dev} b 2 ${minor} ${uname} operator 660
 		;;
 	fd[0-3]p[0-3])
 		# Floppy disk partitions.

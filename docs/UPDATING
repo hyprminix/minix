@@ -1,3 +1,20 @@
+20261225:
+	Safer defaults.  The operator group has its own number, 5, instead of
+	wheel's 0: update /etc/group, then /dev (MAKEDEV) and /sbin/shutdown.
+	/bin/rcmd, login, lock and mail are no longer setuid root; mail can
+	no longer deliver to other users unless root runs it.  Only root and
+	operator may use the floppy drives.
+	Images now have the sticky bit on /tmp, /usr/tmp and /var/mail, which
+	mkfs.mfs and toproto lost: on installed systems, run
+	chmod 1777 /tmp /usr/tmp /var/mail.  Rebuild the tools (build.sh
+	tools) before you make an image.
+	With minixrootpw=YES in rc.conf, the console asks for a root password
+	at boot while there is none; the boot variable rootpw=skip prevents
+	that (x86_qemu.py sets it).  The boot menu's single user mode works
+	(bootopts=-s was ignored); use it to replace a forgotten password
+	with passwd root.  Boot an image that is made for others
+	with imageprep=1, so that it keeps no saved random data.
+
 20261224:
 	MINIX 4.0.2: OS_RELEASE is 4.0.2 and OS_REV 400000200.  mpkg uses the
 	4.0.2 repository from now on.

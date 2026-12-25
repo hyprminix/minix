@@ -9,7 +9,9 @@ SRCS=	copyrightstr.c
 DPADD+=	${LIBUTIL} ${LIBCRYPT}
 LDADD+=	-lutil -lcrypt
 BINOWN=	root
+.if !defined(__MINIX)
 BINMODE=4555
+.endif
 
 SRCS+=	common.c
 .if (${USE_PAM} != "no")

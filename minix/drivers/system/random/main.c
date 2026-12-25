@@ -49,6 +49,7 @@ static char random_buf[RANDOM_BUF_SIZE];
 /* SEF functions and variables. */
 static void sef_local_startup(void);
 static int sef_cb_init_fresh(int type, sef_init_info_t *info);
+static void r_seed(void);
 
 /*===========================================================================*
  *				   main 				     *
@@ -87,6 +88,7 @@ static int sef_cb_init_fresh(int UNUSED(type), sef_init_info_t *UNUSED(info))
   int i, s;
 
   random_init();
+  r_seed();
   r_random(0);				/* also set periodic timer */
 
   /* Retrieve first randomness buffer with parameters. */
@@ -223,6 +225,45 @@ static void r_updatebin(int source, struct k_randomness_bin *rb)
 	}
 
 	return;
+}
+
+/*===========================================================================*
+ *				r_seed					     *
+ *===========================================================================*/
+static void r_seed(void)
+{
+/* Mix in what can be had at once, so that the first numbers after a boot
+ * without saved random data differ from system to system: the CPU's random
+ * number generator if there is one, and the jitter in the duration of kernel
+ * calls. The latter is not counted as random bits on its own.
+ */
+  static struct { u32_t cpu[16]; u32_t tsc[512]; } seed;
+  static struct k_randomness_bin bin;
+  u32_t hi, lo;
+  int i;
+#if defined(__x86_64__) || defined(__i386__)
+  u32_t eax, ebx, ecx, edx;
+  unsigned char ok;
+  int tries;
+
+  eax = 1;
+  ebx = ecx = edx = 0;
+  _cpuid(&eax, &ebx, &ecx, &edx);
+  if (ecx & (1U << 30)) {	/* RDRAND */
+	for (i = 0; i < 16; i++)
+		for (ok = 0, tries = 0; !ok && tries < 10; tries++)
+			__asm__ __volatile__("rdrand %0; setc %1"
+			    : "=r" (seed.cpu[i]), "=qm" (ok) : : "cc");
+  }
+#endif
+  for (i = 0; i < 512; i++) {
+	(void)getticks();
+	(void)sys_getrandom_bin(&bin, i % RANDOM_SOURCES);
+	read_tsc(&hi, &lo);
+	seed.tsc[i] = lo;
+  }
+  random_putbytes(&seed, sizeof(seed));
+  memset(&seed, 0, sizeof(seed));
 }
 
 /*===========================================================================*

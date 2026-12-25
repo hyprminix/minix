@@ -1,0 +1,48 @@
+#!/bin/sh
+#
+# Ask for a root password on the console while root has none, before
+# anybody can log in.  Off by default (minixrootpw in rc.conf); meant for
+# disk images that are given to others.  The boot variable rootpw=skip
+# starts the system without asking, e.g. for automated tests.
+
+# PROVIDE: minixrootpw
+# REQUIRE: DAEMON
+# BEFORE:  LOGIN
+
+$_rc_subr_loaded . /etc/rc.subr
+
+name="minixrootpw"
+rcvar=$name
+start_cmd="minixrootpw_start"
+stop_cmd=":"
+
+nopassword()
+{
+	awk -F: '$1 == "root" && $2 == "" { f = 1 } END { exit !f }' \
+	    /etc/master.passwd
+}
+
+minixrootpw_start()
+{
+	nopassword || return 0
+	if [ "$(sysenv rootpw)" = skip ]; then
+		echo "Warning: root has no password (see passwd(1))."
+		return 0
+	fi
+
+	# rc's own output goes through a pipe: use the console itself.
+	{
+		echo
+		echo "This system has no password for root, the administrator, yet."
+		echo "Please choose one. You need it to install software and to"
+		echo "change the system. What you type is not shown."
+		while nopassword; do
+			echo
+			passwd root || sleep 1
+		done
+		echo
+	} < /dev/console > /dev/console 2>&1
+}
+
+load_rc_config $name
+run_rc_command "$1"

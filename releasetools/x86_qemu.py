@@ -168,6 +168,9 @@ class QemuMinix:
         monsock = os.path.join(sockdir, "monitor")
 
         append = "rootdevname=c0d0p0 console=tty00"
+        if not a.first_boot:
+            # /etc/rc.d/minixrootpw would wait for someone to type.
+            append += " rootpw=skip"
         if a.kargs:
             append += " " + a.kargs
         extra = []
@@ -810,6 +813,9 @@ def main():
                          "virtio-net-pci, rtl8139, pcnet, ne2k_pci, i82557b)")
     ap.add_argument("--persist", action="store_true",
                     help="write guest changes to the image (default: snapshot)")
+    ap.add_argument("--first-boot", action="store_true",
+                    help="let the image ask for a root password, if it does "
+                         "that at its first boot (see rc.d/minixrootpw)")
     ap.add_argument("--kargs", default="",
                     help="extra kernel boot variables, e.g. 'no_apic=1' "
                          "(with --diskboot: added to the menu entry the "

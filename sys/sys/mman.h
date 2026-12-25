@@ -208,7 +208,7 @@ void *         vm_remap(endpoint_t d, endpoint_t s, void *da, void *sa, size_t s
 void *         vm_remap_ro(endpoint_t d, endpoint_t s, void *da, void *sa, size_t si);
 int            vm_unmap(endpoint_t endpt, void *addr);
 unsigned long  vm_getphys(endpoint_t endpt, void *addr);
-u8_t           vm_getrefcount(endpoint_t endpt, void *addr);
+int            vm_getrefcount(endpoint_t endpt, void *addr);
 #endif /* defined(__minix) && defined(_MINIX_SYSTEM) */
 
 __END_DECLS

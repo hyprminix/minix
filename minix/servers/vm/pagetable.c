@@ -382,6 +382,7 @@ void *vm_allocpages(phys_bytes *phys, int reason, int pages)
 
 	if(!(ret = vm_mappages(*phys, pages))) {
 		level--;
+		free_mem(newpage, pages);
 		printf("VM: vm_allocpage: vm_mappages failed\n");
 		return NULL;
 	}

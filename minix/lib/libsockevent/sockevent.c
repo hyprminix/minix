@@ -273,6 +273,24 @@ sockevent_socket(int domain, int type, int protocol, endpoint_t user_endpt)
 }
 
 /*
+ * Close and free a socket that was created just now and is not in use yet.
+ */
+static void
+sockevent_discard(struct sock * sock)
+{
+	int r;
+
+	/* The driver may have to release resources before the free callback. */
+	if (sock->sock_ops->sop_close != NULL) {
+		r = sock->sock_ops->sop_close(sock, TRUE /*force*/);
+
+		assert(r == OK);
+	}
+
+	sockevent_free(sock);
+}
+
+/*
  * Create a pair of connected sockets.
  */
 static int
@@ -288,14 +306,14 @@ sockevent_socketpair(int domain, int type, int protocol, endpoint_t user_endpt,
 
 	/* Creating socket pairs is not always supported. */
 	if (sock1->sock_ops->sop_pair == NULL) {
-		sockevent_free(sock1);
+		sockevent_discard(sock1);
 
 		return EOPNOTSUPP;
 	}
 
 	if ((r = sockevent_alloc(domain, type, protocol, user_endpt,
 	    &sock2)) != OK) {
-		sockevent_free(sock1);
+		sockevent_discard(sock1);
 
 		return r;
 	}

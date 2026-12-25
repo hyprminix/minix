@@ -461,8 +461,12 @@ start)
     test -f /usr/etc/daily && sh /usr/etc/daily boot &
 ;;
 stop)
+	# An image that is being made for others (boot variable
+	# imageprep): each copy must find its own random data.
+	if [ -n "`sysenv imageprep`" ]
+	then	rm -f $RANDOM_FILE $TCPISN_FILE
     	# Save random data, if /usr is mounted rw.
-	if grep ' \/usr .*rw.*' /etc/mtab >/dev/null
+	elif grep ' \/usr .*rw.*' /etc/mtab >/dev/null
 	then
 	  if dd if=/dev/random of=$RANDOM_FILE.new bs=1024 count=1 2>/dev/null
     	  then

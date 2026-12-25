@@ -1,3 +1,36 @@
+20261225:
+	MINIX 4.0.3: OS_RELEASE is 4.0.3 and OS_REV 400000300.  mpkg uses the
+	4.0.3 repository from now on.
+
+20261225:
+	Ordinary users can no longer stop the system, or damage files of
+	others, with a number of system calls.  Rebuild and install everything
+	and make a new boot image: these fixes are in the services, libsys,
+	libsockevent, and libc.  test116 checks them.
+	Some limits are new.  A small part of memory (1/64, 1 to 16 MB) is kept
+	for system services.  The administration of one memory mapping may take
+	at most 1/32 of memory, which limits very large mappings on small
+	machines.  All System V shared memory together may take half of memory.
+	The operating system now refuses rename() of "." and "..", rmdir() of
+	"dir/.", and truncate() of a named pipe in the file system.
+
+20261225:
+	Safer defaults.  The operator group has its own number, 5, instead of
+	wheel's 0: update /etc/group, then /dev (MAKEDEV) and /sbin/shutdown.
+	/bin/rcmd, login, lock and mail are no longer setuid root; mail can
+	no longer deliver to other users unless root runs it.  Only root and
+	operator may use the floppy drives.
+	Images now have the sticky bit on /tmp, /usr/tmp and /var/mail, which
+	mkfs.mfs and toproto lost: on installed systems, run
+	chmod 1777 /tmp /usr/tmp /var/mail.  Rebuild the tools (build.sh
+	tools) before you make an image.
+	With minixrootpw=YES in rc.conf, the console asks for a root password
+	at boot while there is none; the boot variable rootpw=skip prevents
+	that (x86_qemu.py sets it).  The boot menu's single user mode works
+	(bootopts=-s was ignored); use it to replace a forgotten password
+	with passwd root.  Boot an image that is made for others
+	with imageprep=1, so that it keeps no saved random data.
+
 20261224:
 	MINIX 4.0.2: OS_RELEASE is 4.0.2 and OS_REV 400000200.  mpkg uses the
 	4.0.2 repository from now on.

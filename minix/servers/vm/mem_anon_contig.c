@@ -46,7 +46,18 @@ static int anon_contig_pagefault(struct vmproc *vmp, struct vir_region *region,
 	struct phys_region *ph, int write, vfs_callback_t cb, void *state,
 	int len, int *io)
 {
-	panic("anon_contig_pagefault: pagefault cannot happen");
+	/* The pages are always there.  After a fork they are shared, and the
+	 * process that writes to a page first gets a copy of its own.
+	 */
+	assert(ph->ph->phys != MAP_NONE);
+
+	if(!write || ph->ph->refcount < 2)
+		return OK;
+
+	if(!mem_user_ok(vmp, 1))
+		return ENOMEM;
+
+	return mem_cow(region, ph, MAP_NONE, MAP_NONE);
 }
 
 static int anon_contig_new(struct vir_region *region)
@@ -75,7 +86,8 @@ static int anon_contig_new(struct vir_region *region)
 
 	assert(physregions(region) == pages);
 
-	if((new_page_cl = alloc_mem(pages, allocflags | PAF_CONTIG)) == NO_MEM) {
+	if(!mem_user_ok(region->parent, pages) ||
+	    (new_page_cl = alloc_mem(pages, allocflags | PAF_CONTIG)) == NO_MEM) {
 		map_free(region);
 		return ENOMEM;
 	}

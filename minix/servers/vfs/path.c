@@ -285,39 +285,50 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
  * failure in 'err_code'. We can't parse component by component as that would
  * be too expensive. Alternatively, we cut off the last component of the path,
  * and parse the path up to the penultimate component.
+ *
+ * If PATH_RET_SYMLINK is not set, the final component is not a symlink: it is
+ * followed, also if the file that it refers to does not exist.
+ *
+ * On success, the vnode is locked and has a reference, and its vmnt is locked.
+ * On failure, nothing is.  The caller must not have locked any other vnode or
+ * vmnt: this function waits for locks, and it could wait for that one.  For
+ * the same reason 'l_vmnt_lock' must not be VMNT_READ, as the vmnt is locked
+ * for reading again, and that would wait for a thread that waits for us.
  */
-
   size_t len;
   char *cp;
   char dir_entry[NAME_MAX+1];
   struct vnode *start_dir, *res_vp, *sym_vp, *sym_vp_l, *loop_start;
-  struct vmnt *sym_vmp = NULL;
+  struct vmnt *sym_vmp;
   int r, symloop = 0, ret_on_symlink = 0;
   struct lookup symlink;
 
   *resolve->l_vnode = NULL;
   *resolve->l_vmp = NULL;
   loop_start = NULL;
-  sym_vp = NULL;
+  dir_entry[0] = '\0';
 
   ret_on_symlink = !!(resolve->l_flags & PATH_RET_SYMLINK);
 
-  do {
+  for (;;) {
+	res_vp = NULL;
+
 	/* Is the path absolute or relative? Initialize 'start_dir'
-	 * accordingly. Use loop_start in case we're looping.
+	 * accordingly. Use loop_start in case we're looping: relative symlinks
+	 * are relative to the directory they are in.
 	 */
-	if (loop_start != NULL)
+	if (resolve->l_path[0] == '/')
+		start_dir = rfp->fp_rd;
+	else if (loop_start != NULL)
 		start_dir = loop_start;
 	else
-		start_dir = (resolve->l_path[0] == '/' ? rfp->fp_rd :
-		    rel_start(rfp));
+		start_dir = rel_start(rfp);
 
 	len = strlen(resolve->l_path);
 
 	/* If path is empty, return ENOENT. */
 	if (len == 0)	{
 		err_code = ENOENT;
-		res_vp = NULL;
 		break;
 	}
 
@@ -330,13 +341,19 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 #endif
 
 	cp = strrchr(resolve->l_path, '/');
-	if (cp == NULL) {
+	if (strcmp((cp == NULL) ? resolve->l_path : cp + 1, "..") == 0) {
+		/* The parent directory is a directory by itself, and it may be
+		 * on another file system. Resolve all of the path; the entry
+		 * is '.' in there.
+		 */
+		strlcpy(dir_entry, ".", NAME_MAX+1);
+		cp = NULL;
+	} else if (cp == NULL) {
 		/* Just an entry in the current working directory. Prepend
 		 * "./" in front of the path and resolve it.
 		 */
 		if (strlcpy(dir_entry, resolve->l_path, NAME_MAX+1) >= NAME_MAX + 1) {
 			err_code = ENAMETOOLONG;
-			res_vp = NULL;
 			break;
 		}
 		dir_entry[NAME_MAX] = '\0';
@@ -349,7 +366,6 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 		/* A path name for the directory and a directory entry */
 		if (strlcpy(dir_entry, cp+1, NAME_MAX+1) >= NAME_MAX + 1) {
 			err_code = ENAMETOOLONG;
-			res_vp = NULL;
 			break;
 		}
 		cp[1] = '\0';
@@ -368,9 +384,18 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 	 * not the last directory.
 	 */
 	resolve->l_flags &= ~PATH_RET_SYMLINK;
-	if ((res_vp = advance(start_dir, resolve, rfp)) == NULL) {
-		break;
+	*resolve->l_vnode = NULL;
+	res_vp = advance(start_dir, resolve, rfp);
+
+	if (loop_start != NULL) {
+		put_vnode(loop_start);
+		loop_start = NULL;
 	}
+
+	if (res_vp == NULL) break;
+
+	assert(*resolve->l_vnode == res_vp);
+	assert(*resolve->l_vmp != NULL);
 
 	/* If the directory entry is not a symlink we're done now. If it is a
 	 * symlink, then we're not at the last directory, yet. */
@@ -395,112 +420,72 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 
 	if (sym_vp == NULL) break;
 
-	if (S_ISLNK(sym_vp->v_mode)) {
-		/* Last component is a symlink, but if we've been asked to not
-		 * resolve it, return now.
-		 */
-		if (ret_on_symlink) {
-			break;
-		}
+	/* We only need a reference from here on. */
+	if (sym_vp_l != NULL) unlock_vnode(sym_vp);
+	if (sym_vmp != NULL) unlock_vmnt(sym_vmp);
 
+	if (S_ISLNK(sym_vp->v_mode) && !ret_on_symlink) {
 		r = req_rdlink(sym_vp->v_fs_e, sym_vp->v_inode_nr, NONE,
 				(vir_bytes) resolve->l_path, PATH_MAX - 1, 1);
+		put_vnode(sym_vp);
 
+		if (r >= 0) resolve->l_path[r] = '\0';
+
+		/* This may not be the right directory, or we failed. */
+		unlock_vnode(res_vp);
+		unlock_vmnt(*resolve->l_vmp);
+		*resolve->l_vnode = NULL;
+		*resolve->l_vmp = NULL;
+
+		if (r >= 0 && ++symloop >= _POSIX_SYMLOOP_MAX) r = ELOOP;
 		if (r < 0) {
-			/* Failed to read link */
 			err_code = r;
-			unlock_vnode(res_vp);
-			unlock_vmnt(*resolve->l_vmp);
 			put_vnode(res_vp);
-			*resolve->l_vmp = NULL;
-			*resolve->l_vnode = NULL;
 			res_vp = NULL;
 			break;
 		}
-		resolve->l_path[r] = '\0';
 
-		if (strrchr(resolve->l_path, '/') != NULL) {
-			if (sym_vp_l != NULL)
-				unlock_vnode(sym_vp);
-			unlock_vmnt(*resolve->l_vmp);
-			if (sym_vmp != NULL)
-				unlock_vmnt(sym_vmp);
-			*resolve->l_vmp = NULL;
-			put_vnode(sym_vp);
-			sym_vp = NULL;
+		/* Relative symlinks are relative to res_vp, not cwd */
+		loop_start = res_vp;
+		continue;
+	}
 
-			symloop++;
-
-			/* Relative symlinks are relative to res_vp, not cwd */
-			if (resolve->l_path[0] != '/') {
-				loop_start = res_vp;
-			} else {
-				/* Absolute symlink, forget about res_vp */
-				unlock_vnode(res_vp);
-				put_vnode(res_vp);
-			}
-
-			continue;
-		}
-	} else {
-		symloop = 0;	/* Not a symlink, so restart counting */
-
+	if (sym_vp->v_fs_e != res_vp->v_fs_e) {
 		/* If we're crossing a mount point, return root node of mount
 		 * point on which the file resides. That's the 'real' last
 		 * dir that holds the file we're looking for.
 		 */
-		if (sym_vp->v_fs_e != res_vp->v_fs_e) {
-			assert(sym_vmp != NULL);
+		unlock_vnode(res_vp);
+		unlock_vmnt(*resolve->l_vmp);
+		*resolve->l_vnode = NULL;
+		*resolve->l_vmp = NULL;
+		put_vnode(res_vp);
+		res_vp = sym_vp;
 
-			/* Unlock final file, it might have wrong lock types */
-			if (sym_vp_l != NULL)
-				unlock_vnode(sym_vp);
-			unlock_vmnt(sym_vmp);
-			put_vnode(sym_vp);
-			sym_vp = NULL;
-
-			/* Also unlock and release erroneous result */
-			unlock_vnode(*resolve->l_vnode);
-			unlock_vmnt(*resolve->l_vmp);
+		/* Lock vmnt and vnode with correct lock types */
+		if ((r = lock_vmnt(res_vp->v_vmnt, resolve->l_vmnt_lock)) !=
+		    OK) {
+			err_code = r;
 			put_vnode(res_vp);
-
-			/* Relock vmnt and vnode with correct lock types */
-			lock_vmnt(sym_vmp, resolve->l_vmnt_lock);
-			lock_vnode(sym_vmp->m_root_node, resolve->l_vnode_lock);
-			res_vp = sym_vmp->m_root_node;
-			dup_vnode(res_vp);
-			*resolve->l_vnode = res_vp;
-			*resolve->l_vmp = sym_vmp;
-
-			/* We've effectively resolved the final component, so
-			 * change it to current directory to prevent future
-			 * 'advances' of returning erroneous results.
-			 */
-			strlcpy(dir_entry, ".", NAME_MAX+1);
+			res_vp = NULL;
+			break;
 		}
-	}
+		lock_vnode(res_vp, resolve->l_vnode_lock);
+		*resolve->l_vnode = res_vp;
+		*resolve->l_vmp = res_vp->v_vmnt;
+
+		/* We've effectively resolved the final component, so
+		 * change it to current directory to prevent future
+		 * 'advances' of returning erroneous results.
+		 */
+		strlcpy(dir_entry, ".", NAME_MAX+1);
+	} else
+		put_vnode(sym_vp);
+
 	break;
-  } while (symloop < _POSIX_SYMLOOP_MAX);
-
-  if (symloop >= _POSIX_SYMLOOP_MAX) {
-	err_code = ELOOP;
-	res_vp = NULL;
   }
 
-  if (sym_vp != NULL) {
-	if (sym_vp_l != NULL) {
-		unlock_vnode(sym_vp);
-	}
-	if (sym_vmp != NULL) {
-		unlock_vmnt(sym_vmp);
-	}
-	put_vnode(sym_vp);
-  }
-
-  if (loop_start != NULL) {
-	unlock_vnode(loop_start);
-	put_vnode(loop_start);
-  }
+  if (loop_start != NULL) put_vnode(loop_start);
 
   /* Copy the directory entry back to user_fullpath */
   strlcpy(resolve->l_path, dir_entry, NAME_MAX + 1);
@@ -666,6 +651,7 @@ lookup(struct vnode *start_node, struct lookup *resolve, node_details_t *result_
 
 	/* Unlock a previously locked vmnt if locked and lock new vmnt */
 	if (vmpres) unlock_vmnt(vmpres);
+	*(resolve->l_vmp) = NULL;
 	vmpres = find_vmnt(fs_e);
 	if (vmpres == NULL) return(EIO);	/* mount point vanished? */
 	if ((r = lock_vmnt(vmpres, mnt_lock_type)) != OK) {
@@ -804,7 +790,7 @@ canonical_path(char orig_path[PATH_MAX], struct fproc *rfp)
 	}
 
 	lookup_init(&resolve, temp_path, PATH_NOFLAGS, &dir_vmp, &dir_vp);
-	resolve.l_vmnt_lock = VMNT_READ;
+	resolve.l_vmnt_lock = VMNT_WRITE;
 	resolve.l_vnode_lock = VNODE_READ;
 	if ((dir_vp = last_dir(&resolve, rfp)) == NULL) return(err_code);
 
@@ -1033,7 +1019,7 @@ int do_socketpath(void)
 			resolve2.l_vmnt_lock = VMNT_READ;
 			resolve2.l_vnode_lock = VNODE_READ;
 			vp = advance(dirp, &resolve2, rfp);
-			assert(vmp2 == NULL);
+			if (vmp2 != NULL) unlock_vmnt(vmp2);
 			if (vp != NULL) {
 				job_m_out.m_vfs_lsys_socketpath.device =
 				    vp->v_dev;

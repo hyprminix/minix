@@ -61,6 +61,9 @@ static int cow_block(struct vmproc *vmp, struct vir_region *region,
 {
 	int r;
 
+	if(!mem_user_ok(vmp, 1))
+		return ENOMEM;
+
 	if((r=mem_cow(region, ph, MAP_NONE, MAP_NONE)) != OK) {
 		printf("mappedfile_pagefault: COW failed\n");
 		return r;
@@ -306,7 +309,8 @@ static int mappedfile_lowshrink(struct vir_region *vr, vir_bytes len)
 static void mappedfile_delete(struct vir_region *region)
 {
 	assert(region->def_memtype == &mem_type_mappedfile);
-	assert(region->param.file.inited);
+	if(!region->param.file.inited)
+		return;		/* creating the region failed halfway */
 	assert(region->param.file.fdref);
 	fdref_deref(region);
 	region->param.file.inited = 0;

@@ -323,6 +323,11 @@ int fs_rename(ino_t old_dir_nr, char *old_name, ino_t new_dir_nr,
 			next_new_superdirp = advance(new_superdirp, "..");
 
 			put_inode(new_superdirp);
+			if (next_new_superdirp == NULL) {
+				/* Missing ".." entry.  Assume the worst. */
+				r = EINVAL;
+				break;
+			}
 			if(next_new_superdirp == new_superdirp) {
 				put_inode(new_superdirp);
 				break;	
@@ -333,11 +338,6 @@ int fs_rename(ino_t old_dir_nr, char *old_name, ino_t new_dir_nr,
 				break;
 			}
 			new_superdirp = next_new_superdirp;
-			if(new_superdirp == NULL) {
-				/* Missing ".." entry.  Assume the worst. */
-				r = EINVAL;
-				break;
-			}
 		} 	
 	}	
 	  
@@ -464,8 +464,12 @@ off_t newsize;			/* inode must become this size */
   int r;
   mode_t file_type;
 
-  file_type = rip->i_mode & I_TYPE;	/* check to see if file is special */
-  if (file_type == I_CHAR_SPECIAL || file_type == I_BLOCK_SPECIAL)
+  /* Only these types of files have blocks.  For others, the block numbers in
+   * the inode are something else, and must not be freed.
+   */
+  file_type = rip->i_mode & I_TYPE;
+  if (file_type != I_REGULAR && file_type != I_DIRECTORY &&
+      file_type != I_SYMBOLIC_LINK)
 	return(EINVAL);
   if (newsize > rip->i_sp->s_max_size)	/* don't let inode grow too big */
 	return(EFBIG);

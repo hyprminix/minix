@@ -1,6 +1,6 @@
 # MINIX 3 — Modern Desktop Support
 
-This fork of [MINIX 3](https://www.minix3.org) (release 4.0.2) gives MINIX
+This fork of [MINIX 3](https://www.minix3.org) (release 4.0.3) gives MINIX
 the system interfaces a modern desktop needs, the ones Linux provides,
 while keeping it a microkernel: drivers and servers stay isolated,
 restartable processes.
@@ -201,7 +201,7 @@ The full list is in [`PLAN.md`](PLAN.md); upgrade notes are in
   PS/2 mouse wheel.
 - **Networking:** base `ftp` and libfetch work with GitHub's HTTPS
   downloads.
-- **Release:** 4.0.2; the image comes with `mpkg`; distributions brand
+- **Release:** 4.0.3; the image comes with `mpkg`; distributions brand
   images with `DISTRO_HOOK`.
 - **Tests:** new regression tests `test95` and up (shared mmap, event
   fds, device mmap, epoll, evdev, threads, …).

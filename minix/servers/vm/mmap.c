@@ -59,12 +59,16 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 		vrflags |= VR_UNINITIALIZED;
 	}
 
-	if(len <= 0) {
+	/* No room for this; rounding such a length up could make it 0. */
+	if(len <= 0 || len > VM_DATATOP) {
 		return NULL;
 	}
 
 	if(len % VM_PAGE_SIZE)
 		len += VM_PAGE_SIZE - (len % VM_PAGE_SIZE);
+
+	if ((vmm_flags & MAP_FIXED) && (addr % VM_PAGE_SIZE))
+		return NULL;
 
 	if (addr && (vmm_flags & MAP_FIXED)) {
 		int r = map_unmap_range(vmp, addr, len);
@@ -141,7 +145,8 @@ static int mmap_file(struct vmproc *vmp,
 	}
 #endif
 
-	if(!(vr = mmap_region(vmp, addr, flags, len,
+	/* The region cannot be filled in before mappedfile_setfile(). */
+	if(!(vr = mmap_region(vmp, addr, flags & ~MAP_PREALLOC, len,
 		vrflags, &mem_type_mappedfile, 0))) {
 		result = ENOMEM;
 	} else {
@@ -259,6 +264,10 @@ static void mmap_file_cont(struct vmproc *vmp, message *replymsg, void *cbarg,
 			(u64_t) replymsg->VMV_SIZE_PAGES*PAGE_SIZE,
 			(vir_bytes) origmsg->m_mmap.addr,
 			origmsg->m_mmap.len, &v, 0, writable, 1);
+		/* Without a mapping nothing refers to the fd VFS made. */
+		if(result != OK)
+			vfs_request(VMVFSREQ_FDCLOSE, replymsg->VMV_FD, vmp,
+				0, 0, NULL, NULL, NULL, 0);
 	}
 
 	/* Unblock requesting process. */
@@ -309,6 +318,8 @@ int do_mmap(message *m)
 	if(len <= 0) {
 		return EINVAL;
 	}
+	if(len > VM_DATATOP)
+		return ENOMEM;
 
 	if(m->m_mmap.fd == -1 || (m->m_mmap.flags & MAP_ANON)) {
 		/* actual memory in some form */
@@ -347,6 +358,10 @@ int do_mmap(message *m)
 	} else {
 		/* File mapping might be disabled */
 		if(!enable_filemap) return ENXIO;
+
+		if(m->m_mmap.offset < 0) return EINVAL;
+		if(m->m_mmap.offset > LLONG_MAX - (off_t) VM_DATATOP)
+			return EOVERFLOW;
 
 		/* Writable MAP_SHARED mappings of files are supported:
 		 * the VM page cache page is shared directly (no COW), so
@@ -419,6 +434,7 @@ int do_map_phys(message *m)
 	len = m->m_lsys_vm_map_phys.len;
 
 	if (len <= 0) return EINVAL;
+	if (len > VM_DATATOP) return ENOMEM;
 
 	if(target == SELF)
 		target = m->m_source;
@@ -483,6 +499,7 @@ int do_remap(message *m)
 	size = m->m_lsys_vm_vmremap.size;
 
 	if (size <= 0) return EINVAL;
+	if (size > VM_DATATOP) return ENOMEM;
 
 	if ((r = vm_isokendpt((endpoint_t) m->m_lsys_vm_vmremap.destination, &dn)) != OK)
 		return EINVAL;
@@ -563,7 +580,7 @@ int do_get_refcount(message *m)
 	int r, n;
 	struct vmproc *vmp;
 	endpoint_t target;
-	u8_t cnt;
+	u32_t cnt = 0;
 	vir_bytes addr;
 
 	target = m->m_lsys_vm_getref.endpt;
@@ -658,9 +675,17 @@ int do_munmap(message *m)
 	if(target == SELF)
 		target = m->m_source;
 
-        if((r=vm_isokendpt(target, &n)) != OK) {
-                panic("do_mmap: message from strange source: %d", m->m_source);
-        }
+	/* Only system services may do this for another process. */
+	if(target != m->m_source) {
+		if(vm_isokendpt(m->m_source, &n) != OK)
+			panic("do_munmap: message from strange source: %d",
+				m->m_source);
+		if(acl_is_user(&vmproc[n]))
+			return EPERM;
+	}
+
+	if((r=vm_isokendpt(target, &n)) != OK)
+		return EINVAL;
 
         vmp = &vmproc[n];
 

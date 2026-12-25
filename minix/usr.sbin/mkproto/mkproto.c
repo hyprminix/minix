@@ -309,7 +309,9 @@ struct stat *st;
 	(st->st_mode & S_IFMT) == S_IFLNK ? 's' :
 	'-',			/* file type */
 	(st->st_mode & S_ISUID) ? 'u' : '-',	/* set uid */
-	(st->st_mode & S_ISGID) ? 'g' : '-',	/* set gid */
+	(st->st_mode & S_ISVTX) ?		/* sticky, set gid */
+	    ((st->st_mode & S_ISGID) ? 'G' : 't') :
+	    ((st->st_mode & S_ISGID) ? 'g' : '-'),
 	prot,
 	uid,
 	gid);

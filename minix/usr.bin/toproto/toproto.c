@@ -304,7 +304,11 @@ static char * parse_mode(int mode){
 	memset(m,0,6);
 	char suid,guid;
 	suid = (mode & 04000)?'u':'-';
-	guid = (mode & 02000)?'g':'-';
+	/* The sticky bit shares the setgid position: t alone, G with both. */
+	if (mode & 01000)
+		guid = (mode & 02000)?'G':'t';
+	else
+		guid = (mode & 02000)?'g':'-';
 	snprintf(m,6,"%c%c%3o",suid,guid,mode & 0777);
 	return m;
 }

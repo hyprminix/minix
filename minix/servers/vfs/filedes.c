@@ -660,6 +660,7 @@ int do_copyfd(void)
 	if (rfilp->filp_count > 1) {
 		rfilp->filp_count--;
 		rfp->fp_filp[fd] = NULL;
+		FD_CLR(fd, &rfp->fp_cloexec_set);
 		r = OK;
 	} else
 		r = EBADF;

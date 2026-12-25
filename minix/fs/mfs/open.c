@@ -231,7 +231,8 @@ static struct inode *new_node(struct inode *ldirp,
 	 * no directory entry is much better than the opposite.
 	 */
 	rip->i_nlinks++;
-	rip->i_zone[0] = z0;		/* major/minor device numbers */
+	/* Major/minor device numbers; for other files this is a block. */
+	rip->i_zone[0] = (S_ISCHR(bits) || S_ISBLK(bits)) ? z0 : NO_ZONE;
 	rw_inode(rip, WRITING);		/* force inode to disk now */
 
 	/* New inode acquired.  Try to make directory entry. */

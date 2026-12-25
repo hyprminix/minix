@@ -138,7 +138,9 @@ int main(void)
 	c = CALLNUMBER(type);
 	result = ENOSYS; /* Out of range or restricted calls return this. */
 
-	transid = TRNS_GET_ID(msg.m_type);
+	/* Only VFS uses transaction IDs; from others it is a bad call. */
+	if (msg.m_source == VFS_PROC_NR)
+		transid = TRNS_GET_ID(msg.m_type);
 
 	if((msg.m_source == VFS_PROC_NR) && IS_VFS_FS_TRANSID(transid)) {
 		/* If it's a request from VFS, it might have a transaction id. */
@@ -154,6 +156,10 @@ int main(void)
 		if (!IPC_STATUS_FLAGS_TEST(rcv_sts, IPC_FLG_MSG_FROM_KERNEL)) {
 			printf("VM: process %d faked VM_PAGEFAULT "
 					"message!\n", msg.m_source);
+			msg.m_type = EPERM;
+			if (ipc_sendnb(who_e, &msg) != OK)
+				printf("VM: couldn't reply to %d\n", who_e);
+			continue;
 		}
 		do_pagefaults(&msg);
 		/*

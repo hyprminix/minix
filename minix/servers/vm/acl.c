@@ -61,6 +61,16 @@ acl_check(struct vmproc *vmp, int call)
 }
 
 /*
+ * Return whether the process is an ordinary user process.
+ */
+int
+acl_is_user(struct vmproc *vmp)
+{
+
+	return vmp->vm_acl == USER_ACL;
+}
+
+/*
  * Assign a call mask to a process.  User processes share the first ACL entry.
  * System processes are assigned to any of the other slots.  For user
  * processes, no call mask need to be provided: it will simply be inherited in

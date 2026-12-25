@@ -905,10 +905,11 @@ int req_peek(endpoint_t fs_e, ino_t inode_nr, off_t pos, unsigned int bytes,
 {
   message m;
 
-  memset(&m, 0, sizeof(m));
-
+  /* The position comes from the offset of a file mapping. */
   if (ex64hi(pos) != 0)
-	  panic("req_peek: pos too large");
+	  return(EFBIG);
+
+  memset(&m, 0, sizeof(m));
 
   /* Fill in request message */
   m.m_type = REQ_PEEK;

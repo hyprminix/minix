@@ -226,8 +226,10 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
 			r = map_vnode(vp, PFS_PROC_NR);
 			if (r == OK) {
 				if (vp->v_ref_count == 1) {
-					if (vp->v_size != 0)
-						r = truncate_vnode(vp, 0);
+					/* The data is in PFS; the file system
+					 * has no size to change for a pipe.
+					 */
+					vp->v_size = 0;
 				}
 				oflags |= O_APPEND;	/* force append mode */
 				filp->filp_flags = oflags;
@@ -281,6 +283,7 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
   if (r != OK) {
 	if (r != SUSPEND) {
 		fp->fp_filp[fd] = NULL;
+		FD_CLR(fd, &fp->fp_cloexec_set);
 		filp->filp_count = 0;
 		filp->filp_vno = NULL;
 		put_vnode(vp);
@@ -328,10 +331,11 @@ static struct vnode *new_node(struct lookup *resolve, int oflags, mode_t bits)
   findnode.l_vmnt_lock = VMNT_WRITE;
   findnode.l_vnode_lock = (oflags & O_TRUNC) ? VNODE_WRITE : VNODE_OPCL;
   vp = advance(dirp, &findnode, fp);
-  assert(vp_vmp == NULL);	/* Lookup to last dir should have yielded lock
-				 * on vmp or final component does not exist.
-				 * Either way, vp_vmp ought to be not set.
-				 */
+  /* Lookup to last dir should have yielded lock on vmp or final component does
+   * not exist. Either way, vp_vmp ought to be not set, unless the name has just
+   * been replaced by a symlink.
+   */
+  if (vp_vmp != NULL) unlock_vmnt(vp_vmp);
 
   /* The combination of a symlink with absolute path followed by a danglink
    * symlink results in a new path that needs to be re-resolved entirely. */
@@ -340,7 +344,7 @@ static struct vnode *new_node(struct lookup *resolve, int oflags, mode_t bits)
 	unlock_vmnt(dir_vmp);
 	put_vnode(dirp);
 	if (vp != NULL) {
-		unlock_vnode(vp);
+		if (vp != dirp) unlock_vnode(vp);
 		put_vnode(vp);
 	}
 	return new_node(resolve, oflags, bits);
@@ -538,6 +542,12 @@ int do_mknod(void)
   if (!super_user && !S_ISFIFO(mode_bits))
 	return(EPERM);
 
+  /* Only device nodes have a device number.  File systems may store it in the
+   * place where other types of files have the number of their first block.
+   */
+  if (!S_ISCHR(mode_bits) && !S_ISBLK(mode_bits))
+	dev = 0;
+
   bits = (mode_bits & S_IFMT) | (mode_bits & ACCESSPERMS & fp->fp_umask);
 
   /* Open directory that's going to hold the new node. */
@@ -576,7 +586,8 @@ int do_mkdir(void)
 	return(err_code);
   dirmode = job_m_in.m_lc_vfs_path.mode;
 
-  lookup_init(&resolve, fullpath, PATH_NOFLAGS, &vmp, &vp);
+  /* If the path names a symbolic link, mkdir() shall fail with EEXIST. */
+  lookup_init(&resolve, fullpath, PATH_RET_SYMLINK, &vmp, &vp);
   resolve.l_vmnt_lock = VMNT_WRITE;
   resolve.l_vnode_lock = VNODE_WRITE;
 

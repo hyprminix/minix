@@ -77,8 +77,15 @@ __recvmsg(int fd, struct msghdr * msg, int flags)
 		_vectorio_cleanup(msg->msg_iov, msg->msg_iovlen, ptr, r,
 		    _VECTORIO_READ);
 
-		if (r >= 0)
+		/*
+		 * Copy back the header, but not our own vector: the caller may
+		 * use the header again, and must find its own vector in it.
+		 */
+		if (r >= 0) {
+			msg2.msg_iov = msg->msg_iov;
+			msg2.msg_iovlen = msg->msg_iovlen;
 			memcpy(msg, &msg2, sizeof(msg2));
+		}
 	}
 
 	return r;

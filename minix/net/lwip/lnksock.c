@@ -7,8 +7,8 @@
 
 #include "lwip.h"
 
-/* The number of link sockets. */
-#define NR_LNKSOCK	4
+/* The number of link sockets.  dhcpcd(8) keeps several of them open. */
+#define NR_LNKSOCK	32
 
 static struct lnksock {
 	struct sock lnk_sock;		/* socket object, MUST be first */

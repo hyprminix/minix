@@ -285,7 +285,7 @@ int forbidden_ids(struct fproc *rfp, struct vnode *vp, mode_t access_desired,
   } else {
 	if (uid == vp->v_uid) shift = 6;		/* owner */
 	else if (gid == vp->v_gid) shift = 3;		/* group */
-	else if (in_group(fp, vp->v_gid) == OK) shift = 3; /* suppl. groups */
+	else if (in_group(rfp, vp->v_gid) == OK) shift = 3; /* suppl. groups */
 	else shift = 0;					/* other */
 	perm_bits = (bits >> shift) & (R_BIT | W_BIT | X_BIT);
   }

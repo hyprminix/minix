@@ -1,0 +1,9 @@
+#	$NetBSD: Makefile.subdir,v 1.1 2025/07/17 14:25:21 christos Exp $
+
+# OpenSSL libraries.
+SUBDIR+= ${OSSL}libapps ${OSSL}libcrypto
+SUBDIR+= ${OSSL}libcryptotest ${OSSL}libdes
+
+SUBDIR+= .WAIT	${OSSL}libssl ${OSSL}liblegacy	# depends on libcrypto, libcommon
+#MINIX: the engines are test code or for hardware we do not support
+#SUBDIR+= ${OSSL}engines

@@ -114,6 +114,8 @@ int do_sigreturn(void);
 int do_sigsuspend(void);
 void check_pending(struct mproc *rmp);
 void restart_sigs(struct mproc *rmp);
+void sig_after_reply(struct mproc *rmp, int signo);
+void sig_hold(struct mproc *rmp);
 
 /* time.c */
 int do_stime(void);

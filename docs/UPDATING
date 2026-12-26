@@ -1,4 +1,13 @@
 20261226:
+	A process that waits for a child when that ends now also gets the
+	SIGCHLD signal, as POSIX requires; a handler for it runs before the
+	call returns.  If the process blocks the signal, as system(3) does, a
+	successful wait clears it.  Programs that have a handler for SIGCHLD
+	and also wait for children elsewhere must expect wait() in the handler
+	to fail with ECHILD, as on other systems.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
+20261226:
 	New versions of more programs and libraries: tcpdump 4.99.7, libpcap
 	1.11.1, less 716, libevent 2.1.13, file 5.48, SQLite 3.55.0, gzip from
 	NetBSD-current, and time zone code 2026e and data 2026f.

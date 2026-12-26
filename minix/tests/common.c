@@ -13,6 +13,7 @@
 #include <sys/statvfs.h>
 #include <sys/syslimits.h>
 #include <sys/wait.h>
+#include <signal.h>
 
 #include "common.h"
 
@@ -231,13 +232,22 @@ system_p(const char *command)
 	extern char **environ;
 	pid_t pid;
 	int pstat;
+	sigset_t set, oset;
 	const char *argp[] = {"sh", "-c", "-p", NULL, NULL};
 	argp[3] = command;
 
+	/* As in system(3): the caller must not get a signal for this child. */
+	sigemptyset(&set);
+	sigaddset(&set, SIGCHLD);
+	if (sigprocmask(SIG_BLOCK, &set, &oset) != 0)
+		return -1;
+
 	switch(pid = vfork()) {
 	case -1:			/* error */
+		(void) sigprocmask(SIG_SETMASK, &oset, NULL);
 		return -1;
 	case 0:				/* child */
+		(void) sigprocmask(SIG_SETMASK, &oset, NULL);
 		execve(_PATH_BSHELL, __UNCONST(argp), environ);
 		_exit(127);
 	}
@@ -248,6 +258,8 @@ system_p(const char *command)
 			break;
 		}
 	}
+
+	(void) sigprocmask(SIG_SETMASK, &oset, NULL);
 
 	return (pstat);
 }

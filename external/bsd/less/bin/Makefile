@@ -2,6 +2,6 @@
 
 .include <bsd.own.mk>
 
-SUBDIR=	less lessecho lesskey
+SUBDIR=	less lessecho
 
 .include <bsd.subdir.mk>

@@ -13,12 +13,11 @@ BINDIR=		${TESTSDIR}
 
 PROG=		h_event
 MAN=		# defined
-#__MINIX: Not Supported: regress_thread.c
 SRCS=		regress.c regress.gen.c regress_dns.c regress_http.c \
 		regress_rpc.c regress_main.c tinytest.c regress_testutils.c \
-		regress_minheap.c regress_util.c \
+		regress_minheap.c regress_util.c regress_thread.c \
 		regress_buffer.c regress_bufferevent.c regress_listener.c \
-		regress_zlib.c regress_et.c
+		regress_zlib.c regress_et.c regress_finalize.c
 
 .if ${MKCRYPTO} == "yes"
 SRCS+=		regress_ssl.c
@@ -30,8 +29,11 @@ CPPFLAGS+=	-DLIBEVENT_CRYPTO
 DPADD+=		${LIBEVENT} ${LIBEVENT_PTHREADS} ${LIBZ} ${LIBPTHREAD}
 LDADD+=		-levent_pthreads -levent -lz -lpthread
 .else
-DPADD+=		${LIBEVENT} ${LIBZ}
-LDADD+=		-levent -lz
+# __MINIX: there is no libevent_pthreads, so take its only source file.
+.PATH:		${LIBEVENT_DIST}
+SRCS+=		evthread_pthread.c
+DPADD+=		${LIBEVENT} ${LIBZ} ${LIBPTHREAD}
+LDADD+=		-levent -lz -lpthread
 .endif # !defined(__MINIX)
 
 .include <bsd.test.mk>

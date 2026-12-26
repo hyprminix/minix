@@ -8,6 +8,9 @@ MAN=		gzip.1 gzexe.1 zdiff.1 zforce.1 zgrep.1 zmore.1 znew.1
 DPADD=		${LIBZ} ${LIBBZ2} ${LIBLZMA}
 LDADD=		-lz -lbz2 -llzma
 
+# __MINIX: no zstd
+CPPFLAGS+=	-DNO_ZSTD_SUPPORT
+
 SCRIPTS=	gzexe zdiff zforce zgrep zmore znew
 
 MLINKS+=	gzip.1 gunzip.1 \

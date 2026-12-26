@@ -1,4 +1,4 @@
-#	$NetBSD: Makefile.inc,v 1.5 2014/01/17 20:24:20 martin Exp $
+#	$NetBSD: Makefile.inc,v 1.10 2026/04/29 11:52:25 simonb Exp $
 
 WARNS=4
 DIST=${NETBSDSRCDIR}/external/bsd/file/dist
@@ -20,8 +20,8 @@ CPPFLAGS+=	-DMAGIC='"${MAGIC}"' -DHAVE_CONFIG_H -DQUICK -DBUILTIN_ELF \
 		-DELFCORE -DVERSION='"${VERSION}"'
 CPPFLAGS+=	-I${.CURDIR}/../include -I${DIST}/src
 
-.if ${ACTIVE_CC}=="gcc" && ${HAVE_GCC}=="48"
-CPPFLAGS.readelf.c	+= -Wno-error=maybe-uninitialized
-.endif
-
 .PATH:		${DIST}/src ${DIST}/doc
+
+DPLIBS+=	lzma	${NETBSDSRCDIR}/external/public-domain/xz/lib # __MINIX: no zstd
+DPLIBS+=	bz2	${NETBSDSRCDIR}/lib/libbz2
+DPLIBS+=	z	${NETBSDSRCDIR}/lib/libz

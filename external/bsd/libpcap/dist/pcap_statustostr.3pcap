@@ -1,5 +1,3 @@
-.\"	$NetBSD: pcap_statustostr.3pcap,v 1.2 2014/11/19 19:33:30 christos Exp $
-.\"
 .\" Copyright (c) 1994, 1996, 1997
 .\"	The Regents of the University of California.  All rights reserved.
 .\"
@@ -19,7 +17,7 @@
 .\" WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF
 .\" MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
 .\"
-.TH PCAP_STATUSTOSTR 3PCAP "9 April 2008"
+.TH PCAP_STATUSTOSTR 3PCAP "6 September 2026"
 .SH NAME
 pcap_statustostr \- convert a PCAP_ERROR_ or PCAP_WARNING_ value to a string
 .SH SYNOPSIS
@@ -33,11 +31,19 @@ const char *pcap_statustostr(int error);
 .ft
 .fi
 .SH DESCRIPTION
-.B pcap_statustostr()
+.BR pcap_statustostr ()
 converts a
 .B PCAP_ERROR_
 or
 .B PCAP_WARNING_
-value returned by a libpcap routine to an error string.
+value returned by a libpcap routine to an error or warning string.
+.SH RETURN VALUE
+The function never returns
+a null pointer;
+if the
+.I error
+argument
+is not a known error or warning value, it returns a generic
+message that shows the numeric value of the argument.
 .SH SEE ALSO
-pcap(3PCAP)
+.BR pcap (3PCAP)

@@ -454,7 +454,7 @@
 ./usr/bin/leave                                         minix-base
 ./usr/bin/less                                          minix-base
 ./usr/bin/lessecho                                      minix-base
-./usr/bin/lesskey                                       minix-base
+./usr/bin/lesskey                                       minix-base      obsolete
 ./usr/bin/lex                                           minix-base
 ./usr/bin/loadfont                                      minix-base
 ./usr/bin/loadramdisk                                   minix-base
@@ -868,12 +868,16 @@
 ./usr/lib/libelf.so.1                                   minix-base
 ./usr/lib/libelf.so.1.0                                 minix-base
 ./usr/lib/libevent.so                                   minix-base
-./usr/lib/libevent.so.4                                 minix-base
-./usr/lib/libevent.so.4.0                               minix-base
+./usr/lib/libevent.so.4                                 minix-base      obsolete
+./usr/lib/libevent.so.4.0                               minix-base      obsolete
+./usr/lib/libevent.so.5                                 minix-base
+./usr/lib/libevent.so.5.1                               minix-base
 ./usr/lib/libevent_openssl.a                            minix-base      crypto
-./usr/lib/libevent_openssl.so.4.0                       minix-base      crypto
-./usr/lib/libevent_openssl.so.4                         minix-base      crypto
+./usr/lib/libevent_openssl.so.4.0                       minix-base      obsolete
+./usr/lib/libevent_openssl.so.4                         minix-base      obsolete
 ./usr/lib/libevent_openssl.so                           minix-base      crypto
+./usr/lib/libevent_openssl.so.5                         minix-base      crypto
+./usr/lib/libevent_openssl.so.5.1                       minix-base      crypto
 ./usr/lib/libevent_openssl_pic.a                        minix-base      crypto
 ./usr/lib/libexecinfo.so                                minix-base
 ./usr/lib/libexecinfo.so.0                              minix-base
@@ -935,9 +939,11 @@
 ./usr/lib/libm.so.0.10                                  minix-base      obsolete
 ./usr/lib/libm.so.0.11                                  minix-base
 ./usr/lib/libmagic.so                                   minix-base
-./usr/lib/libmagic.so.5                                 minix-base
+./usr/lib/libmagic.so.5                                 minix-base      obsolete
 ./usr/lib/libmagic.so.5.0                               minix-base      obsolete
-./usr/lib/libmagic.so.5.1                               minix-base
+./usr/lib/libmagic.so.5.1                               minix-base      obsolete
+./usr/lib/libmagic.so.9                                 minix-base
+./usr/lib/libmagic.so.9.0                               minix-base
 ./usr/lib/libmenu.so                                    minix-base
 ./usr/lib/libmenu.so.6                                  minix-base
 ./usr/lib/libmenu.so.6.0                                minix-base
@@ -972,8 +978,10 @@
 ./usr/lib/libopcodes.so.6.0                             minix-base      binutils
 ./usr/lib/libopcodes.so.6                               minix-base      binutils
 ./usr/lib/libpcap.so                                    minix-base
-./usr/lib/libpcap.so.5                                  minix-base
-./usr/lib/libpcap.so.5.1                                minix-base
+./usr/lib/libpcap.so.10                                 minix-base
+./usr/lib/libpcap.so.10.2                               minix-base
+./usr/lib/libpcap.so.5                                  minix-base      obsolete
+./usr/lib/libpcap.so.5.1                                minix-base      obsolete
 ./usr/lib/libpci.so                                     minix-base
 ./usr/lib/libpci.so.2                                   minix-base
 ./usr/lib/libpci.so.2.0                                 minix-base      obsolete
@@ -998,7 +1006,8 @@
 ./usr/lib/libsqlite3.so                                 minix-base
 ./usr/lib/libsqlite3.so.1                               minix-base
 ./usr/lib/libsqlite3.so.1.1                             minix-base      obsolete
-./usr/lib/libsqlite3.so.1.2                             minix-base
+./usr/lib/libsqlite3.so.1.2                             minix-base      obsolete
+./usr/lib/libsqlite3.so.1.6                             minix-base
 ./usr/lib/libssl.a                                      minix-base      crypto
 ./usr/lib/libssl.so.10.1                                minix-base      crypto,obsolete
 ./usr/lib/libssl.so.10.5                                minix-base      crypto,obsolete
@@ -3432,9 +3441,11 @@
 ./usr/share/zoneinfo/America/Cayman                     minix-base
 ./usr/share/zoneinfo/America/Chicago                    minix-base
 ./usr/share/zoneinfo/America/Chihuahua                  minix-base
+./usr/share/zoneinfo/America/Ciudad_Juarez              minix-base
 ./usr/share/zoneinfo/America/Coral_Harbour              minix-base
 ./usr/share/zoneinfo/America/Cordoba                    minix-base
 ./usr/share/zoneinfo/America/Costa_Rica                 minix-base
+./usr/share/zoneinfo/America/Coyhaique                  minix-base
 ./usr/share/zoneinfo/America/Creston                    minix-base
 ./usr/share/zoneinfo/America/Cuiaba                     minix-base
 ./usr/share/zoneinfo/America/Curacao                    minix-base
@@ -3448,6 +3459,7 @@
 ./usr/share/zoneinfo/America/Eirunepe                   minix-base
 ./usr/share/zoneinfo/America/El_Salvador                minix-base
 ./usr/share/zoneinfo/America/Ensenada                   minix-base
+./usr/share/zoneinfo/America/Fort_Nelson                minix-base
 ./usr/share/zoneinfo/America/Fort_Wayne                 minix-base
 ./usr/share/zoneinfo/America/Fortaleza                  minix-base
 ./usr/share/zoneinfo/America/Glace_Bay                  minix-base
@@ -3514,6 +3526,7 @@
 ./usr/share/zoneinfo/America/North_Dakota/Beulah        minix-base
 ./usr/share/zoneinfo/America/North_Dakota/Center        minix-base
 ./usr/share/zoneinfo/America/North_Dakota/New_Salem     minix-base
+./usr/share/zoneinfo/America/Nuuk                       minix-base
 ./usr/share/zoneinfo/America/Ojinaga                    minix-base
 ./usr/share/zoneinfo/America/Panama                     minix-base
 ./usr/share/zoneinfo/America/Pangnirtung                minix-base
@@ -3524,6 +3537,7 @@
 ./usr/share/zoneinfo/America/Porto_Acre                 minix-base
 ./usr/share/zoneinfo/America/Porto_Velho                minix-base
 ./usr/share/zoneinfo/America/Puerto_Rico                minix-base
+./usr/share/zoneinfo/America/Punta_Arenas               minix-base
 ./usr/share/zoneinfo/America/Rainy_River                minix-base
 ./usr/share/zoneinfo/America/Rankin_Inlet               minix-base
 ./usr/share/zoneinfo/America/Recife                     minix-base
@@ -3582,10 +3596,12 @@
 ./usr/share/zoneinfo/Asia/Aqtobe                        minix-base
 ./usr/share/zoneinfo/Asia/Ashgabat                      minix-base
 ./usr/share/zoneinfo/Asia/Ashkhabad                     minix-base
+./usr/share/zoneinfo/Asia/Atyrau                        minix-base
 ./usr/share/zoneinfo/Asia/Baghdad                       minix-base
 ./usr/share/zoneinfo/Asia/Bahrain                       minix-base
 ./usr/share/zoneinfo/Asia/Baku                          minix-base
 ./usr/share/zoneinfo/Asia/Bangkok                       minix-base
+./usr/share/zoneinfo/Asia/Barnaul                       minix-base
 ./usr/share/zoneinfo/Asia/Beirut                        minix-base
 ./usr/share/zoneinfo/Asia/Bishkek                       minix-base
 ./usr/share/zoneinfo/Asia/Brunei                        minix-base
@@ -3601,6 +3617,7 @@
 ./usr/share/zoneinfo/Asia/Dili                          minix-base
 ./usr/share/zoneinfo/Asia/Dubai                         minix-base
 ./usr/share/zoneinfo/Asia/Dushanbe                      minix-base
+./usr/share/zoneinfo/Asia/Famagusta                     minix-base
 ./usr/share/zoneinfo/Asia/Gaza                          minix-base
 ./usr/share/zoneinfo/Asia/Harbin                        minix-base
 ./usr/share/zoneinfo/Asia/Hebron                        minix-base
@@ -3639,6 +3656,7 @@
 ./usr/share/zoneinfo/Asia/Pontianak                     minix-base
 ./usr/share/zoneinfo/Asia/Pyongyang                     minix-base
 ./usr/share/zoneinfo/Asia/Qatar                         minix-base
+./usr/share/zoneinfo/Asia/Qostanay                      minix-base
 ./usr/share/zoneinfo/Asia/Qyzylorda                     minix-base
 ./usr/share/zoneinfo/Asia/Rangoon                       minix-base
 ./usr/share/zoneinfo/Asia/Riyadh                        minix-base
@@ -3660,6 +3678,7 @@
 ./usr/share/zoneinfo/Asia/Thimbu                        minix-base
 ./usr/share/zoneinfo/Asia/Thimphu                       minix-base
 ./usr/share/zoneinfo/Asia/Tokyo                         minix-base
+./usr/share/zoneinfo/Asia/Tomsk                         minix-base
 ./usr/share/zoneinfo/Asia/Ujung_Pandang                 minix-base
 ./usr/share/zoneinfo/Asia/Ulaanbaatar                   minix-base
 ./usr/share/zoneinfo/Asia/Ulan_Bator                    minix-base
@@ -3668,6 +3687,7 @@
 ./usr/share/zoneinfo/Asia/Vientiane                     minix-base
 ./usr/share/zoneinfo/Asia/Vladivostok                   minix-base
 ./usr/share/zoneinfo/Asia/Yakutsk                       minix-base
+./usr/share/zoneinfo/Asia/Yangon                        minix-base
 ./usr/share/zoneinfo/Asia/Yekaterinburg                 minix-base
 ./usr/share/zoneinfo/Asia/Yerevan                       minix-base
 ./usr/share/zoneinfo/Atlantic                           minix-base
@@ -3772,6 +3792,7 @@
 ./usr/share/zoneinfo/Europe                             minix-base
 ./usr/share/zoneinfo/Europe/Amsterdam                   minix-base
 ./usr/share/zoneinfo/Europe/Andorra                     minix-base
+./usr/share/zoneinfo/Europe/Astrakhan                   minix-base
 ./usr/share/zoneinfo/Europe/Athens                      minix-base
 ./usr/share/zoneinfo/Europe/Belfast                     minix-base
 ./usr/share/zoneinfo/Europe/Belgrade                    minix-base
@@ -3792,6 +3813,8 @@
 ./usr/share/zoneinfo/Europe/Jersey                      minix-base
 ./usr/share/zoneinfo/Europe/Kaliningrad                 minix-base
 ./usr/share/zoneinfo/Europe/Kiev                        minix-base
+./usr/share/zoneinfo/Europe/Kirov                       minix-base
+./usr/share/zoneinfo/Europe/Kyiv                        minix-base
 ./usr/share/zoneinfo/Europe/Lisbon                      minix-base
 ./usr/share/zoneinfo/Europe/Ljubljana                   minix-base
 ./usr/share/zoneinfo/Europe/London                      minix-base
@@ -3812,6 +3835,7 @@
 ./usr/share/zoneinfo/Europe/Samara                      minix-base
 ./usr/share/zoneinfo/Europe/San_Marino                  minix-base
 ./usr/share/zoneinfo/Europe/Sarajevo                    minix-base
+./usr/share/zoneinfo/Europe/Saratov                     minix-base
 ./usr/share/zoneinfo/Europe/Simferopol                  minix-base
 ./usr/share/zoneinfo/Europe/Skopje                      minix-base
 ./usr/share/zoneinfo/Europe/Sofia                       minix-base
@@ -3819,6 +3843,7 @@
 ./usr/share/zoneinfo/Europe/Tallinn                     minix-base
 ./usr/share/zoneinfo/Europe/Tirane                      minix-base
 ./usr/share/zoneinfo/Europe/Tiraspol                    minix-base
+./usr/share/zoneinfo/Europe/Ulyanovsk                   minix-base
 ./usr/share/zoneinfo/Europe/Uzhgorod                    minix-base
 ./usr/share/zoneinfo/Europe/Vaduz                       minix-base
 ./usr/share/zoneinfo/Europe/Vatican                     minix-base
@@ -3892,6 +3917,7 @@
 ./usr/share/zoneinfo/Pacific/Guam                       minix-base
 ./usr/share/zoneinfo/Pacific/Honolulu                   minix-base
 ./usr/share/zoneinfo/Pacific/Johnston                   minix-base
+./usr/share/zoneinfo/Pacific/Kanton                     minix-base
 ./usr/share/zoneinfo/Pacific/Kiritimati                 minix-base
 ./usr/share/zoneinfo/Pacific/Kosrae                     minix-base
 ./usr/share/zoneinfo/Pacific/Kwajalein                  minix-base
@@ -3923,6 +3949,7 @@
 ./usr/share/zoneinfo/ROC                                minix-base
 ./usr/share/zoneinfo/ROK                                minix-base
 ./usr/share/zoneinfo/Singapore                          minix-base
+./usr/share/zoneinfo/TZDATA_VERSION                     minix-base
 ./usr/share/zoneinfo/Turkey                             minix-base
 ./usr/share/zoneinfo/UCT                                minix-base
 ./usr/share/zoneinfo/US                                 minix-base
@@ -3936,7 +3963,7 @@
 ./usr/share/zoneinfo/US/Indiana-Starke                  minix-base
 ./usr/share/zoneinfo/US/Michigan                        minix-base
 ./usr/share/zoneinfo/US/Mountain                        minix-base
-./usr/share/zoneinfo/US/Pacific-New                     minix-base
+./usr/share/zoneinfo/US/Pacific-New                     minix-base      obsolete
 ./usr/share/zoneinfo/US/Pacific                         minix-base
 ./usr/share/zoneinfo/US/Samoa                           minix-base
 ./usr/share/zoneinfo/UTC                                minix-base
@@ -3945,6 +3972,7 @@
 ./usr/share/zoneinfo/WET                                minix-base
 ./usr/share/zoneinfo/Zulu                               minix-base
 ./usr/share/zoneinfo/iso3166.tab                        minix-base
+./usr/share/zoneinfo/leap-seconds.list                  minix-base
 ./usr/share/zoneinfo/leapseconds                        minix-base
 ./usr/share/zoneinfo/posixrules                         minix-base
 ./usr/share/zoneinfo/zone.tab                           minix-base

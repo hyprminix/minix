@@ -4,8 +4,10 @@ PROG=		sqlite3
 
 SRCS=		shell.c
 
-DPADD+=		${LIBSQLITE3} ${LIBEDIT} ${LIBTERIMINFO}
-LDADD+=		-lsqlite3 -ledit -lterminfo
+COPTS.shell.c+=	-Wno-missing-prototypes -Wno-char-subscripts
+
+DPADD+=		${LIBSQLITE3} ${LIBEDIT} ${LIBTERMINFO} ${LIBM}
+LDADD+=		-lsqlite3 -ledit -lterminfo -lm
 
 BINDIR=		/usr/bin
 

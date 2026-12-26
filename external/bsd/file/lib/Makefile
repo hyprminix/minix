@@ -1,4 +1,4 @@
-#	$NetBSD: Makefile,v 1.6 2013/12/01 20:15:42 christos Exp $
+#	$NetBSD: Makefile,v 1.20 2024/11/22 15:12:38 riastradh Exp $
 #
 
 USE_FORT?= yes	# data driven bugs?
@@ -8,8 +8,14 @@ USE_FORT?= yes	# data driven bugs?
 .include "../Makefile.inc"
 
 LIB=		magic
-LIBDPLIBS+=	z	${NETBSDSRCDIR}/lib/libz
+LIBDPLIBS+=	${DPLIBS}
 CPPFLAGS+=-I.
+
+# XXX Avoid exporting symbols of statically linked deps like zstd.
+# XXX Should do this in bsd.lib.mk, perhaps.
+.for _lib _dir in ${LIBDPLIBS}
+LDADD+=		-Wl,--exclude-libs,lib${_lib}
+.endfor
 
 .if ${MACHINE_ARCH} == "i386"
 # Set lint to exit on warnings
@@ -18,8 +24,10 @@ CPPFLAGS+=-I.
 .endif
 
 SRCS=		magic.c apprentice.c softmagic.c ascmagic.c compress.c	\
-		is_tar.c readelf.c print.c fsmagic.c apptype.c funcs.c \
-		cdf.c readcdf.c cdf_time.c encoding.c
+		is_json.c is_tar.c readelf.c print.c fsmagic.c apptype.c \
+		funcs.c cdf.c readcdf.c cdf_time.c encoding.c der.c buffer.c \
+		is_csv.c is_simh.c
+DPSRCS=		magic.h
 MAN=		libmagic.3
 MLINKS+=	libmagic.3 magic_open.3 \
 		libmagic.3 magic_close.3 \
@@ -33,7 +41,8 @@ MLINKS+=	libmagic.3 magic_open.3 \
 INCS=		magic.h
 INCSDIR=	/usr/include
 
-COPTS.softmagic.c = -Wno-format-nonliteral
+COPTS.softmagic.c+=	-Wno-format-nonliteral
+COPTS.readelf.c+=	${${ACTIVE_CC} == "gcc":? -Wno-maybe-uninitialized :}
 
 magic.c:	magic.h
 magic.h:        magic.h.in

@@ -86,6 +86,9 @@ struct tm {
 	__aconst char *tm_zone;	/* timezone abbreviation */
 };
 
+/* Every time zone abbreviation up to this length is accepted. */
+#define	_TZNAME_MAXIMUM	254
+
 __BEGIN_DECLS
 char *asctime(const struct tm *);
 clock_t clock(void);
@@ -211,6 +214,7 @@ time_t posix2time_z(timezone_t __restrict, time_t) __RENAME(__posix2time_z50);
 timezone_t tzalloc(const char *) __RENAME(__tzalloc50);
 void tzfree(timezone_t __restrict) __RENAME(__tzfree50);
 const char *tzgetname(timezone_t __restrict, int) __RENAME(__tzgetname50);
+long tzgetgmtoff(timezone_t __restrict, int) __RENAME(__tzgetgmtoff50);
 #endif
 
 size_t strftime_lz(timezone_t __restrict, char * __restrict, size_t,

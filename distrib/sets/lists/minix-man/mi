@@ -186,7 +186,7 @@
 ./usr/man/man1/leave.1                                  minix-man
 ./usr/man/man1/less.1                                   minix-man
 ./usr/man/man1/lessecho.1                               minix-man
-./usr/man/man1/lesskey.1                                minix-man
+./usr/man/man1/lesskey.1                                minix-man       obsolete
 ./usr/man/man1/lex.1                                    minix-man
 ./usr/man/man1/limit.1                                  minix-man
 ./usr/man/man1/linkfarm.1                               minix-man       obsolete
@@ -1812,6 +1812,7 @@
 ./usr/man/man3/btowc.3                                  minix-man
 ./usr/man/man3/btree.3                                  minix-man
 ./usr/man/man3/bufferevent.3                            minix-man
+./usr/man/man3/bufferevent.h.3                          minix-man
 ./usr/man/man3/bufferevent_ssl.3                        minix-man
 ./usr/man/man3/byteorder.3                              minix-man
 ./usr/man/man3/bzero.3                                  minix-man
@@ -2221,6 +2222,7 @@
 ./usr/man/man3/ethers.3                                 minix-man
 ./usr/man/man3/evasprintf.3                             minix-man
 ./usr/man/man3/evbuffer.3                               minix-man
+./usr/man/man3/evbuffer.h.3                             minix-man
 ./usr/man/man3/evbuffer_cb_info.3                       minix-man
 ./usr/man/man3/evbuffer_compat.3                        minix-man
 ./usr/man/man3/evbuffer_iovec.3                         minix-man
@@ -2229,6 +2231,7 @@
 ./usr/man/man3/evdns.3                                  minix-man
 ./usr/man/man3/evdns_compat.3                           minix-man
 ./usr/man/man3/event.3                                  minix-man
+./usr/man/man3/event.h.3                                minix-man
 ./usr/man/man3/event_base.3                             minix-man
 ./usr/man/man3/event_compat.3                           minix-man
 ./usr/man/man3/event_config.3                           minix-man
@@ -2243,6 +2246,7 @@
 ./usr/man/man3/evthread_lock_callbacks.3                minix-man
 ./usr/man/man3/evutil.3                                 minix-man
 ./usr/man/man3/evutil_addrinfo.3                        minix-man
+./usr/man/man3/evutil_monotonic_timer.3                 minix-man
 ./usr/man/man3/exec.3                                   minix-man
 ./usr/man/man3/execl.3                                  minix-man
 ./usr/man/man3/execle.3                                 minix-man
@@ -3065,20 +3069,32 @@
 ./usr/man/man3/pcap_create.3                            minix-man
 ./usr/man/man3/pcap_datalink.3                          minix-man
 ./usr/man/man3/pcap_datalink_name_to_val.3              minix-man
+./usr/man/man3/pcap_datalink_val_to_description.3       minix-man
+./usr/man/man3/pcap_datalink_val_to_description_or_dlt.3 minix-man
 ./usr/man/man3/pcap_datalink_val_to_name.3              minix-man
+./usr/man/man3/pcap_dispatch.3                          minix-man
 ./usr/man/man3/pcap_dump.3                              minix-man
 ./usr/man/man3/pcap_dump_close.3                        minix-man
 ./usr/man/man3/pcap_dump_file.3                         minix-man
 ./usr/man/man3/pcap_dump_flush.3                        minix-man
+./usr/man/man3/pcap_dump_fopen.3                        minix-man
 ./usr/man/man3/pcap_dump_ftell.3                        minix-man
 ./usr/man/man3/pcap_dump_open.3                         minix-man
 ./usr/man/man3/pcap_file.3                              minix-man
 ./usr/man/man3/pcap_fileno.3                            minix-man
 ./usr/man/man3/pcap_findalldevs.3                       minix-man
+./usr/man/man3/pcap_fopen_offline.3                     minix-man
+./usr/man/man3/pcap_fopen_offline_with_tstamp_precision.3 minix-man
+./usr/man/man3/pcap_free_datalinks.3                    minix-man
+./usr/man/man3/pcap_free_tstamp_types.3                 minix-man
+./usr/man/man3/pcap_freealldevs.3                       minix-man
 ./usr/man/man3/pcap_freecode.3                          minix-man
+./usr/man/man3/pcap_get_required_select_timeout.3       minix-man
 ./usr/man/man3/pcap_get_selectable_fd.3                 minix-man
 ./usr/man/man3/pcap_get_tstamp_precision.3              minix-man
 ./usr/man/man3/pcap_geterr.3                            minix-man
+./usr/man/man3/pcap_getnonblock.3                       minix-man
+./usr/man/man3/pcap_init.3                              minix-man
 ./usr/man/man3/pcap_inject.3                            minix-man
 ./usr/man/man3/pcap_is_swapped.3                        minix-man
 ./usr/man/man3/pcap_lib_version.3                       minix-man
@@ -3088,15 +3104,22 @@
 ./usr/man/man3/pcap_lookupnet.3                         minix-man
 ./usr/man/man3/pcap_loop.3                              minix-man
 ./usr/man/man3/pcap_major_version.3                     minix-man
+./usr/man/man3/pcap_minor_version.3                     minix-man
+./usr/man/man3/pcap_next.3                              minix-man
 ./usr/man/man3/pcap_next_ex.3                           minix-man
 ./usr/man/man3/pcap_offline_filter.3                    minix-man
 ./usr/man/man3/pcap_open_dead.3                         minix-man
+./usr/man/man3/pcap_open_dead_with_tstamp_precision.3   minix-man
 ./usr/man/man3/pcap_open_live.3                         minix-man
 ./usr/man/man3/pcap_open_offline.3                      minix-man
+./usr/man/man3/pcap_open_offline_with_tstamp_precision.3 minix-man
+./usr/man/man3/pcap_perror.3                            minix-man
+./usr/man/man3/pcap_sendpacket.3                        minix-man
 ./usr/man/man3/pcap_set_buffer_size.3                   minix-man
 ./usr/man/man3/pcap_set_datalink.3                      minix-man
 ./usr/man/man3/pcap_set_immediate_mode.3                minix-man
 ./usr/man/man3/pcap_set_promisc.3                       minix-man
+./usr/man/man3/pcap_set_protocol_linux.3                minix-man
 ./usr/man/man3/pcap_set_rfmon.3                         minix-man
 ./usr/man/man3/pcap_set_snaplen.3                       minix-man
 ./usr/man/man3/pcap_set_timeout.3                       minix-man
@@ -3110,6 +3133,7 @@
 ./usr/man/man3/pcap_statustostr.3                       minix-man
 ./usr/man/man3/pcap_strerror.3                          minix-man
 ./usr/man/man3/pcap_tstamp_type_name_to_val.3           minix-man
+./usr/man/man3/pcap_tstamp_type_val_to_description.3    minix-man
 ./usr/man/man3/pcap_tstamp_type_val_to_name.3           minix-man
 ./usr/man/man3/pci.3                                    minix-man
 ./usr/man/man3/pci_conf_print.3                         minix-man
@@ -3766,6 +3790,8 @@
 ./usr/man/man3/stresep.3                                minix-man
 ./usr/man/man3/strfmon.3                                minix-man
 ./usr/man/man3/strftime.3                               minix-man
+./usr/man/man3/strftime_l.3                             minix-man
+./usr/man/man3/strftime_lz.3                            minix-man
 ./usr/man/man3/strftime_z.3                             minix-man
 ./usr/man/man3/string.3                                 minix-man
 ./usr/man/man3/string_to_flags.3                        minix-man
@@ -3789,6 +3815,7 @@
 ./usr/man/man3/strpbrk.3                                minix-man
 ./usr/man/man3/strpct.3                                 minix-man
 ./usr/man/man3/strptime.3                               minix-man
+./usr/man/man3/strptime_l.3                             minix-man
 ./usr/man/man3/strrchr.3                                minix-man
 ./usr/man/man3/strsep.3                                 minix-man
 ./usr/man/man3/strsignal.3                              minix-man
@@ -3924,6 +3951,7 @@
 ./usr/man/man3/twalk.3                                  minix-man
 ./usr/man/man3/tzalloc.3                                minix-man
 ./usr/man/man3/tzfree.3                                 minix-man
+./usr/man/man3/tzgetgmtoff.3                            minix-man
 ./usr/man/man3/tzgetname.3                              minix-man
 ./usr/man/man3/tzset.3                                  minix-man
 ./usr/man/man3/tzsetwall.3                              minix-man
@@ -4169,6 +4197,7 @@
 ./usr/man/man5/kyua-tester-result.5                     minix-man       kyua
 ./usr/man/man5/kyua.conf.5                              minix-man       kyua
 ./usr/man/man5/kyuafile.5                               minix-man       kyua
+./usr/man/man5/lesskey.5                                minix-man
 ./usr/man/man5/libarchive-formats.5                     minix-man
 ./usr/man/man5/locale.alias.5                           minix-man
 ./usr/man/man5/magic.5                                  minix-man

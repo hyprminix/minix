@@ -9,7 +9,10 @@ CONFIGURE_ENV+=	CC=${HOST_CC:Q} \
 		CXX=${HOST_CXX:Q}
 
 CONFIGURE_ARGS=	--program-prefix=${_TOOL_PREFIX} --disable-shared \
-		--disable-warnings
+		--disable-warnings --disable-libseccomp \
+		--disable-dependency-tracking --disable-zlib --disable-bzlib \
+		--disable-xzlib --disable-zstdlib --disable-lzlib \
+		--disable-lrziplib
 
 .NOTPARALLEL:
 

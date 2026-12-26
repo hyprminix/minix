@@ -1,5 +1,3 @@
-/*	$NetBSD: pcap.h,v 1.4 2014/11/19 19:33:30 christos Exp $	*/
-
 /*
  * Copyright (c) 1993, 1994, 1995, 1996, 1997
  *	The Regents of the University of California.  All rights reserved.
@@ -32,8 +30,6 @@
  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
  * SUCH DAMAGE.
  */
-/* $NetBSD: pcap.h,v 1.4 2014/11/19 19:33:30 christos Exp $ */
-
 
 /*
  * For backwards compatibility.

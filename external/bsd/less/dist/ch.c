@@ -1,7 +1,5 @@
-/*	$NetBSD: ch.c,v 1.4 2013/09/04 19:44:21 tron Exp $	*/
-
 /*
- * Copyright (C) 1984-2012  Mark Nudelman
+ * Copyright (C) 1984-2026  Mark Nudelman
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Less License, as specified in the README file.
@@ -22,15 +20,10 @@
 #include <windows.h>
 #endif
 
-#if HAVE_STAT_INO
-#include <sys/stat.h>
-extern dev_t curr_dev;
-extern ino_t curr_ino;
-#endif
-
 typedef POSITION BLOCKNUM;
 
-public int ignore_eoi;
+public lbool ignore_eoi = FALSE;
+public lbool read_error = FALSE;
 
 /*
  * Pool of buffers holding the most recently used blocks of the input file.
@@ -43,11 +36,11 @@ struct bufnode {
 	struct bufnode *hnext, *hprev;
 };
 
-#define	LBUFSIZE	8192
+#define LBUFSIZE        8192
 struct buf {
 	struct bufnode node;
 	BLOCKNUM block;
-	unsigned int datasize;
+	size_t datasize;
 	unsigned char data[LBUFSIZE];
 };
 #define bufnode_buf(bn)  ((struct buf *) bn)
@@ -56,7 +49,7 @@ struct buf {
  * The file state is maintained in a filestate structure.
  * A pointer to the filestate is kept in the ifile structure.
  */
-#define	BUFHASH_SIZE	64
+#define BUFHASH_SIZE    1024
 struct filestate {
 	struct bufnode buflist;
 	struct bufnode hashtbl[BUFHASH_SIZE];
@@ -65,28 +58,30 @@ struct filestate {
 	POSITION fpos;
 	int nbufs;
 	BLOCKNUM block;
-	unsigned int offset;
+	size_t offset;
 	POSITION fsize;
+	POSITION logpos; /* end of data already written to the log file */
+	int ungotchar; /* char to return before reading the file, or -1 */
 };
 
-#define	ch_bufhead	thisfile->buflist.next
-#define	ch_buftail	thisfile->buflist.prev
-#define	ch_nbufs	thisfile->nbufs
-#define	ch_block	thisfile->block
-#define	ch_offset	thisfile->offset
-#define	ch_fpos		thisfile->fpos
-#define	ch_fsize	thisfile->fsize
-#define	ch_flags	thisfile->flags
-#define	ch_file		thisfile->file
+#define ch_bufhead      thisfile->buflist.next
+#define ch_buftail      thisfile->buflist.prev
+#define ch_nbufs        thisfile->nbufs
+#define ch_block        thisfile->block
+#define ch_offset       thisfile->offset
+#define ch_fpos         thisfile->fpos
+#define ch_fsize        thisfile->fsize
+#define ch_flags        thisfile->flags
+#define ch_file         thisfile->file
 
-#define	END_OF_CHAIN	(&thisfile->buflist)
-#define	END_OF_HCHAIN(h) (&thisfile->hashtbl[h])
-#define BUFHASH(blk)	((blk) & (BUFHASH_SIZE-1))
+#define END_OF_CHAIN    (&thisfile->buflist)
+#define END_OF_HCHAIN(h) (&thisfile->hashtbl[h])
+#define BUFHASH(blk)    ((blk) & (BUFHASH_SIZE-1))
 
 /*
  * Macros to manipulate the list of buffers in thisfile->buflist.
  */
-#define	FOR_BUFS(bn) \
+#define FOR_BUFS(bn) \
 	for (bn = ch_bufhead;  bn != END_OF_CHAIN;  bn = bn->next)
 
 #define BUF_RM(bn) \
@@ -108,55 +103,66 @@ struct filestate {
 /*
  * Macros to manipulate the list of buffers in thisfile->hashtbl[n].
  */
-#define	FOR_BUFS_IN_CHAIN(h,bn) \
+#define FOR_BUFS_IN_CHAIN(h,bn) \
 	for (bn = thisfile->hashtbl[h].hnext;  \
 	     bn != END_OF_HCHAIN(h);  bn = bn->hnext)
 
-#define	BUF_HASH_RM(bn) \
+#define BUF_HASH_RM(bn) \
 	(bn)->hnext->hprev = (bn)->hprev; \
 	(bn)->hprev->hnext = (bn)->hnext;
 
-#define	BUF_HASH_INS(bn,h) \
+#define BUF_HASH_INS(bn,h) \
 	(bn)->hnext = thisfile->hashtbl[h].hnext; \
 	(bn)->hprev = END_OF_HCHAIN(h); \
 	thisfile->hashtbl[h].hnext->hprev = (bn); \
 	thisfile->hashtbl[h].hnext = (bn);
 
 static struct filestate *thisfile;
-static int ch_ungotchar = -1;
 static int maxbufs = -1;
 
 extern int autobuf;
 extern int sigs;
-extern int secure;
-extern int screen_trashed;
 extern int follow_mode;
-extern constant char helpdata[];
-extern constant int size_helpdata;
+extern lbool waiting_for_data;
+extern constant char *help_data;
+extern int size_help_data;
 extern IFILE curr_ifile;
 #if LOGFILE
 extern int logfile;
 extern char *namelogfile;
+
+static void write_logfile(constant void *data, size_t len)
+{
+	PARG parg;
+
+	if (write(logfile, data, len) == (ssize_t) len)
+		return;
+	close(logfile);
+	logfile = -1; /* Don't try to write to the failed log again. */
+	parg.p_string = namelogfile;
+	error(LM(Cannot_write_to_X), &parg);
+}
 #endif
 
-static int ch_addbuf __P((void));
-static int buffered __P((BLOCKNUM));
-static void ch_delbufs __P((void));
+static int ch_addbuf();
 
+/*
+ * Return the file position corresponding to an offset within a block.
+ */
+static POSITION ch_position(BLOCKNUM block, size_t offset)
+{
+	return (block * LBUFSIZE) + (POSITION) offset;
+}
 
 /*
  * Get the character pointed to by the read pointer.
  */
-	int
-ch_get()
+static int ch_get(void)
 {
-	register struct buf *bp;
-	register struct bufnode *bn;
-	register int n;
-	register int slept;
-	register int h;
-	POSITION pos;
-	POSITION len;
+	struct buf *bp = NULL; /* Silence warning on older gcc versions */
+	struct bufnode *bn;
+	ssize_t n;
+	int h;
 
 	if (thisfile == NULL)
 		return (EOI);
@@ -172,11 +178,10 @@ ch_get()
 			return bp->data[ch_offset];
 	}
 
-	slept = FALSE;
-
 	/*
 	 * Look for a buffer holding the desired block.
 	 */
+	waiting_for_data = FALSE;
 	h = BUFHASH(ch_block);
 	FOR_BUFS_IN_CHAIN(h, bn)
 	{
@@ -191,6 +196,8 @@ ch_get()
 			goto found;
 		}
 	}
+	if (ABORT_SIGS())
+		return (EOI);
 	if (bn == END_OF_HCHAIN(h))
 	{
 		/*
@@ -225,166 +232,201 @@ ch_get()
 		BUF_HASH_INS(bn, h); /* Insert into new hash chain. */
 	}
 
-    read_more:
-	pos = (ch_block * LBUFSIZE) + bp->datasize;
-	if ((len = ch_length()) != NULL_POSITION && pos >= len)
-		/*
-		 * At end of file.
-		 */
-		return (EOI);
-
-	if (pos != ch_fpos)
+	for (;;)
 	{
-		/*
-		 * Not at the correct position: must seek.
-		 * If input is a pipe, we're in trouble (can't seek on a pipe).
-		 * Some data has been lost: just return "?".
-		 */
-		if (!(ch_flags & CH_CANSEEK))
-			return ('?');
-		if (lseek(ch_file, (off_t)pos, SEEK_SET) == BAD_LSEEK)
-		{
- 			error("seek error", NULL_PARG);
-			clear_eol();
-			return (EOI);
- 		}
- 		ch_fpos = pos;
- 	}
-
-	/*
-	 * Read the block.
-	 * If we read less than a full block, that's ok.
-	 * We use partial block and pick up the rest next time.
-	 */
-	if (ch_ungotchar != -1)
-	{
-		bp->data[bp->datasize] = ch_ungotchar;
-		n = 1;
-		ch_ungotchar = -1;
-	} else if (ch_flags & CH_HELPFILE)
-	{
-		bp->data[bp->datasize] = helpdata[ch_fpos];
-		n = 1;
-	} else
-	{
-		n = iread(ch_file, &bp->data[bp->datasize], 
-			(unsigned int)(LBUFSIZE - bp->datasize));
-	}
-
-	if (n == READ_INTR)
-		return (EOI);
-	if (n < 0)
-	{
-#if MSDOS_COMPILER==WIN32C
-		if (errno != EPIPE)
-#endif
-		{
-			error("read error", NULL_PARG);
-			clear_eol();
-		}
-		n = 0;
-	}
-
-#if LOGFILE
-	/*
-	 * If we have a log file, write the new data to it.
-	 */
-	if (!secure && logfile >= 0 && n > 0)
-		write(logfile, (char *) &bp->data[bp->datasize], n);
-#endif
-
-	ch_fpos += n;
-	bp->datasize += n;
-
-	/*
-	 * If we have read to end of file, set ch_fsize to indicate
-	 * the position of the end of file.
-	 */
-	if (n == 0)
-	{
-		ch_fsize = pos;
-		if (ignore_eoi)
+		lbool read_again;
+		POSITION len;
+		POSITION pos = ch_position(ch_block, bp->datasize);
+		lbool read_pipe_at_eof = FALSE;
+		if ((len = ch_length()) != NULL_POSITION && pos >= len)
 		{
 			/*
-			 * We are ignoring EOF.
-			 * Wait a while, then try again.
+			 * Apparently at end of file.
+			 * Double-check the file size in case it has changed.
 			 */
-			if (!slept)
+			ch_resize();
+			if ((len = ch_length()) != NULL_POSITION && pos >= len)
 			{
-				PARG parg;
-				parg.p_string = wait_message();
-				ierror("%s", &parg);
-			}
-#if !MSDOS_COMPILER
-	 		sleep(1);
-#else
-#if MSDOS_COMPILER==WIN32C
-			Sleep(1000);
-#endif
-#endif
-			slept = TRUE;
-
-#if HAVE_STAT_INO
-			if (follow_mode == FOLLOW_NAME)
-			{
-				/* See whether the file's i-number has changed.
-				 * If so, force the file to be closed and
-				 * reopened. */
-				struct stat st;
-				int r = stat(get_filename(curr_ifile), &st);
-				if (r == 0 && (st.st_ino != curr_ino ||
-					st.st_dev != curr_dev))
-				{
-					/* screen_trashed=2 causes
-					 * make_display to reopen the file. */
-					screen_trashed = 2;
+				if (ch_flags & (CH_CANSEEK|CH_HELPFILE))
 					return (EOI);
+				/* ch_length doesn't work for pipes, so just try to
+				 * read from the pipe to see if more data has appeared.
+				 * This can happen only in limited situations, such as
+				 * a fifo that the writer has closed and reopened. */
+				read_pipe_at_eof = TRUE;
+			}
+		}
+
+		if (pos != ch_fpos)
+		{
+			/*
+			 * Not at the correct position: must seek.
+			 * If input is a pipe, we're in trouble (can't seek on a pipe).
+			 * Some data has been lost: just return "?".
+			 */
+			if (!(ch_flags & CH_CANSEEK))
+				return ('?');
+			if (less_lseek(ch_file, (less_off_t)pos, SEEK_SET) == BAD_LSEEK)
+			{
+				error(LM(seek_error), NULL_PARG);
+				clear_eol();
+				return (EOI);
+			}
+			ch_fpos = pos;
+		}
+
+		/*
+		 * Read the block.
+		 * If we read less than a full block, that's ok.
+		 * We use partial block and pick up the rest next time.
+		 */
+		if (thisfile->ungotchar >= 0)
+		{
+			bp->data[bp->datasize] = (unsigned char) thisfile->ungotchar;
+			n = 1;
+			thisfile->ungotchar = -1;
+		} else if (ch_flags & CH_HELPFILE)
+		{
+			bp->data[bp->datasize] = (unsigned char) help_data[ch_fpos];
+			n = 1;
+		} else
+		{
+			if (ch_file < 0)
+			{
+				/*
+				 * A LESSOPEN pipe that was closed at EOF.
+				 * Treat it like a read at EOF, so we restore ch_fsize
+				 * (which ch_flush may have forgotten when the file was
+				 * re-edited) and wait as usual if ignore_eoi is set.
+				 */
+				n = 0;
+			} else
+				n = iread(ch_file, &bp->data[bp->datasize], LBUFSIZE - bp->datasize);
+		}
+
+		read_again = FALSE;
+		if (n == READ_INTR)
+			return (EOI);
+		if (n == READ_AGAIN)
+		{
+			read_again = TRUE;
+			n = 0;
+		}
+		if (n < 0)
+		{
+#if MSDOS_COMPILER==WIN32C
+			if (errno == EPIPE)
+				n = 0;
+			else
+#endif
+			{
+				read_error = TRUE;
+				return (EOI);
+			}
+		}
+
+#if LOGFILE
+		/*
+		 * If we have a log file, write the new data to it.
+		 */
+		if (secure_allow(SF_LOGFILE))
+		{
+			/* Write only data not already logged. */
+			if (logfile >= 0 && n > 0 && ch_fpos + n > thisfile->logpos)
+			{
+				size_t skip = (thisfile->logpos > ch_fpos) ? (size_t) (thisfile->logpos - ch_fpos) : 0;
+				write_logfile(&bp->data[bp->datasize + skip], (size_t) n - skip);
+				thisfile->logpos = ch_fpos + n;
+			}
+		}
+#endif
+
+		ch_fpos += n;
+		bp->datasize += (size_t) n;
+		if (read_pipe_at_eof)
+			ch_set_eof(); /* update length of pipe */
+
+		if (n == 0)
+		{
+			/* Either end of file or no data available.
+			 * read_again indicates the latter. */
+			if (!read_again)
+			{
+				ch_fsize = pos;
+				if ((ch_flags & CH_POPENED) && ch_file >= 0)
+				{
+					/*
+					 * ch_file is a pipe from a LESSOPEN child program.
+					 * Since we've read to EOF, the child should have exited.
+					 * Close the pipe now so the child does not remain a
+					 * zombie. This also reports any error status from the
+					 * child if -show-preproc-errors is enabled.
+					 */
+					FILE *altpipe = get_altpipe(curr_ifile);
+					set_altpipe(curr_ifile, NULL);
+					ch_file = -1;
+					close_pipe(altpipe);
 				}
 			}
-#endif
+			if (ignore_eoi || read_again)
+			{
+				/* Wait a while, then try again. */
+				if (!waiting_for_data)
+				{
+					PARG parg;
+					parg.p_string = wait_message();
+					ixerror("%s", &parg);
+					waiting_for_data = TRUE;
+				}
+				sleep_ms(50); /* Reduce system load */
+			}
+			if (ignore_eoi && follow_mode == FOLLOW_NAME && curr_ifile_changed())
+			{
+				/* screen_trashed=2 causes make_display to reopen the file. */
+				screen_trashed_num(2);
+				return (EOI);
+			}
+			if (ignore_eoi && follow_mode == FOLLOW_DESC &&
+			    (ch_flags & (CH_CANSEEK|CH_NOTRUSTSIZE)) == CH_CANSEEK &&
+			    file_truncated(ch_file, pos))
+			{
+				/* screen_trashed=3 causes make_display to discard buffered data. */
+				screen_trashed_num(3);
+				return (EOI);
+			}
+			if (ABORT_SIGS() || (ignore_eoi && sigs))
+				/* Abort or SIGWINCH during F mode. */
+				return (EOI);
+			if (read_pipe_at_eof)
+				/* No new data; we are still at EOF on the pipe. */
+				return (EOI);
 		}
-		if (sigs)
-			return (EOI);
-	}
 
-    found:
-	if (ch_bufhead != bn)
-	{
-		/*
-		 * Move the buffer to the head of the buffer chain.
-		 * This orders the buffer chain, most- to least-recently used.
-		 */
-		BUF_RM(bn);
-		BUF_INS_HEAD(bn);
+		found:
+		if (ch_bufhead != bn)
+		{
+			/*
+			 * Move the buffer to the head of the buffer chain.
+			 * This orders the buffer chain, most- to least-recently used.
+			 */
+			BUF_RM(bn);
+			BUF_INS_HEAD(bn);
 
-		/*
-		 * Move to head of hash chain too.
-		 */
-		BUF_HASH_RM(bn);
-		BUF_HASH_INS(bn, h);
-	}
+			/*
+			 * Move to head of hash chain too.
+			 */
+			BUF_HASH_RM(bn);
+			BUF_HASH_INS(bn, h);
+		}
 
-	if (ch_offset >= bp->datasize)
+		if (ch_offset < bp->datasize)
+			break;
 		/*
 		 * After all that, we still don't have enough data.
 		 * Go back and try again.
 		 */
-		goto read_more;
-
+	}
 	return (bp->data[ch_offset]);
-}
-
-/*
- * ch_ungetchar is a rather kludgy and limited way to push 
- * a single char onto an input file descriptor.
- */
-	public void
-ch_ungetchar(c)
-	int c;
-{
-	if (c != -1 && ch_ungotchar != -1)
-		error("ch_ungetchar overrun", NULL_PARG);
-	ch_ungotchar = c;
 }
 
 #if LOGFILE
@@ -392,24 +434,26 @@ ch_ungetchar(c)
  * Close the logfile.
  * If we haven't read all of standard input into it, do that now.
  */
-	public void
-end_logfile()
+public void end_logfile(void)
 {
-	static int tried = FALSE;
+	static lbool tried = FALSE;
 
 	if (logfile < 0)
 		return;
 	if (!tried && ch_fsize == NULL_POSITION)
 	{
 		tried = TRUE;
-		ierror("Finishing logfile", NULL_PARG);
+		ierror(LM(Finishing_logfile), NULL_PARG);
 		while (ch_forw_get() != EOI)
 			if (ABORT_SIGS())
 				break;
 	}
 	close(logfile);
 	logfile = -1;
+	free(namelogfile);
 	namelogfile = NULL;
+	putstr("\n");
+	flush();
 }
 
 /*
@@ -417,36 +461,39 @@ end_logfile()
  * Invoked from the - command; see toggle_option().
  * Write all the existing buffered data to the log file.
  */
-	public void
-sync_logfile()
+public void sync_logfile(void)
 {
-	register struct buf *bp;
-	register struct bufnode *bn;
-	int warned = FALSE;
+	struct buf *bp;
+	struct bufnode *bn;
+	lbool warned = FALSE;
+	int h;
 	BLOCKNUM block;
 	BLOCKNUM nblocks;
 
+	if (logfile < 0)
+		return;
 	nblocks = (ch_fpos + LBUFSIZE - 1) / LBUFSIZE;
-	for (block = 0;  block < nblocks;  block++)
+	for (block = 0;  block < nblocks && logfile >= 0;  block++)
 	{
-		int wrote = FALSE;
-		FOR_BUFS(bn)
+		lbool wrote = FALSE;
+		h = BUFHASH(block);
+		FOR_BUFS_IN_CHAIN(h, bn)
 		{
 			bp = bufnode_buf(bn);
 			if (bp->block == block)
 			{
-				write(logfile, (char *) bp->data, bp->datasize);
+				write_logfile(bp->data, bp->datasize);
 				wrote = TRUE;
 				break;
 			}
 		}
 		if (!wrote && !warned)
 		{
-			error("Warning: log file is incomplete",
-				NULL_PARG);
+			error(LM(log_file_is_incomplete), NULL_PARG);
 			warned = TRUE;
 		}
 	}
+	thisfile->logpos = ch_fpos;
 }
 
 #endif
@@ -454,13 +501,11 @@ sync_logfile()
 /*
  * Determine if a specific block is currently in one of the buffers.
  */
-	static int
-buffered(block)
-	BLOCKNUM block;
+static lbool buffered(BLOCKNUM block)
 {
-	register struct buf *bp;
-	register struct bufnode *bn;
-	register int h;
+	struct buf *bp;
+	struct bufnode *bn;
+	int h;
 
 	h = BUFHASH(block);
 	FOR_BUFS_IN_CHAIN(h, bn)
@@ -476,9 +521,7 @@ buffered(block)
  * Seek to a specified position in the file.
  * Return 0 if successful, non-zero if can't seek there.
  */
-	public int
-ch_seek(pos)
-	register POSITION pos;
+public int ch_seek(POSITION pos)
 {
 	BLOCKNUM new_block;
 	POSITION len;
@@ -493,9 +536,9 @@ ch_seek(pos)
 	new_block = pos / LBUFSIZE;
 	if (!(ch_flags & CH_CANSEEK) && pos != ch_fpos && !buffered(new_block))
 	{
-		if (ch_fpos > pos)
+		if (ch_tell() > pos)
 			return (1);
-		while (ch_fpos < pos)
+		while (ch_tell() < pos)
 		{
 			if (ch_forw_get() == EOI)
 				return (1);
@@ -508,15 +551,14 @@ ch_seek(pos)
 	 * Set read pointer.
 	 */
 	ch_block = new_block;
-	ch_offset = pos % LBUFSIZE;
+	ch_offset = (size_t) (pos % LBUFSIZE);
 	return (0);
 }
 
 /*
  * Seek to the end of the file.
  */
-	public int
-ch_end_seek()
+public int ch_end_seek(void)
 {
 	POSITION len;
 
@@ -540,15 +582,39 @@ ch_end_seek()
 }
 
 /*
+ * Seek to the last position in the file that is currently buffered.
+ */
+public int ch_end_buffer_seek(void)
+{
+	struct buf *bp;
+	struct bufnode *bn;
+	POSITION buf_pos;
+	POSITION end_pos;
+
+	if (thisfile == NULL || (ch_flags & CH_CANSEEK))
+		return (ch_end_seek());
+
+	end_pos = 0;
+	FOR_BUFS(bn)
+	{
+		bp = bufnode_buf(bn);
+		buf_pos = ch_position(bp->block, bp->datasize);
+		if (buf_pos > end_pos)
+			end_pos = buf_pos;
+	}
+
+	return (ch_seek(end_pos));
+}
+
+/*
  * Seek to the beginning of the file, or as close to it as we can get.
  * We may not be able to seek there if input is a pipe and the
  * beginning of the pipe is no longer buffered.
  */
-	public int
-ch_beg_seek()
+public int ch_beg_seek(void)
 {
-	register struct bufnode *bn;
-	register struct bufnode *firstbn;
+	struct bufnode *bn;
+	struct bufnode *firstbn;
 
 	/*
 	 * Try a plain ch_seek first.
@@ -576,38 +642,49 @@ ch_beg_seek()
 /*
  * Return the length of the file, if known.
  */
-	public POSITION
-ch_length()
+public POSITION ch_length(void)
 {
 	if (thisfile == NULL)
 		return (NULL_POSITION);
 	if (ignore_eoi)
 		return (NULL_POSITION);
 	if (ch_flags & CH_HELPFILE)
-		return (size_helpdata);
+		return (size_help_data);
 	if (ch_flags & CH_NODATA)
 		return (0);
 	return (ch_fsize);
 }
 
 /*
+ * Update the file size, in case it has changed.
+ */
+public void ch_resize(void)
+{
+	POSITION fsize;
+
+	if (!(ch_flags & CH_CANSEEK))
+		return;
+	fsize = filesize(ch_file);
+	if (fsize != NULL_POSITION)
+		ch_fsize = fsize;
+}
+
+/*
  * Return the current position in the file.
  */
-	public POSITION
-ch_tell()
+public POSITION ch_tell(void)
 {
 	if (thisfile == NULL)
 		return (NULL_POSITION);
-	return (ch_block * LBUFSIZE) + ch_offset;
+	return ch_position(ch_block, ch_offset);
 }
 
 /*
  * Get the current char and post-increment the read pointer.
  */
-	public int
-ch_forw_get()
+public int ch_forw_get(void)
 {
-	register int c;
+	int c;
 
 	if (thisfile == NULL)
 		return (EOI);
@@ -627,8 +704,7 @@ ch_forw_get()
 /*
  * Pre-decrement the read pointer and get the new current char.
  */
-	public int
-ch_back_get()
+public int ch_back_get(void)
 {
 	if (thisfile == NULL)
 		return (EOI);
@@ -650,15 +726,14 @@ ch_back_get()
  * Set max amount of buffer space.
  * bufspace is in units of 1024 bytes.  -1 mean no limit.
  */
-	public void
-ch_setbufspace(bufspace)
-	int bufspace;
+public void ch_setbufspace(ssize_t bufspace)
 {
 	if (bufspace < 0)
 		maxbufs = -1;
 	else
 	{
-		maxbufs = ((bufspace * 1024) + LBUFSIZE-1) / LBUFSIZE;
+		size_t lbufk = LBUFSIZE / 1024;
+		maxbufs = (int) (bufspace / lbufk + (bufspace % lbufk != 0));
 		if (maxbufs < 1)
 			maxbufs = 1;
 	}
@@ -667,19 +742,20 @@ ch_setbufspace(bufspace)
 /*
  * Flush (discard) any saved file state, including buffer contents.
  */
-	public void
-ch_flush()
+public void ch_flush(void)
 {
-	register struct bufnode *bn;
+	struct bufnode *bn;
 
 	if (thisfile == NULL)
 		return;
 
-	if (!(ch_flags & CH_CANSEEK))
+	if (!(ch_flags & (CH_CANSEEK|CH_NOTRUSTSIZE)))
 	{
 		/*
 		 * If input is a pipe, we don't flush buffer contents,
 		 * since the contents can't be recovered.
+		 * (A CH_NOTRUSTSIZE file is not treated as seekable,
+		 * but we can still seek back to the beginning.)
 		 */
 		ch_fsize = NULL_POSITION;
 		return;
@@ -694,39 +770,29 @@ ch_flush()
 	}
 
 	/*
-	 * Figure out the size of the file, if we can.
-	 */
-	ch_fsize = filesize(ch_file);
-
-	/*
 	 * Seek to a known position: the beginning of the file.
 	 */
 	ch_fpos = 0;
 	ch_block = 0; /* ch_fpos / LBUFSIZE; */
 	ch_offset = 0; /* ch_fpos % LBUFSIZE; */
 
-#if 1
-	/*
-	 * This is a kludge to workaround a Linux kernel bug: files in
-	 * /proc have a size of 0 according to fstat() but have readable 
-	 * data.  They are sometimes, but not always, seekable.
-	 * Force them to be non-seekable here.
-	 */
-	if (ch_fsize == 0)
+	if (ch_flags & CH_NOTRUSTSIZE)
 	{
 		ch_fsize = NULL_POSITION;
 		ch_flags &= ~CH_CANSEEK;
+	} else
+	{
+		ch_fsize = (ch_flags & CH_HELPFILE) ? size_help_data : filesize(ch_file);
 	}
-#endif
 
-	if (lseek(ch_file, (off_t)0, SEEK_SET) == BAD_LSEEK)
+	if (less_lseek(ch_file, (less_off_t)0, SEEK_SET) == BAD_LSEEK)
 	{
 		/*
 		 * Warning only; even if the seek fails for some reason,
 		 * there's a good chance we're at the beginning anyway.
 		 * {{ I think this is bogus reasoning. }}
 		 */
-		error("seek error to 0", NULL_PARG);
+		error(LM(seek_error_to_0), NULL_PARG);
 	}
 }
 
@@ -734,11 +800,10 @@ ch_flush()
  * Allocate a new buffer.
  * The buffer is added to the tail of the buffer chain.
  */
-	static int
-ch_addbuf()
+static int ch_addbuf(void)
 {
-	register struct buf *bp;
-	register struct bufnode *bn;
+	struct buf *bp;
+	struct bufnode *bn;
 
 	/*
 	 * Allocate and initialize a new buffer and link it 
@@ -759,10 +824,9 @@ ch_addbuf()
 /*
  *
  */
-	static void
-init_hashtbl()
+static void init_hashtbl(void)
 {
-	register int h;
+	int h;
 
 	for (h = 0;  h < BUFHASH_SIZE;  h++)
 	{
@@ -774,10 +838,9 @@ init_hashtbl()
 /*
  * Delete all buffers for this file.
  */
-	static void
-ch_delbufs()
+static void ch_delbufs(void)
 {
-	register struct bufnode *bn;
+	struct bufnode *bn;
 
 	while (ch_bufhead != END_OF_CHAIN)
 	{
@@ -792,9 +855,7 @@ ch_delbufs()
 /*
  * Is it possible to seek on a file descriptor?
  */
-	public int
-seekable(f)
-	int f;
+public lbool seekable(int f)
 {
 #if MSDOS_COMPILER
 	extern int fd0;
@@ -804,30 +865,29 @@ seekable(f)
 		 * In MS-DOS, pipes are seekable.  Check for
 		 * standard input, and pretend it is not seekable.
 		 */
-		return (0);
+		return (FALSE);
 	}
 #endif
-	return (lseek(f, (off_t)1, SEEK_SET) != BAD_LSEEK);
+	return (less_lseek(f, (less_off_t)1, SEEK_SET) != BAD_LSEEK);
 }
 
 /*
  * Force EOF to be at the current read position.
  * This is used after an ignore_eof read, during which the EOF may change.
  */
-	public void
-ch_set_eof()
+public void ch_set_eof(void)
 {
-	ch_fsize = ch_fpos;
+	if (ch_fsize != NULL_POSITION && ch_fsize < ch_fpos)
+		ch_fsize = ch_fpos;
 }
 
 
 /*
  * Initialize file state for a new file.
+ * If ungotchar >= 0, it was already read from f (by open_altfile),
+ * and is returned as the first char of the file.
  */
-	public void
-ch_init(f, flags)
-	int f;
-	int flags;
+public void ch_init(int f, int flags, ssize_t nread, int ungotchar)
 {
 	/*
 	 * See if we already have a filestate for this file.
@@ -839,16 +899,17 @@ ch_init(f, flags)
 		 * Allocate and initialize a new filestate.
 		 */
 		thisfile = (struct filestate *) 
-				calloc(1, sizeof(struct filestate));
+				ecalloc(1, sizeof(struct filestate));
 		thisfile->buflist.next = thisfile->buflist.prev = END_OF_CHAIN;
 		thisfile->nbufs = 0;
-		thisfile->flags = 0;
+		thisfile->flags = flags;
 		thisfile->fpos = 0;
 		thisfile->block = 0;
 		thisfile->offset = 0;
 		thisfile->file = -1;
 		thisfile->fsize = NULL_POSITION;
-		ch_flags = flags;
+		thisfile->logpos = 0;
+		thisfile->ungotchar = -1;
 		init_hashtbl();
 		/*
 		 * Try to seek; set CH_CANSEEK if it works.
@@ -859,24 +920,44 @@ ch_init(f, flags)
 	}
 	if (thisfile->file == -1)
 		thisfile->file = f;
+	if (ungotchar >= 0)
+		thisfile->ungotchar = ungotchar;
+
+	/*
+	 * Figure out the size of the file, if we can.
+	 */
+	ch_fsize = (flags & CH_HELPFILE) ? size_help_data : filesize(ch_file);
+
+	if (ch_fsize == 0 && nread > 0 && (ch_flags & CH_CANSEEK))
+	{
+		/*
+		 * This is a kludge to workaround a Linux kernel bug: files in some
+		 * pseudo filesystems like /proc and tracefs have a size of 0 according
+		 * to fstat() but have readable data.
+		 * (If the file can't seek, ch_flush will treat it as a pipe anyway.)
+		 */
+		ch_flags |= CH_NOTRUSTSIZE;
+	}
+
 	ch_flush();
 }
 
 /*
  * Close a filestate.
  */
-	public void
-ch_close()
+public void ch_close(void)
 {
-	int keepstate = FALSE;
+	lbool keepstate = FALSE;
 
 	if (thisfile == NULL)
 		return;
 
-	if (ch_flags & (CH_CANSEEK|CH_POPENED|CH_HELPFILE))
+	if ((ch_flags & (CH_CANSEEK|CH_POPENED|CH_HELPFILE|CH_NOTRUSTSIZE)) && !(ch_flags & CH_KEEPOPEN))
 	{
 		/*
 		 * We can seek or re-open, so we don't need to keep buffers.
+		 * (A CH_NOTRUSTSIZE file will be re-read from the beginning
+		 * when it is re-opened, so we must not keep its buffers.)
 		 */
 		ch_delbufs();
 	} else
@@ -889,7 +970,7 @@ ch_close()
 		 * But don't really close it if it was opened via popen(),
 		 * because pclose() wants to close it.
 		 */
-		if (!(ch_flags & (CH_POPENED|CH_HELPFILE)))
+		if (ch_file >= 0 && !(ch_flags & (CH_POPENED|CH_HELPFILE)))
 			close(ch_file);
 		ch_file = -1;
 	} else
@@ -908,8 +989,7 @@ ch_close()
 /*
  * Return ch_flags for the current file.
  */
-	public int
-ch_getflags()
+public int ch_getflags(void)
 {
 	if (thisfile == NULL)
 		return (0);
@@ -917,8 +997,7 @@ ch_getflags()
 }
 
 #if 0
-	public void
-ch_dump(struct filestate *fs)
+static void ch_dump(struct filestate *fs)
 {
 	struct buf *bp;
 	struct bufnode *bn;

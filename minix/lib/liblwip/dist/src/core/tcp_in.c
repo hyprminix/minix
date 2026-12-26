@@ -1327,6 +1327,12 @@ tcp_receive(struct tcp_pcb *pcb)
 
       pcb->polltmr = 0;
 
+      /* This may have acknowledged data that was waiting to be sent again: the
+         persist timer must not run without data to send. */
+      if (pcb->unsent == NULL) {
+        pcb->persist_backoff = 0;
+      }
+
 #if TCP_OVERSIZE
       if (pcb->unsent == NULL) {
         pcb->unsent_oversize = 0;

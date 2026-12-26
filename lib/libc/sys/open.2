@@ -120,9 +120,7 @@ Atomically obtain a shared lock.
 .It Dv O_EXLOCK
 Atomically obtain an exclusive lock.
 .It Dv O_NOFOLLOW
-If last path element is a symlink, don't follow it.
-This option is provided for compatibility with other operating
-systems, but its security value is questionable.
+If last path element is a symlink, don't follow it: the call fails.
 .It Dv O_CLOEXEC
 Set the
 .Xr close 2
@@ -327,14 +325,6 @@ were specified and the file exists.
 .It Bq Er EFAULT
 .Fa path
 points outside the process's allocated address space.
-.It Bq Er EFTYPE
-.Dv O_NOFOLLOW
-was specified, but the last path component is a symlink.
-.Em Note :
-.St -p1003.1-2008
-specifies returning
-.Bq Er ELOOP
-for this case.
 .It Bq Er EINTR
 The
 .Fn open
@@ -347,7 +337,9 @@ allocating the inode for
 The named file is a directory, and the arguments specify
 it is to be opened for writing.
 .It Bq Er ELOOP
-Too many symbolic links were encountered in translating the pathname.
+Too many symbolic links were encountered in translating the pathname; or
+.Dv O_NOFOLLOW
+was specified and the last path component is a symlink.
 .It Bq Er EMFILE
 The process has already reached its limit for open file descriptors.
 .It Bq Er ENAMETOOLONG

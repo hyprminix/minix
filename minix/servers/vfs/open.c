@@ -68,7 +68,7 @@ int do_creat(void)
   open_flags = job_m_in.m_lc_vfs_creat.flags;
   create_mode = job_m_in.m_lc_vfs_creat.mode;
 
-  if (!(open_flags & O_CREAT))
+  if (!(open_flags & O_CREAT) || (open_flags & O_DIRECTORY))
 	return(EINVAL);
 
   if (fetch_name(vname, vname_length, fullpath) != OK)
@@ -102,7 +102,9 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
   if ((r = get_fd(fp, start, bits, &fd, &filp)) != OK)
 	return(r);
 
-  lookup_init(&resolve, path, PATH_NOFLAGS, &vmp, &vp);
+  /* With O_NOFOLLOW, a symbolic link as last component is found itself. */
+  lookup_init(&resolve, path,
+	(oflags & O_NOFOLLOW) ? PATH_RET_SYMLINK : PATH_NOFLAGS, &vmp, &vp);
 
   /* If O_CREATE is set, try to make the file. */
   if (oflags & O_CREAT) {
@@ -138,7 +140,11 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
 	FD_SET(fd, &fp->fp_cloexec_set);
 
   /* Only do the normal open code if we didn't just create the file. */
-  if (exist) {
+  if (exist && S_ISLNK(vp->v_mode)) {
+	r = ELOOP;		/* only with O_NOFOLLOW */
+  } else if (exist && (oflags & O_DIRECTORY) && !S_ISDIR(vp->v_mode)) {
+	r = ENOTDIR;
+  } else if (exist) {
 	/* Check permissions based on the given open flags, except when we are
 	 * opening an executable for the purpose of passing a file descriptor
 	 * to its interpreter for execution, in which case we check the X bit.
@@ -373,7 +379,7 @@ static struct vnode *new_node(struct lookup *resolve, int oflags, mode_t bits)
 		/* Downgrade lock to prevent deadlock during symlink resolving*/
 		downgrade_vmnt_lock(dir_vmp);
 
-		if (r == EEXIST) {
+		if (r == EEXIST && !(oflags & O_NOFOLLOW)) {
 			struct vnode *slp, *old_wd;
 
 

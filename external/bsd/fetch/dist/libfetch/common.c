@@ -430,7 +430,7 @@ fetch_cache_put(conn_t *conn, int (*closecb)(conn_t *))
  * Enable SSL on a connection.
  */
 int
-fetch_ssl(conn_t *conn, int verbose)
+fetch_ssl(conn_t *conn, const struct url *URL, int verbose)
 {
 
 #ifdef WITH_SSL
@@ -445,6 +445,13 @@ fetch_ssl(conn_t *conn, int verbose)
 	conn->ssl_meth = SSLv23_client_method();
 	conn->ssl_ctx = SSL_CTX_new(conn->ssl_meth);
 	SSL_CTX_set_mode(conn->ssl_ctx, SSL_MODE_AUTO_RETRY);
+#ifdef SSL_OP_IGNORE_UNEXPECTED_EOF
+	SSL_CTX_set_options(conn->ssl_ctx, SSL_OP_IGNORE_UNEXPECTED_EOF);
+#endif
+	if (getenv("SSL_NO_VERIFY_PEER") == NULL) {
+		SSL_CTX_set_default_verify_paths(conn->ssl_ctx);
+		SSL_CTX_set_verify(conn->ssl_ctx, SSL_VERIFY_PEER, NULL);
+	}
 
 	conn->ssl = SSL_new(conn->ssl_ctx);
 	if (conn->ssl == NULL){
@@ -452,7 +459,18 @@ fetch_ssl(conn_t *conn, int verbose)
 		return (-1);
 	}
 	SSL_set_fd(conn->ssl, conn->sd);
-	if (SSL_connect(conn->ssl) == -1){
+	if (!SSL_set1_host(conn->ssl, URL->host) ||
+	    !SSL_set_tlsext_host_name(conn->ssl, (char *)(uintptr_t)URL->host)) {
+		fprintf(stderr, "SSL host name setting failed for %s\n",
+		    URL->host);
+		return (-1);
+	}
+	if (SSL_connect(conn->ssl) != 1) {
+		long v = SSL_get_verify_result(conn->ssl);
+
+		if (v != X509_V_OK)
+			fprintf(stderr, "%s: certificate not accepted: %s\n",
+			    URL->host, X509_verify_cert_error_string(v));
 		ERR_print_errors_fp(stderr);
 		return (-1);
 	}
@@ -719,6 +737,11 @@ fetch_close(conn_t *conn)
 {
 	int ret;
 
+#ifdef WITH_SSL
+	SSL_free(conn->ssl);
+	SSL_CTX_free(conn->ssl_ctx);
+	X509_free(conn->ssl_cert);
+#endif
 	ret = close(conn->sd);
 	if (conn->cache_url)
 		fetchFreeURL(conn->cache_url);

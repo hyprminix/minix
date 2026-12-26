@@ -1068,10 +1068,13 @@ int pm_dumpcore(int csig, vir_bytes exe_name)
   if (fp_is_blocked(fp))
           unpause();
 
-  /* open core file */
+  /* Open the core file.  Its name can be guessed, so do not follow a link that
+   * somebody else may have left there.
+   */
   snprintf(core_path, PATH_MAX, "%s.%d", CORE_NAME, fp->fp_pid);
-  r = core_fd = common_open(core_path, O_WRONLY | O_CREAT | O_TRUNC,
-	CORE_MODE, FALSE /*for_exec*/);
+  r = core_fd = common_open(core_path,
+	O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, CORE_MODE,
+	FALSE /*for_exec*/);
   if (r < 0) goto core_exit;
 
   /* get process name */

@@ -1,4 +1,4 @@
-/*	$NetBSD: compat_localtime.c,v 1.3 2011/02/21 22:07:44 christos Exp $	*/
+/*	$NetBSD: compat_localtime.c,v 1.6 2026/07/13 18:44:44 christos Exp $	*/
 
 /*
  * Written by Jason R. Thorpe <thorpej@NetBSD.org>, October 21, 1997.
@@ -11,12 +11,11 @@
 #define __LIBC12_SOURCE__
 #include <time.h>
 #include <sys/time.h>
+#include <sys/stat.h>
 #include <compat/include/time.h>
 #include <compat/sys/time.h>
 
 #ifdef __weak_alias
-__weak_alias(ctime_r,_ctime_r)
-__weak_alias(ctime_rz,_ctime_rz)
 __weak_alias(gmtime_r,_gmtime_r)
 __weak_alias(localtime_r,_localtime_r)
 __weak_alias(localtime_rz,_localtime_rz)
@@ -32,12 +31,6 @@ __weak_alias(tzset,_tzset)
 __weak_alias(tzsetwall,_tzsetwall)
 #endif
 
-__warn_references(ctime_r,
-    "warning: reference to compatibility ctime_r();"
-    " include <time.h> for correct reference")
-__warn_references(ctime_rz,
-    "warning: reference to compatibility ctime_rz();"
-    " include <time.h> for correct reference")
 __warn_references(gmtime_r,
     "warning: reference to compatibility gmtime_r();"
     " include <time.h> for correct reference")
@@ -81,5 +74,19 @@ __warn_references(tzsetwall,
 #define timeval timeval50
 #define timespec timespec50
 #define	time_t	int32_t
+
+/*
+ * Since we include <sys/stat.h> under __LIBC12_SOURCE__ (and we cannot
+ * do otherwise, because if we include <sys/stat.h> without __LIBC12_SOURCE__
+ * it will define time_t differently and it will break the compilation),
+ * we need to expose the current stat declarations manually. This is less
+ * evil than calling the compat stat functions from localtime.c which
+ * would require patching localtime.c because #define stat __statXX does
+ * not work because the "stat" name is used for both the method name and
+ * the struct name (which are different).
+ */
+int	stat(const char *, struct stat *) __RENAME(__stat50);
+int	fstat(int, struct stat *) __RENAME(__fstat50);
+int	fstatat(int, const char *, struct stat *, int);
 
 #include "time/localtime.c"

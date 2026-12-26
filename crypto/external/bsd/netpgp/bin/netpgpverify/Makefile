@@ -7,7 +7,9 @@ SRCS= b64.c bignum.c bufgap.c digest.c
 SRCS+= libverify.c main.c misc.c
 SRCS+= pgpsum.c rsa.c
 
-SRCS+= bzlib.c zlib.c
+# __MINIX: use the libraries of the system, not old copies of them.
+DPADD+= ${LIBBZ2} ${LIBZ}
+LDADD+= -lbz2 -lz
 
 SRCS+= md5c.c rmd160.c sha1.c sha2.c tiger.c
 

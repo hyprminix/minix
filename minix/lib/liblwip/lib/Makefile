@@ -16,6 +16,9 @@ CPPFLAGS+=	-D_MINIX_SYSTEM
 CPPFLAGS+=	-I${SRCDIR}/include -I${.CURDIR}
 CPPFLAGS+=	-Wno-empty-body
 
+# Used only for sending router solicitations, which we leave to dhcpcd(8).
+COPTS.nd6.c+=	-Wno-unused-variable
+
 WARNS?= 5
 
 .include <bsd.lib.mk>

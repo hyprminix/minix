@@ -13,6 +13,12 @@ pcap-config: pcap-config.in
 	@rm -f ${.TARGET}
 	${TOOL_SED} -e 's,@libdir@,/usr/lib,g' \
 	    -e 's,@includedir@,/usr/include,g' \
+	    -e 's,@prefix@,/usr,g' \
+	    -e 's,@exec_prefix@,/usr,g' \
+	    -e 's,@PACKAGE_NAME@,pcap,g' \
+	    -e 's,@PACKAGE_VERSION@,1.11.1,g' \
+	    -e 's,@RPATH@,,g' \
+	    -e 's,@LIBS_STATIC@,,g' \
 	    -e 's,@LIBS@,,g' < ${.ALLSRC} > ${.TARGET}
 	chmod a+x ${.TARGET}
 

@@ -1,0 +1,17 @@
+less 716 (https://github.com/gwsw/less, commit 649dae2f7), without its test
+suite and the files for other systems.
+
+716 is a version for testing: the newest one for general use, 710, lacks more
+than a dozen security fixes, among them CVE-2026-158802 (fixed in 715).
+Replace it when a later one is out for general use.
+
+Files that are generated:
+- help.c, funcs.h, lessmsg.inc: as in Makefile.aut
+- less.1, lessecho.1, lesskey.5: from *.nro.VER, with version and date, and
+  without the local definitions of UR, UE, MT and ME before .SH NAME: mandoc
+  has them itself, and makewhatis skips pages with a .ds line there
+- ../include/defines.h: configure --host=x86_64-elf64-minix --sysconfdir=/etc
+  --with-regex=posix
+
+NetBSD's own changes for more(1) are not used: less behaves as more when it is
+called by that name (LESS_IS_MORE).

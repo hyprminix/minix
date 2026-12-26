@@ -638,6 +638,13 @@ which proxies should not be used.
 Same as
 .Ev NO_PROXY ,
 for compatibility.
+.It Ev SSL_CERT_FILE
+File with the certificate authorities to trust, in PEM format.
+The default is
+.Pa /etc/openssl/cert.pem .
+.It Ev SSL_NO_VERIFY_PEER
+If set, the certificates of HTTPS servers are not checked.
+Anyone on the network path can then change what is fetched.
 .El
 .Sh EXAMPLES
 To access a proxy server on

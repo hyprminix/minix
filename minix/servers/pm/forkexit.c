@@ -34,6 +34,8 @@ static void zombify(struct mproc *rmp);
 static void check_parent(struct mproc *child, int try_cleanup);
 static int tell_parent(struct mproc *child, vir_bytes addr, int waiter);
 static int find_waiter(struct mproc *p_mp, struct mproc *child);
+static int sigchld_blocked(struct mproc *p_mp);
+static void clear_sigchld(struct mproc *p_mp);
 static void tell_tracer(struct mproc *child);
 static void tracer_died(struct mproc *child);
 static void cleanup(register struct mproc *rmp);
@@ -594,6 +596,8 @@ do_wait4(void)
 			if (waited_for &&
 			    !(rp->mp_flags & (VFS_CALL | EVENT_CALL)))
 				cleanup(rp);
+			if (waited_for)
+				clear_sigchld(&mproc[self]);
 			return(SUSPEND);
 		}
 	}
@@ -685,14 +689,16 @@ check_parent(
 )
 {
 /* We would like to inform the parent of an exiting child about the child's
- * death. If the parent is waiting for the child, tell it immediately;
- * otherwise, send it a SIGCHLD signal.
+ * death. If the parent is waiting for the child, tell it immediately. In any
+ * case, send it a SIGCHLD signal, as POSIX requires. The signal comes last: by
+ * then the parent is no longer waiting, so that a signal handler does not make
+ * its wait4() call fail with EINTR.
  *
  * Note that we may call this function twice on a single child; first with
  * its original parent, later (if the parent died) with INIT as its parent.
  */
   struct mproc *p_mp;
-  int waiter;
+  int waiter, told, hold;
 
   p_mp = &mproc[child->mp_parent];
 
@@ -700,21 +706,80 @@ check_parent(
 	/* This may trigger if the child of a dead parent dies. The child will
 	 * be assigned to INIT and rechecked shortly after. Do nothing.
 	 */
+	return;
   }
-  else if ((waiter = find_waiter(p_mp, child)) >= 0) {
-	if (!tell_parent(child, mproc[waiter].mp_waddr, waiter))
-		try_cleanup = FALSE; /* child is still there */
 
-	/* The 'try_cleanup' flag merely saves us from having to be really
-	 * careful with statement ordering in exit_proc() and exit_restart().
-	 */
-	if (try_cleanup && !(child->mp_flags & (VFS_CALL | EVENT_CALL)))
-		cleanup(child);
-  }
-  else {
+  if ((waiter = find_waiter(p_mp, child)) < 0) {
 	/* Parent is not waiting. */
 	sig_proc(p_mp, SIGCHLD, TRUE /*trace*/, FALSE /* ksig */);
+	return;
   }
+
+  /* If the waiting process has a handler for the signal, that is to run before
+   * the wait4() call returns, also if there are several CPUs.
+   */
+  hold = (p_mp == &mproc[waiter] && !(p_mp->mp_flags & PRIV_PROC) &&
+      sigismember(&p_mp->mp_catch, SIGCHLD) &&
+      !sigismember(&p_mp->mp_sigmask, SIGCHLD));
+  if (hold)
+	sig_hold(p_mp);
+
+  told = tell_parent(child, mproc[waiter].mp_waddr, waiter);
+
+  /* The 'try_cleanup' flag merely saves us from having to be really
+   * careful with statement ordering in exit_proc() and exit_restart().
+   */
+  if (told && try_cleanup && !(child->mp_flags & (VFS_CALL | EVENT_CALL)))
+	cleanup(child);
+
+  if (hold)
+	sig_after_reply(p_mp, SIGCHLD);
+  else if (!told || !sigchld_blocked(p_mp))
+	sig_proc(p_mp, SIGCHLD, TRUE /*trace*/, FALSE /* ksig */);
+  else
+	clear_sigchld(p_mp);
+}
+
+/*===========================================================================*
+ *				sigchld_blocked				     *
+ *===========================================================================*/
+static int
+sigchld_blocked(struct mproc *p_mp)
+{
+/* Return TRUE if the process blocks the SIGCHLD signal: all of its threads do,
+ * and none is waiting for it in sigtimedwait().
+ */
+
+  return (sigismember(&p_mp->mp_sigmask, SIGCHLD) &&
+      (p_mp->mp_nlwps == 0 || lwp_pick(p_mp, SIGCHLD) == NULL) &&
+      lwp_sigwaiter(p_mp, SIGCHLD) == NULL);
+}
+
+/*===========================================================================*
+ *				clear_sigchld				     *
+ *===========================================================================*/
+static void
+clear_sigchld(struct mproc *p_mp)
+{
+/* The process has just got the status of a child from wait4(). As required by
+ * POSIX, if it blocks SIGCHLD, clear a pending SIGCHLD unless the status of
+ * another child is available. Among others, system() relies on this: it must
+ * not cause a signal for a child that the program does not know about.
+ */
+  struct mproc *rmp;
+  int parent = (int) (p_mp - mproc);
+
+  if (!sigismember(&p_mp->mp_sigpending, SIGCHLD) || !sigchld_blocked(p_mp))
+	return;
+
+  for (rmp = &mproc[0]; rmp < &mproc[NR_PROCS]; rmp++) {
+	if ((rmp->mp_flags & (IN_USE | ZOMBIE | TOLD_PARENT | LWP)) ==
+	    (IN_USE | ZOMBIE) && rmp->mp_parent == parent)
+		return;
+  }
+
+  sigdelset(&p_mp->mp_sigpending, SIGCHLD);
+  sigdelset(&p_mp->mp_ksigpending, SIGCHLD);
 }
 
 /*===========================================================================*
@@ -780,6 +845,7 @@ static int tell_parent(struct mproc *child, vir_bytes addr, int waiter)
 	if ((r = sys_datacopy(SELF, (vir_bytes)&r_usage, wmp->mp_endpoint,
 	    addr, sizeof(r_usage))) != OK) {
 		reply(waiter, r);
+		wmp->mp_flags &= ~WAITING;	/* the call has ended */
 
 		return FALSE; /* copy error - the child is still there */
 	}

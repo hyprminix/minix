@@ -28,7 +28,7 @@ UNIX_SRCS=	app.c backtrace.c dir.c entropy.c errno2result.c file.c \
 NLS_SRCS=	msgcat.c
 PTHREAD_SRCS=	condition.c mutex.c thread.c
 
-.if ${MKCRYPTO} != "no"
+.if ${NAMED_USE_OPENSSL} == "yes"
 CRYPTO_SRCS=	aes.c
 .endif
 

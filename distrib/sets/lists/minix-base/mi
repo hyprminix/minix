@@ -116,17 +116,19 @@
 ./etc/mtree/NetBSD.dist                                 minix-base
 ./etc/mtree/set.minix-base                              minix-base
 ./etc/mtree/special                                     minix-base
-./etc/named.conf                                        minix-base
-./etc/namedb                                            minix-base
-./etc/namedb/127                                        minix-base
-./etc/namedb/bind.keys                                  minix-base
-./etc/namedb/localhost                                  minix-base
-./etc/namedb/loopback.v6                                minix-base
-./etc/namedb/root.cache                                 minix-base
+./etc/named.conf                                        minix-base      obsolete
+./etc/namedb                                            minix-base      obsolete
+./etc/namedb/127                                        minix-base      obsolete
+./etc/namedb/bind.keys                                  minix-base      obsolete
+./etc/namedb/localhost                                  minix-base      obsolete
+./etc/namedb/loopback.v6                                minix-base      obsolete
+./etc/namedb/root.cache                                 minix-base      obsolete
 ./etc/nsswitch.conf                                     minix-base
 ./etc/openssl                                           minix-base      crypto
+./etc/openssl/cert.pem                                  minix-base      crypto
 ./etc/openssl/certs                                     minix-base      crypto
 ./etc/openssl/misc                                      minix-base      crypto
+./etc/openssl/openssl.cnf                               minix-base      crypto
 ./etc/openssl/private                                   minix-base      crypto
 ./etc/passwd                                            minix-base
 ./etc/passwd.conf                                       minix-base
@@ -144,10 +146,10 @@
 ./etc/rc.d/SERVERS                                      minix-base
 ./etc/rc.d/blacklistd                                   minix-base
 ./etc/rc.d/bootconf.sh                                  minix-base
-./etc/rc.d/dhclient                                     minix-base
+./etc/rc.d/dhclient                                     minix-base      obsolete
 ./etc/rc.d/dhcpcd                                       minix-base
-./etc/rc.d/dhcpd                                        minix-base
-./etc/rc.d/dhcrelay                                     minix-base
+./etc/rc.d/dhcpd                                        minix-base      obsolete
+./etc/rc.d/dhcrelay                                     minix-base      obsolete
 ./etc/rc.d/downinterfaces                               minix-base
 ./etc/rc.d/fsck                                         minix-base
 ./etc/rc.d/ftpd                                         minix-base
@@ -159,7 +161,7 @@
 ./etc/rc.d/minixrootpw                                  minix-base
 ./etc/rc.d/mountcritlocal                               minix-base
 ./etc/rc.d/mountcritremote                              minix-base
-./etc/rc.d/named                                        minix-base
+./etc/rc.d/named                                        minix-base      obsolete
 ./etc/rc.d/network                                      minix-base
 ./etc/rc.d/npf                                          minix-base
 ./etc/rc.d/pwcheck                                      minix-base
@@ -219,11 +221,11 @@
 ./libexec                                               minix-base
 ./libexec/dhcpcd-hooks                                  minix-base
 ./libexec/dhcpcd-hooks/01-test                          minix-base
-./libexec/dhcpcd-hooks/02-dump                          minix-base
-./libexec/dhcpcd-hooks/10-wpa_supplicant                minix-base
-./libexec/dhcpcd-hooks/15-timezone                      minix-base
+./libexec/dhcpcd-hooks/02-dump                          minix-base      obsolete
+./libexec/dhcpcd-hooks/10-wpa_supplicant                minix-base      obsolete
+./libexec/dhcpcd-hooks/15-timezone                      minix-base      obsolete
 ./libexec/dhcpcd-hooks/20-resolv.conf                   minix-base
-./libexec/dhcpcd-hooks/29-lookup-hostname               minix-base
+./libexec/dhcpcd-hooks/29-lookup-hostname               minix-base      obsolete
 ./libexec/dhcpcd-hooks/30-hostname                      minix-base
 ./libexec/dhcpcd-hooks/50-ntp.conf                      minix-base
 ./libexec/dhcpcd-run-hooks                              minix-base
@@ -244,8 +246,8 @@
 ./sbin/blacklistctl                                     minix-base
 ./sbin/blacklistd                                       minix-base
 ./sbin/chown                                            minix-base
-./sbin/dhclient-script                                  minix-base
-./sbin/dhclient                                         minix-base
+./sbin/dhclient-script                                  minix-base      obsolete
+./sbin/dhclient                                         minix-base      obsolete
 ./sbin/dhcpcd                                           minix-base
 ./sbin/fsck                                             minix-base
 ./sbin/fsck_ext2fs                                      minix-base
@@ -317,7 +319,7 @@
 ./usr/bin/add_route                                     minix-base      obsolete
 ./usr/bin/apropos                                       minix-base
 ./usr/bin/arp                                           minix-base      obsolete
-./usr/bin/arpaname                                      minix-base
+./usr/bin/arpaname                                      minix-base      obsolete
 ./usr/bin/asa                                           minix-base
 ./usr/bin/at                                            minix-base
 ./usr/bin/atf-report                                    minix-base      atf
@@ -371,7 +373,7 @@
 ./usr/bin/dd                                            minix-base      obsolete
 ./usr/bin/decomp16                                      minix-base      obsolete
 ./usr/bin/del_route                                     minix-base      obsolete
-./usr/bin/delv                                          minix-base
+./usr/bin/delv                                          minix-base      obsolete
 ./usr/bin/deroff                                        minix-base
 ./usr/bin/devmand                                       minix-base
 ./usr/bin/devsize                                       minix-base
@@ -452,7 +454,7 @@
 ./usr/bin/leave                                         minix-base
 ./usr/bin/less                                          minix-base
 ./usr/bin/lessecho                                      minix-base
-./usr/bin/lesskey                                       minix-base
+./usr/bin/lesskey                                       minix-base      obsolete
 ./usr/bin/lex                                           minix-base
 ./usr/bin/loadfont                                      minix-base
 ./usr/bin/loadramdisk                                   minix-base
@@ -497,8 +499,8 @@
 ./usr/bin/mt                                            minix-base
 ./usr/bin/mtop                                          minix-base
 ./usr/bin/nbperf                                        minix-base
-./usr/bin/netpgp                                        minix-base      crypto
-./usr/bin/netpgpkeys                                    minix-base      crypto
+./usr/bin/netpgp                                        minix-base      crypto,obsolete
+./usr/bin/netpgpkeys                                    minix-base      crypto,obsolete
 ./usr/bin/netpgpverify                                  minix-base      crypto
 ./usr/bin/netstat                                       minix-base
 ./usr/bin/newgrp                                        minix-base
@@ -508,7 +510,7 @@
 ./usr/bin/nonamed                                       minix-base      obsolete
 ./usr/bin/nroff                                         minix-base
 ./usr/bin/nslookup                                      minix-base
-./usr/bin/nsupdate                                      minix-base
+./usr/bin/nsupdate                                      minix-base      obsolete
 ./usr/bin/od                                            minix-base
 ./usr/bin/openssl                                       minix-base      crypto
 ./usr/bin/page                                          minix-base
@@ -794,8 +796,10 @@
 ./usr/lib/keymaps/us-std.map                            minix-base
 ./usr/lib/keymaps/us-swap.map                           minix-base
 ./usr/lib/libarchive.so                                 minix-base
-./usr/lib/libarchive.so.3                               minix-base
-./usr/lib/libarchive.so.3.1                             minix-base
+./usr/lib/libarchive.so.3                               minix-base      obsolete
+./usr/lib/libarchive.so.5                               minix-base
+./usr/lib/libarchive.so.3.1                             minix-base      obsolete
+./usr/lib/libarchive.so.5.2                             minix-base
 ./usr/lib/libatf-c++.a                                  minix-base      atf
 ./usr/lib/libatf-c++.so.1.0                             minix-base      atf
 ./usr/lib/libatf-c++.so.1                               minix-base      atf
@@ -808,9 +812,9 @@
 ./usr/lib/libatf-c_pic.a                                minix-base      atf
 ./usr/lib/libbfd.so.13.0                                minix-base      binutils
 ./usr/lib/libbfd.so.13                                  minix-base      binutils
-./usr/lib/libbind9.so                                   minix-base
-./usr/lib/libbind9.so.8                                 minix-base
-./usr/lib/libbind9.so.8.2                               minix-base
+./usr/lib/libbind9.so                                   minix-base      obsolete
+./usr/lib/libbind9.so.8                                 minix-base      obsolete
+./usr/lib/libbind9.so.8.2                               minix-base      obsolete
 ./usr/lib/libblacklist.a                                minix-base
 ./usr/lib/libblacklist.so                               minix-base
 ./usr/lib/libblacklist.so.0                             minix-base
@@ -835,22 +839,26 @@
 ./usr/lib/libcrypt.so.1.0                               minix-base
 ./usr/lib/libcrypto.a                                   minix-base      crypto
 ./usr/lib/libcrypto.so.8.1                              minix-base      crypto,obsolete
-./usr/lib/libcrypto.so.8.4                              minix-base      crypto
-./usr/lib/libcrypto.so.8                                minix-base      crypto
+./usr/lib/libcrypto.so.8.4                              minix-base      crypto,obsolete
+./usr/lib/libcrypto.so.8                                minix-base      crypto,obsolete
 ./usr/lib/libcrypto.so                                  minix-base      crypto
+./usr/lib/libcrypto.so.16                               minix-base      crypto
+./usr/lib/libcrypto.so.16.0                             minix-base      crypto
 ./usr/lib/libcrypto_pic.a                               minix-base      crypto
 ./usr/lib/libcurses.so                                  minix-base
 ./usr/lib/libcurses.so.7                                minix-base
 ./usr/lib/libcurses.so.7.0                              minix-base
 ./usr/lib/libdes.a                                      minix-base      crypto
 ./usr/lib/libdes.so.8.1                                 minix-base      crypto,obsolete
-./usr/lib/libdes.so.8.2                                 minix-base      crypto
-./usr/lib/libdes.so.8                                   minix-base      crypto
+./usr/lib/libdes.so.8.2                                 minix-base      crypto,obsolete
+./usr/lib/libdes.so.8                                   minix-base      crypto,obsolete
 ./usr/lib/libdes.so                                     minix-base      crypto
+./usr/lib/libdes.so.16                                  minix-base      crypto
+./usr/lib/libdes.so.16.0                                minix-base      crypto
 ./usr/lib/libdes_pic.a                                  minix-base      crypto
-./usr/lib/libdns.so                                     minix-base
-./usr/lib/libdns.so.8                                   minix-base
-./usr/lib/libdns.so.8.2                                 minix-base
+./usr/lib/libdns.so                                     minix-base      obsolete
+./usr/lib/libdns.so.8                                   minix-base      obsolete
+./usr/lib/libdns.so.8.2                                 minix-base      obsolete
 ./usr/lib/libedit.so                                    minix-base
 ./usr/lib/libedit.so.3                                  minix-base
 ./usr/lib/libedit.so.3.1                                minix-base
@@ -860,19 +868,24 @@
 ./usr/lib/libelf.so.1                                   minix-base
 ./usr/lib/libelf.so.1.0                                 minix-base
 ./usr/lib/libevent.so                                   minix-base
-./usr/lib/libevent.so.4                                 minix-base
-./usr/lib/libevent.so.4.0                               minix-base
+./usr/lib/libevent.so.4                                 minix-base      obsolete
+./usr/lib/libevent.so.4.0                               minix-base      obsolete
+./usr/lib/libevent.so.5                                 minix-base
+./usr/lib/libevent.so.5.1                               minix-base
 ./usr/lib/libevent_openssl.a                            minix-base      crypto
-./usr/lib/libevent_openssl.so.4.0                       minix-base      crypto
-./usr/lib/libevent_openssl.so.4                         minix-base      crypto
+./usr/lib/libevent_openssl.so.4.0                       minix-base      obsolete
+./usr/lib/libevent_openssl.so.4                         minix-base      obsolete
 ./usr/lib/libevent_openssl.so                           minix-base      crypto
+./usr/lib/libevent_openssl.so.5                         minix-base      crypto
+./usr/lib/libevent_openssl.so.5.1                       minix-base      crypto
 ./usr/lib/libevent_openssl_pic.a                        minix-base      crypto
 ./usr/lib/libexecinfo.so                                minix-base
 ./usr/lib/libexecinfo.so.0                              minix-base
 ./usr/lib/libexecinfo.so.0.0                            minix-base
 ./usr/lib/libexpat.so                                   minix-base
 ./usr/lib/libexpat.so.2                                 minix-base
-./usr/lib/libexpat.so.2.1                               minix-base
+./usr/lib/libexpat.so.2.1                               minix-base      obsolete
+./usr/lib/libexpat.so.2.8                               minix-base
 ./usr/lib/libfetch.so                                   minix-base
 ./usr/lib/libfetch.so.3                                 minix-base
 ./usr/lib/libfetch.so.3.0                               minix-base
@@ -887,18 +900,18 @@
 ./usr/lib/libintl.so                                    minix-base
 ./usr/lib/libintl.so.1                                  minix-base
 ./usr/lib/libintl.so.1.1                                minix-base
-./usr/lib/libirs.so                                     minix-base
-./usr/lib/libirs.so.8                                   minix-base
-./usr/lib/libirs.so.8.2                                 minix-base
-./usr/lib/libisc.so                                     minix-base
-./usr/lib/libisc.so.8                                   minix-base
-./usr/lib/libisc.so.8.2                                 minix-base
-./usr/lib/libisccc.so                                   minix-base
-./usr/lib/libisccc.so.8                                 minix-base
-./usr/lib/libisccc.so.8.2                               minix-base
-./usr/lib/libisccfg.so                                  minix-base
-./usr/lib/libisccfg.so.8                                minix-base
-./usr/lib/libisccfg.so.8.2                              minix-base
+./usr/lib/libirs.so                                     minix-base      obsolete
+./usr/lib/libirs.so.8                                   minix-base      obsolete
+./usr/lib/libirs.so.8.2                                 minix-base      obsolete
+./usr/lib/libisc.so                                     minix-base      obsolete
+./usr/lib/libisc.so.8                                   minix-base      obsolete
+./usr/lib/libisc.so.8.2                                 minix-base      obsolete
+./usr/lib/libisccc.so                                   minix-base      obsolete
+./usr/lib/libisccc.so.8                                 minix-base      obsolete
+./usr/lib/libisccc.so.8.2                               minix-base      obsolete
+./usr/lib/libisccfg.so                                  minix-base      obsolete
+./usr/lib/libisccfg.so.8                                minix-base      obsolete
+./usr/lib/libisccfg.so.8.2                              minix-base      obsolete
 ./usr/lib/libkvm.so                                     minix-base
 ./usr/lib/libkvm.so.6                                   minix-base
 ./usr/lib/libkvm.so.6.0                                 minix-base
@@ -912,41 +925,44 @@
 ./usr/lib/liblutok.so.2                                 minix-base      kyua
 ./usr/lib/liblutok.so                                   minix-base      kyua
 ./usr/lib/liblutok_pic.a                                minix-base      kyua
-./usr/lib/liblwres.so                                   minix-base
-./usr/lib/liblwres.so.8                                 minix-base
-./usr/lib/liblwres.so.8.2                               minix-base
+./usr/lib/liblwres.so                                   minix-base      obsolete
+./usr/lib/liblwres.so.8                                 minix-base      obsolete
+./usr/lib/liblwres.so.8.2                               minix-base      obsolete
 ./usr/lib/liblzma.so                                    minix-base
 ./usr/lib/liblzma.so.1.1                                minix-base      obsolete
 ./usr/lib/liblzma.so.1                                  minix-base      obsolete
 ./usr/lib/liblzma.so.2                                  minix-base
-./usr/lib/liblzma.so.2.0                                minix-base
+./usr/lib/liblzma.so.2.0                                minix-base      obsolete
+./usr/lib/liblzma.so.2.1                                minix-base
 ./usr/lib/libm.so                                       minix-base
 ./usr/lib/libm.so.0                                     minix-base
 ./usr/lib/libm.so.0.10                                  minix-base      obsolete
 ./usr/lib/libm.so.0.11                                  minix-base
 ./usr/lib/libmagic.so                                   minix-base
-./usr/lib/libmagic.so.5                                 minix-base
+./usr/lib/libmagic.so.5                                 minix-base      obsolete
 ./usr/lib/libmagic.so.5.0                               minix-base      obsolete
-./usr/lib/libmagic.so.5.1                               minix-base
+./usr/lib/libmagic.so.5.1                               minix-base      obsolete
+./usr/lib/libmagic.so.9                                 minix-base
+./usr/lib/libmagic.so.9.0                               minix-base
 ./usr/lib/libmenu.so                                    minix-base
 ./usr/lib/libmenu.so.6                                  minix-base
 ./usr/lib/libmenu.so.6.0                                minix-base
 ./usr/lib/libminlib.so.0.0                              minix-base      obsolete
 ./usr/lib/libminlib.so.0                                minix-base      obsolete
 ./usr/lib/libminlib.so                                  minix-base      obsolete
-./usr/lib/libmj.a                                       minix-base      crypto
-./usr/lib/libmj.so.1.0                                  minix-base      crypto
-./usr/lib/libmj.so.1                                    minix-base      crypto
-./usr/lib/libmj.so                                      minix-base      crypto
-./usr/lib/libmj_pic.a                                   minix-base      crypto
+./usr/lib/libmj.a                                       minix-base      crypto,obsolete
+./usr/lib/libmj.so.1.0                                  minix-base      crypto,obsolete
+./usr/lib/libmj.so.1                                    minix-base      crypto,obsolete
+./usr/lib/libmj.so                                      minix-base      crypto,obsolete
+./usr/lib/libmj_pic.a                                   minix-base      crypto,obsolete
 ./usr/lib/libmthread.so                                 minix-base
 ./usr/lib/libmthread.so.0                               minix-base
 ./usr/lib/libmthread.so.0.0                             minix-base
-./usr/lib/libnetpgp.a                                   minix-base      crypto
-./usr/lib/libnetpgp.so.3.0                              minix-base      crypto
-./usr/lib/libnetpgp.so.3                                minix-base      crypto
-./usr/lib/libnetpgp.so                                  minix-base      crypto
-./usr/lib/libnetpgp_pic.a                               minix-base      crypto
+./usr/lib/libnetpgp.a                                   minix-base      crypto,obsolete
+./usr/lib/libnetpgp.so.3.0                              minix-base      crypto,obsolete
+./usr/lib/libnetpgp.so.3                                minix-base      crypto,obsolete
+./usr/lib/libnetpgp.so                                  minix-base      crypto,obsolete
+./usr/lib/libnetpgp_pic.a                               minix-base      crypto,obsolete
 ./usr/lib/libnetpgpverify.a                             minix-base      crypto
 ./usr/lib/libnetpgpverify.so.4.0                        minix-base      crypto
 ./usr/lib/libnetpgpverify.so.4                          minix-base      crypto
@@ -962,8 +978,10 @@
 ./usr/lib/libopcodes.so.6.0                             minix-base      binutils
 ./usr/lib/libopcodes.so.6                               minix-base      binutils
 ./usr/lib/libpcap.so                                    minix-base
-./usr/lib/libpcap.so.5                                  minix-base
-./usr/lib/libpcap.so.5.1                                minix-base
+./usr/lib/libpcap.so.10                                 minix-base
+./usr/lib/libpcap.so.10.2                               minix-base
+./usr/lib/libpcap.so.5                                  minix-base      obsolete
+./usr/lib/libpcap.so.5.1                                minix-base      obsolete
 ./usr/lib/libpci.so                                     minix-base
 ./usr/lib/libpci.so.2                                   minix-base
 ./usr/lib/libpci.so.2.0                                 minix-base      obsolete
@@ -988,12 +1006,15 @@
 ./usr/lib/libsqlite3.so                                 minix-base
 ./usr/lib/libsqlite3.so.1                               minix-base
 ./usr/lib/libsqlite3.so.1.1                             minix-base      obsolete
-./usr/lib/libsqlite3.so.1.2                             minix-base
+./usr/lib/libsqlite3.so.1.2                             minix-base      obsolete
+./usr/lib/libsqlite3.so.1.6                             minix-base
 ./usr/lib/libssl.a                                      minix-base      crypto
 ./usr/lib/libssl.so.10.1                                minix-base      crypto,obsolete
-./usr/lib/libssl.so.10.5                                minix-base      crypto
-./usr/lib/libssl.so.10                                  minix-base      crypto
+./usr/lib/libssl.so.10.5                                minix-base      crypto,obsolete
+./usr/lib/libssl.so.10                                  minix-base      crypto,obsolete
 ./usr/lib/libssl.so                                     minix-base      crypto
+./usr/lib/libssl.so.16                                  minix-base      crypto
+./usr/lib/libssl.so.16.0                                minix-base      crypto
 ./usr/lib/libssl_pic.a                                  minix-base      crypto
 ./usr/lib/libstdc++.so.6.1                              minix-base      libstdcxx,obsolete
 ./usr/lib/libstdc++.so.6.3                              minix-base      libstdcxx
@@ -1020,7 +1041,8 @@
 ./usr/lib/libwrap.so.1.0                                minix-base
 ./usr/lib/libz.so                                       minix-base
 ./usr/lib/libz.so.1                                     minix-base
-./usr/lib/libz.so.1.0                                   minix-base
+./usr/lib/libz.so.1.0                                   minix-base      obsolete
+./usr/lib/libz.so.1.1                                   minix-base
 ./usr/lib/lua                                           minix-base
 ./usr/lib/lua/5.1                                       minix-base      obsolete
 ./usr/lib/lua/5.1/gpio.so                               minix-base      obsolete
@@ -1031,12 +1053,18 @@
 ./usr/lib/lua/5.3/sqlite.so                             minix-base
 ./usr/lib/lua/5.3/syslog.so                             minix-base
 ./usr/lib/minlib.pc                                     minix-base      obsolete
+./usr/lib/openssl                                       minix-base      crypto
+./usr/lib/openssl/modules                               minix-base      crypto
+./usr/lib/openssl/modules/legacy.so                     minix-base      crypto
 ./usr/lib/pkgconfig                                     minix-base
 ./usr/lib/pkgconfig/atf-c++.pc                          minix-base      atf
 ./usr/lib/pkgconfig/atf-c.pc                            minix-base      atf
 ./usr/lib/pkgconfig/atf-sh.pc                           minix-base      atf
+./usr/lib/pkgconfig/expat.pc                            minix-base
 ./usr/lib/pkgconfig/kyua-testers.pc                     minix-base      kyua
+./usr/lib/pkgconfig/libarchive.pc                       minix-base
 ./usr/lib/pkgconfig/libcrypto.pc                        minix-base      crypto
+./usr/lib/pkgconfig/liblzma.pc                          minix-base
 ./usr/lib/pkgconfig/libssl.pc                           minix-base      crypto
 ./usr/lib/pkgconfig/lutok.pc                            minix-base      kyua
 ./usr/lib/pkgconfig/openssl.pc                          minix-base      crypto
@@ -1095,19 +1123,19 @@
 ./usr/sbin/btrace                                       minix-base
 ./usr/sbin/chown                                        minix-base
 ./usr/sbin/chroot                                       minix-base
-./usr/sbin/ddns-confgen                                 minix-base
+./usr/sbin/ddns-confgen                                 minix-base      obsolete
 ./usr/sbin/dev_mkdb                                     minix-base
-./usr/sbin/dhcpd                                        minix-base
-./usr/sbin/dhcrelay                                     minix-base
+./usr/sbin/dhcpd                                        minix-base      obsolete
+./usr/sbin/dhcrelay                                     minix-base      obsolete
 ./usr/sbin/diskctl                                      minix-base
-./usr/sbin/dnssec-dsfromkey                             minix-base
-./usr/sbin/dnssec-importkey                             minix-base
-./usr/sbin/dnssec-keyfromlabel                          minix-base
-./usr/sbin/dnssec-keygen                                minix-base
-./usr/sbin/dnssec-revoke                                minix-base
-./usr/sbin/dnssec-settime                               minix-base
-./usr/sbin/dnssec-signzone                              minix-base
-./usr/sbin/dnssec-verify                                minix-base
+./usr/sbin/dnssec-dsfromkey                             minix-base      obsolete
+./usr/sbin/dnssec-importkey                             minix-base      obsolete
+./usr/sbin/dnssec-keyfromlabel                          minix-base      obsolete
+./usr/sbin/dnssec-keygen                                minix-base      obsolete
+./usr/sbin/dnssec-revoke                                minix-base      obsolete
+./usr/sbin/dnssec-settime                               minix-base      obsolete
+./usr/sbin/dnssec-signzone                              minix-base      obsolete
+./usr/sbin/dnssec-verify                                minix-base      obsolete
 ./usr/sbin/download-vulnerability-list                  minix-base      crypto
 ./usr/sbin/fbdctl                                       minix-base
 ./usr/sbin/group                                        minix-base
@@ -1120,20 +1148,20 @@
 ./usr/sbin/installboot_nbsd                             minix-base
 ./usr/sbin/kernel                                       minix-base
 ./usr/sbin/link                                         minix-base
-./usr/sbin/lwresd                                       minix-base
+./usr/sbin/lwresd                                       minix-base      obsolete
 ./usr/sbin/makefs                                       minix-base
 ./usr/sbin/mkfs.mfsv3                                   minix-base
 ./usr/sbin/mkproto                                      minix-base
 ./usr/sbin/mtree                                        minix-base
-./usr/sbin/named-checkconf                              minix-base
-./usr/sbin/named-checkzone                              minix-base
-./usr/sbin/named-compilezone                            minix-base
-./usr/sbin/named-journalprint                           minix-base
-./usr/sbin/named                                        minix-base
+./usr/sbin/named-checkconf                              minix-base      obsolete
+./usr/sbin/named-checkzone                              minix-base      obsolete
+./usr/sbin/named-compilezone                            minix-base      obsolete
+./usr/sbin/named-journalprint                           minix-base      obsolete
+./usr/sbin/named                                        minix-base      obsolete
 ./usr/sbin/ndp                                          minix-base      inet6
 ./usr/sbin/newfs_mfs                                    minix-base
-./usr/sbin/nsec3hash                                    minix-base
-./usr/sbin/omshell                                      minix-base
+./usr/sbin/nsec3hash                                    minix-base      obsolete
+./usr/sbin/omshell                                      minix-base      obsolete
 ./usr/sbin/pkg_add                                      minix-base      crypto
 ./usr/sbin/pkg_admin                                    minix-base      crypto
 ./usr/sbin/pkg_create                                   minix-base      crypto
@@ -1142,8 +1170,8 @@
 ./usr/sbin/postinstall                                  minix-base
 ./usr/sbin/pwd_mkdb                                     minix-base
 ./usr/sbin/rdate                                        minix-base
-./usr/sbin/rndc-confgen                                 minix-base
-./usr/sbin/rndc                                         minix-base
+./usr/sbin/rndc-confgen                                 minix-base      obsolete
+./usr/sbin/rndc                                         minix-base      obsolete
 ./usr/sbin/rtadvd                                       minix-base      use_inet6
 ./usr/sbin/service                                      minix-base
 ./usr/sbin/services_mkdb                                minix-base
@@ -1177,8 +1205,8 @@
 ./usr/share/calendar/calendar.music                     minix-base
 ./usr/share/calendar/calendar.netbsd                    minix-base
 ./usr/share/calendar/calendar.usholiday                 minix-base
-./usr/share/dhcpd                                       minix-base
-./usr/share/dhcpd/pxe.defs                              minix-base
+./usr/share/dhcpd                                       minix-base      obsolete
+./usr/share/dhcpd/pxe.defs                              minix-base      obsolete
 ./usr/share/doc                                         minix-base
 ./usr/share/doc/html                                    minix-base      obsolete
 ./usr/share/doc/html/bzip2                              minix-base      obsolete
@@ -1250,8 +1278,14 @@
 ./usr/share/examples/blacklist                          minix-base
 ./usr/share/examples/blacklist/blacklistd.conf          minix-base
 ./usr/share/examples/blacklist/npf.conf                 minix-base
-./usr/share/examples/dhcp                               minix-base
-./usr/share/examples/dhcp/dhcpd.conf                    minix-base
+./usr/share/examples/dhcp                               minix-base      obsolete
+./usr/share/examples/dhcp/dhcpd.conf                    minix-base      obsolete
+./usr/share/examples/dhcpcd                             minix-base
+./usr/share/examples/dhcpcd/dhcpcd.conf                 minix-base
+./usr/share/examples/dhcpcd/hooks                       minix-base
+./usr/share/examples/dhcpcd/hooks/10-wpa_supplicant     minix-base
+./usr/share/examples/dhcpcd/hooks/15-timezone           minix-base
+./usr/share/examples/dhcpcd/hooks/29-lookup-hostname    minix-base
 ./usr/share/examples/ftpd                               minix-base
 ./usr/share/examples/libsaslc                           minix-base
 ./usr/share/examples/libsaslc/README                    minix-base      crypto
@@ -1268,7 +1302,7 @@
 ./usr/share/examples/lutok                              minix-base      kyua
 ./usr/share/examples/openssl                            minix-base
 ./usr/share/examples/openssl/CA.pl                      minix-base      crypto
-./usr/share/examples/openssl/CA.sh                      minix-base      crypto
+./usr/share/examples/openssl/CA.sh                      minix-base      crypto,obsolete
 ./usr/share/examples/openssl/openssl.cnf                minix-base      crypto
 ./usr/share/examples/rtadvd                             minix-base
 ./usr/share/examples/rtadvd/rtadvd.conf                 minix-base      use_inet6
@@ -3407,9 +3441,11 @@
 ./usr/share/zoneinfo/America/Cayman                     minix-base
 ./usr/share/zoneinfo/America/Chicago                    minix-base
 ./usr/share/zoneinfo/America/Chihuahua                  minix-base
+./usr/share/zoneinfo/America/Ciudad_Juarez              minix-base
 ./usr/share/zoneinfo/America/Coral_Harbour              minix-base
 ./usr/share/zoneinfo/America/Cordoba                    minix-base
 ./usr/share/zoneinfo/America/Costa_Rica                 minix-base
+./usr/share/zoneinfo/America/Coyhaique                  minix-base
 ./usr/share/zoneinfo/America/Creston                    minix-base
 ./usr/share/zoneinfo/America/Cuiaba                     minix-base
 ./usr/share/zoneinfo/America/Curacao                    minix-base
@@ -3423,6 +3459,7 @@
 ./usr/share/zoneinfo/America/Eirunepe                   minix-base
 ./usr/share/zoneinfo/America/El_Salvador                minix-base
 ./usr/share/zoneinfo/America/Ensenada                   minix-base
+./usr/share/zoneinfo/America/Fort_Nelson                minix-base
 ./usr/share/zoneinfo/America/Fort_Wayne                 minix-base
 ./usr/share/zoneinfo/America/Fortaleza                  minix-base
 ./usr/share/zoneinfo/America/Glace_Bay                  minix-base
@@ -3489,6 +3526,7 @@
 ./usr/share/zoneinfo/America/North_Dakota/Beulah        minix-base
 ./usr/share/zoneinfo/America/North_Dakota/Center        minix-base
 ./usr/share/zoneinfo/America/North_Dakota/New_Salem     minix-base
+./usr/share/zoneinfo/America/Nuuk                       minix-base
 ./usr/share/zoneinfo/America/Ojinaga                    minix-base
 ./usr/share/zoneinfo/America/Panama                     minix-base
 ./usr/share/zoneinfo/America/Pangnirtung                minix-base
@@ -3499,6 +3537,7 @@
 ./usr/share/zoneinfo/America/Porto_Acre                 minix-base
 ./usr/share/zoneinfo/America/Porto_Velho                minix-base
 ./usr/share/zoneinfo/America/Puerto_Rico                minix-base
+./usr/share/zoneinfo/America/Punta_Arenas               minix-base
 ./usr/share/zoneinfo/America/Rainy_River                minix-base
 ./usr/share/zoneinfo/America/Rankin_Inlet               minix-base
 ./usr/share/zoneinfo/America/Recife                     minix-base
@@ -3557,10 +3596,12 @@
 ./usr/share/zoneinfo/Asia/Aqtobe                        minix-base
 ./usr/share/zoneinfo/Asia/Ashgabat                      minix-base
 ./usr/share/zoneinfo/Asia/Ashkhabad                     minix-base
+./usr/share/zoneinfo/Asia/Atyrau                        minix-base
 ./usr/share/zoneinfo/Asia/Baghdad                       minix-base
 ./usr/share/zoneinfo/Asia/Bahrain                       minix-base
 ./usr/share/zoneinfo/Asia/Baku                          minix-base
 ./usr/share/zoneinfo/Asia/Bangkok                       minix-base
+./usr/share/zoneinfo/Asia/Barnaul                       minix-base
 ./usr/share/zoneinfo/Asia/Beirut                        minix-base
 ./usr/share/zoneinfo/Asia/Bishkek                       minix-base
 ./usr/share/zoneinfo/Asia/Brunei                        minix-base
@@ -3576,6 +3617,7 @@
 ./usr/share/zoneinfo/Asia/Dili                          minix-base
 ./usr/share/zoneinfo/Asia/Dubai                         minix-base
 ./usr/share/zoneinfo/Asia/Dushanbe                      minix-base
+./usr/share/zoneinfo/Asia/Famagusta                     minix-base
 ./usr/share/zoneinfo/Asia/Gaza                          minix-base
 ./usr/share/zoneinfo/Asia/Harbin                        minix-base
 ./usr/share/zoneinfo/Asia/Hebron                        minix-base
@@ -3614,6 +3656,7 @@
 ./usr/share/zoneinfo/Asia/Pontianak                     minix-base
 ./usr/share/zoneinfo/Asia/Pyongyang                     minix-base
 ./usr/share/zoneinfo/Asia/Qatar                         minix-base
+./usr/share/zoneinfo/Asia/Qostanay                      minix-base
 ./usr/share/zoneinfo/Asia/Qyzylorda                     minix-base
 ./usr/share/zoneinfo/Asia/Rangoon                       minix-base
 ./usr/share/zoneinfo/Asia/Riyadh                        minix-base
@@ -3635,6 +3678,7 @@
 ./usr/share/zoneinfo/Asia/Thimbu                        minix-base
 ./usr/share/zoneinfo/Asia/Thimphu                       minix-base
 ./usr/share/zoneinfo/Asia/Tokyo                         minix-base
+./usr/share/zoneinfo/Asia/Tomsk                         minix-base
 ./usr/share/zoneinfo/Asia/Ujung_Pandang                 minix-base
 ./usr/share/zoneinfo/Asia/Ulaanbaatar                   minix-base
 ./usr/share/zoneinfo/Asia/Ulan_Bator                    minix-base
@@ -3643,6 +3687,7 @@
 ./usr/share/zoneinfo/Asia/Vientiane                     minix-base
 ./usr/share/zoneinfo/Asia/Vladivostok                   minix-base
 ./usr/share/zoneinfo/Asia/Yakutsk                       minix-base
+./usr/share/zoneinfo/Asia/Yangon                        minix-base
 ./usr/share/zoneinfo/Asia/Yekaterinburg                 minix-base
 ./usr/share/zoneinfo/Asia/Yerevan                       minix-base
 ./usr/share/zoneinfo/Atlantic                           minix-base
@@ -3747,6 +3792,7 @@
 ./usr/share/zoneinfo/Europe                             minix-base
 ./usr/share/zoneinfo/Europe/Amsterdam                   minix-base
 ./usr/share/zoneinfo/Europe/Andorra                     minix-base
+./usr/share/zoneinfo/Europe/Astrakhan                   minix-base
 ./usr/share/zoneinfo/Europe/Athens                      minix-base
 ./usr/share/zoneinfo/Europe/Belfast                     minix-base
 ./usr/share/zoneinfo/Europe/Belgrade                    minix-base
@@ -3767,6 +3813,8 @@
 ./usr/share/zoneinfo/Europe/Jersey                      minix-base
 ./usr/share/zoneinfo/Europe/Kaliningrad                 minix-base
 ./usr/share/zoneinfo/Europe/Kiev                        minix-base
+./usr/share/zoneinfo/Europe/Kirov                       minix-base
+./usr/share/zoneinfo/Europe/Kyiv                        minix-base
 ./usr/share/zoneinfo/Europe/Lisbon                      minix-base
 ./usr/share/zoneinfo/Europe/Ljubljana                   minix-base
 ./usr/share/zoneinfo/Europe/London                      minix-base
@@ -3787,6 +3835,7 @@
 ./usr/share/zoneinfo/Europe/Samara                      minix-base
 ./usr/share/zoneinfo/Europe/San_Marino                  minix-base
 ./usr/share/zoneinfo/Europe/Sarajevo                    minix-base
+./usr/share/zoneinfo/Europe/Saratov                     minix-base
 ./usr/share/zoneinfo/Europe/Simferopol                  minix-base
 ./usr/share/zoneinfo/Europe/Skopje                      minix-base
 ./usr/share/zoneinfo/Europe/Sofia                       minix-base
@@ -3794,6 +3843,7 @@
 ./usr/share/zoneinfo/Europe/Tallinn                     minix-base
 ./usr/share/zoneinfo/Europe/Tirane                      minix-base
 ./usr/share/zoneinfo/Europe/Tiraspol                    minix-base
+./usr/share/zoneinfo/Europe/Ulyanovsk                   minix-base
 ./usr/share/zoneinfo/Europe/Uzhgorod                    minix-base
 ./usr/share/zoneinfo/Europe/Vaduz                       minix-base
 ./usr/share/zoneinfo/Europe/Vatican                     minix-base
@@ -3867,6 +3917,7 @@
 ./usr/share/zoneinfo/Pacific/Guam                       minix-base
 ./usr/share/zoneinfo/Pacific/Honolulu                   minix-base
 ./usr/share/zoneinfo/Pacific/Johnston                   minix-base
+./usr/share/zoneinfo/Pacific/Kanton                     minix-base
 ./usr/share/zoneinfo/Pacific/Kiritimati                 minix-base
 ./usr/share/zoneinfo/Pacific/Kosrae                     minix-base
 ./usr/share/zoneinfo/Pacific/Kwajalein                  minix-base
@@ -3898,6 +3949,7 @@
 ./usr/share/zoneinfo/ROC                                minix-base
 ./usr/share/zoneinfo/ROK                                minix-base
 ./usr/share/zoneinfo/Singapore                          minix-base
+./usr/share/zoneinfo/TZDATA_VERSION                     minix-base
 ./usr/share/zoneinfo/Turkey                             minix-base
 ./usr/share/zoneinfo/UCT                                minix-base
 ./usr/share/zoneinfo/US                                 minix-base
@@ -3911,7 +3963,7 @@
 ./usr/share/zoneinfo/US/Indiana-Starke                  minix-base
 ./usr/share/zoneinfo/US/Michigan                        minix-base
 ./usr/share/zoneinfo/US/Mountain                        minix-base
-./usr/share/zoneinfo/US/Pacific-New                     minix-base
+./usr/share/zoneinfo/US/Pacific-New                     minix-base      obsolete
 ./usr/share/zoneinfo/US/Pacific                         minix-base
 ./usr/share/zoneinfo/US/Samoa                           minix-base
 ./usr/share/zoneinfo/UTC                                minix-base
@@ -3920,6 +3972,7 @@
 ./usr/share/zoneinfo/WET                                minix-base
 ./usr/share/zoneinfo/Zulu                               minix-base
 ./usr/share/zoneinfo/iso3166.tab                        minix-base
+./usr/share/zoneinfo/leap-seconds.list                  minix-base
 ./usr/share/zoneinfo/leapseconds                        minix-base
 ./usr/share/zoneinfo/posixrules                         minix-base
 ./usr/share/zoneinfo/zone.tab                           minix-base
@@ -3939,25 +3992,27 @@
 ./usr/var/run                                           minix-base
 ./var                                                   minix-base
 ./var/chroot                                            minix-base
-./var/chroot/named                                      minix-base
-./var/chroot/named/dev                                  minix-base
-./var/chroot/named/etc                                  minix-base
-./var/chroot/named/etc/namedb                           minix-base
-./var/chroot/named/etc/namedb/cache                     minix-base
-./var/chroot/named/etc/namedb/keys                      minix-base
-./var/chroot/named/usr                                  minix-base
-./var/chroot/named/usr/libexec                          minix-base
-./var/chroot/named/var                                  minix-base
-./var/chroot/named/var/run                              minix-base
-./var/chroot/named/var/run/lwresd                       minix-base
-./var/chroot/named/var/run/named                        minix-base
-./var/chroot/named/var/tmp                              minix-base
+./var/chroot/dhcpcd                                     minix-base
+./var/chroot/named                                      minix-base      obsolete
+./var/chroot/named/dev                                  minix-base      obsolete
+./var/chroot/named/etc                                  minix-base      obsolete
+./var/chroot/named/etc/namedb                           minix-base      obsolete
+./var/chroot/named/etc/namedb/cache                     minix-base      obsolete
+./var/chroot/named/etc/namedb/keys                      minix-base      obsolete
+./var/chroot/named/usr                                  minix-base      obsolete
+./var/chroot/named/usr/libexec                          minix-base      obsolete
+./var/chroot/named/var                                  minix-base      obsolete
+./var/chroot/named/var/run                              minix-base      obsolete
+./var/chroot/named/var/run/lwresd                       minix-base      obsolete
+./var/chroot/named/var/run/named                        minix-base      obsolete
+./var/chroot/named/var/tmp                              minix-base      obsolete
 ./var/chroot/rtadvd                                     minix-base
 ./var/chroot/rtadvd/etc                                 minix-base
 ./var/chroot/rtadvd/var                                 minix-base
 ./var/chroot/rtadvd/var/run                             minix-base
 ./var/chroot/tcpdump                                    minix-base
 ./var/db                                                minix-base
+./var/db/dhcpcd                                         minix-base
 ./var/db/obsolete                                       minix-base
 ./var/db/obsolete/minix-base                            minix-base
 ./var/db/obsolete/minix                                 minix-base      obsolete
@@ -3967,8 +4022,8 @@
 ./var/log                                               minix-base
 ./var/mail                                              minix-base
 ./var/run                                               minix-base
-./var/run/lwresd                                        minix-base
-./var/run/named                                         minix-base
+./var/run/lwresd                                        minix-base      obsolete
+./var/run/named                                         minix-base      obsolete
 ./var/spool                                             minix-base
 ./var/spool/ftp                                         minix-base
 ./var/spool/ftp/bin                                     minix-base

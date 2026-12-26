@@ -562,6 +562,13 @@ fetch_start_ssl(int sock, const char *servername)
 
 	ctx = SSL_CTX_new(SSLv23_client_method());
 	SSL_CTX_set_mode(ctx, SSL_MODE_AUTO_RETRY);
+#ifdef SSL_OP_IGNORE_UNEXPECTED_EOF
+	SSL_CTX_set_options(ctx, SSL_OP_IGNORE_UNEXPECTED_EOF);
+#endif
+	if (getenv("FTPSSLNOVERIFY") == NULL) {
+		SSL_CTX_set_default_verify_paths(ctx);
+		SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
+	}
 
 	ssl = SSL_new(ctx);
 	if (ssl == NULL){
@@ -570,19 +577,27 @@ fetch_start_ssl(int sock, const char *servername)
 		return NULL;
 	}
 	SSL_set_fd(ssl, sock);
-	if (!SSL_set_tlsext_host_name(ssl, __UNCONST(servername))) {
+	if (!SSL_set1_host(ssl, servername) ||
+	    !SSL_set_tlsext_host_name(ssl, __UNCONST(servername))) {
 		fprintf(ttyout, "SSL hostname setting failed\n");
+		SSL_free(ssl);
 		SSL_CTX_free(ctx);
 		return NULL;
 	}
-	while ((ret = SSL_connect(ssl)) == -1) {
+	while ((ret = SSL_connect(ssl)) != 1) {
+		long v;
+
 		ssl_err = SSL_get_error(ssl, ret);
-		if (ssl_err != SSL_ERROR_WANT_READ &&
-		    ssl_err != SSL_ERROR_WANT_WRITE) {
-			ERR_print_errors_fp(ttyout);
-			SSL_free(ssl);
-			return NULL;
-		}
+		if (ssl_err == SSL_ERROR_WANT_READ ||
+		    ssl_err == SSL_ERROR_WANT_WRITE)
+			continue;
+		if ((v = SSL_get_verify_result(ssl)) != X509_V_OK)
+			fprintf(ttyout, "%s: certificate not accepted: %s\n",
+			    servername, X509_verify_cert_error_string(v));
+		ERR_print_errors_fp(ttyout);
+		SSL_free(ssl);
+		SSL_CTX_free(ctx);
+		return NULL;
 	}
 
 	if (ftp_debug && verbose) {

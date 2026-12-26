@@ -4,15 +4,12 @@
 
 USE_FORT?=	yes	# network client
 
-TCPDUMP=	${NETBSDSRCDIR}/external/bsd/tcpdump/dist
-.PATH:		${TCPDUMP}
-
 RUMPPRG=	ndp
-SRCS=		ndp.c gmt2local.c
+SRCS=		ndp.c
 MAN=		ndp.8
 
 CPPFLAGS+=	-DINET6
-CPPFLAGS+=	-I. -I${TCPDUMP}
+CPPFLAGS+=	-I.
 
 .PATH:		${.CURDIR}/../../lib/libc/net
 RUMPSRCS=	getifaddrs.c getnameinfo.c if_indextoname.c if_nametoindex.c

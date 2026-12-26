@@ -1,5 +1,3 @@
-/*	$NetBSD: pcap-bpf.h,v 1.3 2015/03/31 21:39:42 christos Exp $	*/
-
 /*-
  * Copyright (c) 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997
  *	The Regents of the University of California.  All rights reserved.

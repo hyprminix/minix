@@ -4225,6 +4225,47 @@ test90aa(void)
 }
 
 /*
+ * Test that recvmsg(2) leaves the caller's I/O vector alone.  The C library
+ * receives into a single buffer of its own if there is more than one element,
+ * and used to leave that (freed) buffer in the caller's message header.
+ */
+static void
+test90ab(void)
+{
+	struct msghdr msg;
+	struct iovec iov[2];
+	char buf1[4], buf2[8];
+	int fd[2];
+
+	subtest = 28;
+
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) != 0) e(0);
+	if (write(fd[0], "abcdefghijklmnop", 16) != 16) e(0);
+
+	iov[0].iov_base = buf1;
+	iov[0].iov_len = 4;
+	iov[1].iov_base = buf2;
+	iov[1].iov_len = 8;
+	memset(&msg, 0, sizeof(msg));
+	msg.msg_iov = iov;
+	msg.msg_iovlen = 2;
+
+	if (recvmsg(fd[1], &msg, MSG_WAITALL) != 12) e(0);
+	if (memcmp(buf1, "abcd", 4) != 0) e(0);
+	if (memcmp(buf2, "efghijkl", 8) != 0) e(0);
+	if (msg.msg_iov != iov) e(0);
+	if (msg.msg_iovlen != 2) e(0);
+
+	/* Use the header again for the rest, now with a single element. */
+	msg.msg_iovlen = 1;
+	if (recvmsg(fd[1], &msg, MSG_DONTWAIT) != 4) e(0);
+	if (memcmp(buf1, "mnop", 4) != 0) e(0);
+
+	if (close(fd[0]) != 0) e(0);
+	if (close(fd[1]) != 0) e(0);
+}
+
+/*
  * Test program for UDS.
  */
 int
@@ -4267,6 +4308,7 @@ main(int argc, char ** argv)
 		if (m & 0x1000000) test90y();
 		if (m & 0x2000000) test90z();
 		if (m & 0x4000000) test90aa();
+		if (m & 0x8000000) test90ab();
 	}
 
 	quit();

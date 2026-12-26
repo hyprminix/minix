@@ -508,23 +508,23 @@ e1000_recv(struct netdriver_data * data, size_t max)
 {
 	e1000_t *e;
 	e1000_rx_desc_t *desc;
-	unsigned int head, tail, cur;
+	unsigned int tail, cur;
 	char *ptr;
 	size_t size;
 
 	e = &e1000_state;
 
-	/* If the queue head and tail are equal, the queue is empty. */
-	head = e1000_reg_read(e, E1000_REG_RDH);
 	tail = e1000_reg_read(e, E1000_REG_RDT);
 
 	E1000_DEBUG(4, ("%s: head=%u, tail=%u\n",
-	    netdriver_name(), head, tail));
+	    netdriver_name(), e1000_reg_read(e, E1000_REG_RDH), tail));
 
-	if (head == tail)
-		return SUSPEND;
-
-	/* Has a packet been received? */
+	/*
+	 * Has a packet been received?  Only the descriptor can tell.  Do not
+	 * compare the queue head and tail: they are equal when the card has
+	 * filled all descriptors, and it receives nothing more until we take
+	 * packets from the queue.
+	 */
 	cur = (tail + 1) % e->rx_desc_count;
 	desc = &e->rx_desc[cur];
 

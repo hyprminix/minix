@@ -1,7 +1,5 @@
-/*	$NetBSD: linenum.c,v 1.4 2013/09/04 19:44:21 tron Exp $	*/
-
 /*
- * Copyright (C) 1984-2012  Mark Nudelman
+ * Copyright (C) 1984-2026  Mark Nudelman
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Less License, as specified in the README file.
@@ -35,6 +33,9 @@
  */
 
 #include "less.h"
+#if MSDOS_COMPILER==WIN32C
+#include <windows.h>
+#endif
 
 /*
  * Structure to keep track of a line number and the associated file position.
@@ -42,11 +43,11 @@
  */
 struct linenum_info
 {
-	struct linenum_info *next;	/* Link to next in the list */
-	struct linenum_info *prev;	/* Line to previous in the list */
-	POSITION pos;			/* File position */
-	POSITION gap;			/* Gap between prev and next */
-	LINENUM line;			/* Line number */
+	struct linenum_info *next;      /* Link to next in the list */
+	struct linenum_info *prev;      /* Line to previous in the list */
+	POSITION pos;                   /* File position */
+	POSITION gap;                   /* Gap between prev and next */
+	LINENUM line;                   /* Line number */
 };
 /*
  * "gap" needs some explanation: the gap of any particular line number
@@ -57,42 +58,39 @@ struct linenum_info
  * when we have a new one to insert and the table is full.
  */
 
-#define	NPOOL	200			/* Size of line number pool */
+#define LONGTIME        (2)             /* In seconds */
 
-#define	LONGTIME	(2)		/* In seconds */
-
-static struct linenum_info anchor;	/* Anchor of the list */
-static struct linenum_info *freelist;	/* Anchor of the unused entries */
-static struct linenum_info pool[NPOOL];	/* The pool itself */
-static struct linenum_info *spare;		/* We always keep one spare entry */
+static struct linenum_info anchor;      /* Anchor of the list */
+static struct linenum_info *freelist;   /* Anchor of the unused entries */
+static struct linenum_info pool[LINENUM_POOL]; /* The pool itself */
+static struct linenum_info *spare;      /* We always keep one spare entry */
+public lbool scanning_eof = FALSE;
 
 extern int linenums;
 extern int sigs;
 extern int sc_height;
-extern int screen_trashed;
-
-static void calcgap __P((struct linenum_info *));
-static void longloopmessage __P((void));
-static void longish __P((void));
+extern int header_lines;
+extern int nonum_headers;
+extern int time_want_filesize;
+extern POSITION header_start_pos;
 
 /*
  * Initialize the line number structures.
  */
-	public void
-clr_linenum()
+public void clr_linenum(void)
 {
-	register struct linenum_info *p;
+	struct linenum_info *p;
 
 	/*
 	 * Put all the entries on the free list.
 	 * Leave one for the "spare".
 	 */
-	for (p = pool;  p < &pool[NPOOL-2];  p++)
+	for (p = pool;  p < &pool[LINENUM_POOL-2];  p++)
 		p->next = p+1;
-	pool[NPOOL-2].next = NULL;
+	pool[LINENUM_POOL-2].next = NULL;
 	freelist = pool;
 
-	spare = &pool[NPOOL-1];
+	spare = &pool[LINENUM_POOL-1];
 
 	/*
 	 * Initialize the anchor.
@@ -106,9 +104,7 @@ clr_linenum()
 /*
  * Calculate the gap for an entry.
  */
-	static void
-calcgap(p)
-	register struct linenum_info *p;
+static void calcgap(struct linenum_info *p)
 {
 	/*
 	 * Don't bother to compute a gap for the anchor.
@@ -126,16 +122,21 @@ calcgap(p)
  * The specified position (pos) should be the file position of the
  * FIRST character in the specified line.
  */
-	public void
-add_lnum(linenum, pos)
-	LINENUM linenum;
-	POSITION pos;
+public void add_lnum(LINENUM linenum, POSITION pos)
 {
-	register struct linenum_info *p;
-	register struct linenum_info *new;
-	register struct linenum_info *nextp;
-	register struct linenum_info *prevp;
-	register POSITION mingap;
+	struct linenum_info *p;
+	struct linenum_info *new;
+	struct linenum_info *nextp;
+	struct linenum_info *prevp;
+	POSITION mingap;
+
+	/*
+	 * Don't cache a position that is not the start of a line.
+	 * In particular, the end of an unterminated last line
+	 * would become the middle of a line if the file grows.
+	 */
+	if (pos > ch_zero() && (ch_seek(pos-1) || ch_forw_get() != '\n'))
+		return;
 
 	/*
 	 * Find the proper place in the list for the new one.
@@ -210,70 +211,79 @@ add_lnum(linenum, pos)
 	}
 }
 
-/*
- * If we get stuck in a long loop trying to figure out the
- * line number, print a message to tell the user what we're doing.
- */
-	static void
-longloopmessage()
+typedef enum dm_type { DM_LINENUM, DM_POS, DM_SCAN_EOF } dm_type;
+struct delayed_msg
 {
-	ierror("Calculating line numbers", NULL_PARG);
+	constant char *message;
+	dm_type dmtype;
+#if HAVE_TIME
+	time_type startime;
+#else
+	int loopcount;
+#endif
+};
+
+/*
+ * If we spend a lot of time doing something, wait a little while,
+ * then print a message telling the user that we're busy.
+ */
+static void start_delayed_msg(struct delayed_msg *dmsg, dm_type dmtype, constant char *message)
+{
+	dmsg->message = message;
+	dmsg->dmtype = dmtype;
+#if HAVE_TIME
+	dmsg->startime = get_time();
+#else
+	dmsg->loopcount = 0;
+#endif
 }
 
-static int loopcount;
-#if HAVE_TIME
-static long startime;
-#endif
-
-	static void
-longish()
+static void delayed_msg(struct delayed_msg *dmsg)
 {
+	lbool print_msg = dmsg->message != NULL &&
 #if HAVE_TIME
-	if (loopcount >= 0 && ++loopcount > 100)
+		get_time() >= dmsg->startime + LONGTIME;
+#else
+		++(dmsg->loopcount) > LONGLOOP;
+#endif
+	if (print_msg)
 	{
-		loopcount = 0;
-		if (get_time() >= startime + LONGTIME)
+		ierror(dmsg->message, NULL_PARG);
+		dmsg->message = NULL; /* print message only once */
+	}
+}
+
+static void abort_delayed_msg(struct delayed_msg *dmsg)
+{
+	if (dmsg->dmtype == DM_LINENUM)
+	{
+		/*
+		 * Turn off line numbers because the user has interrupted
+		 * a lengthy line number calculation.
+		 */
+		if (linenums == OPT_ONPLUS)
 		{
-			longloopmessage();
-			loopcount = -1;
+			/* We were displaying line numbers, so need to repaint. */
+			screen_trashed();
+		}
+		if (linenums != OPT_OFF)
+		{
+			linenums = OPT_OFF;
+			error(LM(Line_numbers_turned_off), NULL_PARG);
 		}
 	}
-#else
-	if (loopcount >= 0 && ++loopcount > LONGLOOP)
-	{
-		longloopmessage();
-		loopcount = -1;
-	}
-#endif
-}
-
-/*
- * Turn off line numbers because the user has interrupted
- * a lengthy line number calculation.
- */
-	static void
-abort_long()
-{
-	if (linenums == OPT_ONPLUS)
-		/*
-		 * We were displaying line numbers, so need to repaint.
-		 */
-		screen_trashed = 1;
-	linenums = 0;
-	error("Line numbers turned off", NULL_PARG);
 }
 
 /*
  * Find the line number associated with a given position.
  * Return 0 if we can't figure it out.
  */
-	public LINENUM
-find_linenum(pos)
-	POSITION pos;
+public LINENUM find_linenum(POSITION pos)
 {
-	register struct linenum_info *p;
-	register LINENUM linenum;
+	struct linenum_info *p;
+	LINENUM linenum;
 	POSITION cpos;
+	struct delayed_msg dmsg;
 
 	if (!linenums)
 		/*
@@ -311,9 +321,7 @@ find_linenum(pos)
 	 * The decision is based on which way involves 
 	 * traversing fewer bytes in the file.
 	 */
-#if HAVE_TIME
-	startime = get_time();
-#endif
+	start_delayed_msg(&dmsg, DM_LINENUM, LM(Calculating_line_numbers));
 	if (p == &anchor || pos - p->prev->pos < p->pos - pos)
 	{
 		/*
@@ -322,20 +330,20 @@ find_linenum(pos)
 		p = p->prev;
 		if (ch_seek(p->pos))
 			return (0);
-		loopcount = 0;
 		for (linenum = p->line, cpos = p->pos;  cpos < pos;  linenum++)
 		{
 			/*
 			 * Allow a signal to abort this loop.
 			 */
-			cpos = forw_raw_line(cpos, (char **)NULL, (int *)NULL);
-			if (ABORT_SIGS()) {
-				abort_long();
+			cpos = forw_raw_line(cpos, NULL, NULL);
+			if (ABORT_SIGS())
+			{
+				abort_delayed_msg(&dmsg);
 				return (0);
 			}
 			if (cpos == NULL_POSITION)
 				return (0);
-			longish();
+			delayed_msg(&dmsg);
 		}
 		/*
 		 * We might as well cache it.
@@ -354,27 +362,26 @@ find_linenum(pos)
 		 */
 		if (ch_seek(p->pos))
 			return (0);
-		loopcount = 0;
 		for (linenum = p->line, cpos = p->pos;  cpos > pos;  linenum--)
 		{
 			/*
 			 * Allow a signal to abort this loop.
 			 */
-			cpos = back_raw_line(cpos, (char **)NULL, (int *)NULL);
-			if (ABORT_SIGS()) {
-				abort_long();
+			cpos = back_raw_line(cpos, NULL, NULL);
+			if (ABORT_SIGS())
+			{
+				abort_delayed_msg(&dmsg);
 				return (0);
 			}
 			if (cpos == NULL_POSITION)
 				return (0);
-			longish();
+			delayed_msg(&dmsg);
 		}
 		/*
 		 * We might as well cache it.
 		 */
 		add_lnum(linenum, cpos);
 	}
-
 	return (linenum);
 }
 
@@ -382,13 +389,12 @@ find_linenum(pos)
  * Find the position of a given line number.
  * Return NULL_POSITION if we can't figure it out.
  */
-	public POSITION
-find_pos(linenum)
-	LINENUM linenum;
+public POSITION find_pos(LINENUM linenum)
 {
-	register struct linenum_info *p;
+	struct linenum_info *p;
 	POSITION cpos;
 	LINENUM clinenum;
+	struct delayed_msg dmsg;
 
 	if (linenum <= 1)
 		/*
@@ -405,6 +411,7 @@ find_pos(linenum)
 		/* Found it exactly. */
 		return (p->pos);
 
+	start_delayed_msg(&dmsg, DM_POS, LM(Calculating_line_numbers));
 	if (p == &anchor || linenum - p->prev->line < p->line - linenum)
 	{
 		/*
@@ -418,11 +425,15 @@ find_pos(linenum)
 			/*
 			 * Allow a signal to abort this loop.
 			 */
-			cpos = forw_raw_line(cpos, (char **)NULL, (int *)NULL);
+			cpos = forw_raw_line(cpos, NULL, NULL);
 			if (ABORT_SIGS())
+			{
+				abort_delayed_msg(&dmsg);
 				return (NULL_POSITION);
+			}
 			if (cpos == NULL_POSITION)
 				return (NULL_POSITION);
+			delayed_msg(&dmsg);
 		}
 	} else
 	{
@@ -436,11 +447,15 @@ find_pos(linenum)
 			/*
 			 * Allow a signal to abort this loop.
 			 */
-			cpos = back_raw_line(cpos, (char **)NULL, (int *)NULL);
+			cpos = back_raw_line(cpos, NULL, NULL);
 			if (ABORT_SIGS())
+			{
+				abort_delayed_msg(&dmsg);
 				return (NULL_POSITION);
+			}
 			if (cpos == NULL_POSITION)
 				return (NULL_POSITION);
+			delayed_msg(&dmsg);
 		}
 	}
 	/*
@@ -455,9 +470,7 @@ find_pos(linenum)
  * The argument "where" tells which line is to be considered
  * the "current" line (e.g. TOP, BOTTOM, MIDDLE, etc).
  */
-	public LINENUM
-currline(where)
-	int where;
+public LINENUM currline(int where)
 {
 	POSITION pos;
 	POSITION len;
@@ -465,7 +478,7 @@ currline(where)
 
 	pos = position(where);
 	len = ch_length();
-	while (pos == NULL_POSITION && where >= 0 && where < sc_height)
+	while (pos == NULL_POSITION && where >= 0 && where+1 < sc_height)
 		pos = position(++where);
 	if (pos == NULL_POSITION)
 		pos = len;
@@ -473,4 +486,83 @@ currline(where)
 	if (pos == len)
 		linenum--;
 	return (linenum);
+}
+
+/*
+ * Scan entire file, counting line numbers.
+ */
+public void scan_eof(void)
+{
+	POSITION pos = ch_zero();
+	LINENUM linenum = 0;
+	struct delayed_msg dmsg;
+#if MSDOS_COMPILER==WIN32C
+  /*
+   * We don't have a timer signal on Windows, so we just check the elapsed
+   * time in the loop. This is not as good as using a signal because it
+   * doesn't interrupt a blocked read.
+   * {{ Could probably do this with SetTimer and CancelSynchronousIo. }}
+   */
+  ULONGLONG start_time;
+#endif
+
+	if (ch_seek(0))
+		return;
+	/*
+	 * scanning_eof prevents the "Waiting for data" message from 
+	 * overwriting "Determining length of file".
+	 */
+	start_delayed_msg(&dmsg, DM_SCAN_EOF, LM(Determining_length_of_file));
+	scanning_eof = TRUE;
+	if (time_want_filesize > 0)
+	{
+#if MSDOS_COMPILER==WIN32C
+		start_time = GetTickCount64();
+#else
+		set_mstimer(time_want_filesize);
+#endif
+	}
+	while (pos != NULL_POSITION)
+	{
+		/* For efficiency, only add one every 256 line numbers. */
+		if ((linenum++ % 256) == 0)
+			add_lnum(linenum, pos);
+		pos = forw_raw_line(pos, NULL, NULL);
+		if (ABORT_SIGS() || (sigs & S_TIMER)
+#if MSDOS_COMPILER==WIN32C
+			|| (time_want_filesize > 0 && GetTickCount64() > start_time + time_want_filesize)
+#endif
+			)
+		{
+			abort_delayed_msg(&dmsg);
+			break;
+		}
+		delayed_msg(&dmsg);
+	}
+#if MSDOS_COMPILER!=WIN32C
+	if (time_want_filesize > 0)
+	{
+		set_mstimer(0);
+		sigs &= ~S_TIMER;
+	}
+#endif
+	scanning_eof = FALSE;
+}
+
+/*
+ * Return a line number adjusted for display
+ * (handles the --no-number-headers option).
+ */
+public LINENUM vlinenum(LINENUM linenum)
+{
+	if (nonum_headers && header_lines > 0)
+	{
+		LINENUM header_start_line = find_linenum(header_start_pos);
+		if (header_start_line != 0)
+		{
+			LINENUM header_end_line = header_start_line + header_lines; /* first line after header */
+			linenum = (linenum < header_end_line) ? 0 : linenum - header_end_line + 1;
+		}
+	}
+	return linenum;
 }

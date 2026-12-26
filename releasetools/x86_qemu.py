@@ -216,7 +216,7 @@ class QemuMinix:
             # DNS 10.0.2.3.  The guest autostarts the e1000 driver (PCI
             # detection in /usr/etc/rc); the interface still needs
             # configuring, e.g. `dhcpcd -qM -4 em0` (see netconf(8)).
-            cmd += ["-netdev", "user,id=net0",
+            cmd += ["-netdev", f"{a.netdev},id=net0",
                     "-device", f"{a.nic},netdev=net0"]
         accel = "kvm" if os.access("/dev/kvm", os.R_OK | os.W_OK) else "tcg"
         cmd += ["-accel", accel]
@@ -811,6 +811,9 @@ def main():
     ap.add_argument("--nic", default="e1000",
                     help="QEMU NIC model for --net (default e1000; also "
                          "virtio-net-pci, rtl8139, pcnet, ne2k_pci, i82557b)")
+    ap.add_argument("--netdev", default="user", metavar="SPEC",
+                    help="QEMU network backend for --net, without the id "
+                         "(default user), e.g. dgram,local.type=inet,...")
     ap.add_argument("--persist", action="store_true",
                     help="write guest changes to the image (default: snapshot)")
     ap.add_argument("--first-boot", action="store_true",

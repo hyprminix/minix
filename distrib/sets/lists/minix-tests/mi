@@ -222,6 +222,8 @@
 ./usr/tests/minix-posix/test114                         minix-tests
 ./usr/tests/minix-posix/test115                         minix-tests
 ./usr/tests/minix-posix/test116                         minix-tests
+./usr/tests/minix-posix/test117                         minix-tests
+./usr/tests/minix-posix/test118                         minix-tests
 ./usr/tests/minix-posix/testinterp                      minix-tests
 ./usr/tests/minix-posix/testisofs                       minix-tests
 ./usr/tests/minix-posix/testkyua                        minix-tests
@@ -230,6 +232,7 @@
 ./usr/tests/minix-posix/testrmib                        minix-tests
 ./usr/tests/minix-posix/testsh1                         minix-tests
 ./usr/tests/minix-posix/testsh2                         minix-tests
+./usr/tests/minix-posix/testtls                         minix-tests
 ./usr/tests/minix-posix/testvm                          minix-tests
 ./usr/tests/minix-posix/testvm.conf                     minix-tests
 ./usr/tests/minix-posix/testvnd                         minix-tests

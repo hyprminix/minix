@@ -1,40 +1,89 @@
-From 3ec7c31a2e5fba79936ca97de3e527f851e34c6b Mon Sep 17 00:00:00 2001
-From: David van Moolenbroek <david@minix3.org>
-Date: Thu, 2 Feb 2017 18:58:11 +0000
-Subject: [PATCH 4/4] MINIX 3 only: avoid large contiguous allocations
+MINIX 3 only: avoid large contiguous allocations
 
 On MINIX 3, we implement our own pool-based memory management.  The
 maximum buffer size of any one of those pool elements is small: 512
 bytes, currently.  That means that any allocation for larger
-contiguous sizes will never succeed.  This patch deals with one known
-practical case where this is a problem, namely duplication of incoming
-UDP packets that should be delivered to more than one UDP PCB.  This
-case can be resolved by using our own pbuf chain allocator.
+contiguous sizes will never succeed.  Where lwIP allocates a buffer
+for a packet of any size, use our own pbuf chain allocator instead:
 
-The only remaining currently known case where lwIP performs large
-contiguous allocations, is in allocating the reply buffer for ICMP
-ping requests.  The result is that our implementation will never
-respond to ping requests that exceed 512 bytes, which is just fine.
+- pbuf_clone(), for incoming UDP packets that are delivered to more
+  than one UDP PCB, and for packets that wait for ARP or NDP.  As a
+  result, pbuf_coalesce(), which we do not use, does not return a
+  single buffer.  For UDP, the copy also needs space for the headers, as
+  our receive function stores information there;
+- replies to ICMP and ICMPv6 echo requests;
+- ICMPv6 error messages, which contain up to 1232 bytes of the packet
+  that caused them.
 ---
- src/core/udp.c | 4 ++++
- 1 file changed, 4 insertions(+)
-
-diff --git a/src/core/udp.c b/src/core/udp.c
-index ec4b25f..f53fb66 100644
+--- a/src/core/ipv4/icmp.c
++++ b/src/core/ipv4/icmp.c
+@@ -165,7 +165,11 @@
+           goto icmperr;
+         }
+         /* allocate new packet buffer with space for link headers */
++#if defined(__minix)
++        r = pchain_alloc(PBUF_LINK, alloc_len);
++#else /* !defined(__minix) */
+         r = pbuf_alloc(PBUF_LINK, alloc_len, PBUF_RAM);
++#endif /* !defined(__minix) */
+         if (r == NULL) {
+           LWIP_DEBUGF(ICMP_DEBUG, ("icmp_input: allocating new pbuf failed\n"));
+           goto icmperr;
+--- a/src/core/ipv6/icmp6.c
++++ b/src/core/ipv6/icmp6.c
+@@ -144,7 +146,11 @@
+ #endif /* LWIP_MULTICAST_PING */
+ 
+     /* Allocate reply. */
++#if defined(__minix)
++    r = pchain_alloc(PBUF_IP, p->tot_len);
++#else /* !defined(__minix) */
+     r = pbuf_alloc(PBUF_IP, p->tot_len, PBUF_RAM);
++#endif /* !defined(__minix) */
+     if (r == NULL) {
+       /* drop */
+       pbuf_free(p);
+@@ -390,8 +396,12 @@
+   u16_t datalen = LWIP_MIN(p->tot_len, LWIP_ICMP6_DATASIZE);
+ 
+   /* ICMPv6 header + datalen (as much of the offending packet as possible) */
++#if defined(__minix)
++  q = pchain_alloc(PBUF_IP, sizeof(struct icmp6_hdr) + datalen);
++#else /* !defined(__minix) */
+   q = pbuf_alloc(PBUF_IP, sizeof(struct icmp6_hdr) + datalen,
+                  PBUF_RAM);
++#endif /* !defined(__minix) */
+   if (q == NULL) {
+     LWIP_DEBUGF(ICMP_DEBUG, ("icmp_time_exceeded: failed to allocate pbuf for ICMPv6 packet.\n"));
+     ICMP6_STATS_INC(icmp6.memerr);
+--- a/src/core/pbuf.c
++++ b/src/core/pbuf.c
+@@ -1347,7 +1347,13 @@
+ {
+   struct pbuf *q;
+   err_t err;
++#if defined(__minix)
++  /* MINIX 3 only: large contiguous allocations fail, make a chain instead. */
++  LWIP_UNUSED_ARG(type);
++  q = pchain_alloc(layer, p->tot_len);
++#else /* !defined(__minix) */
+   q = pbuf_alloc(layer, p->tot_len, type);
++#endif /* !defined(__minix) */
+   if (q == NULL) {
+     return NULL;
+   }
 --- a/src/core/udp.c
 +++ b/src/core/udp.c
-@@ -368,7 +368,11 @@ udp_input(struct pbuf *p, struct netif *inp)
-                   pbuf_header_force(p, hdrs_len);
-                   p_header_changed = 1;
-                 }
+@@ -391,7 +391,12 @@
+               /* pass a copy of the packet to all local matches */
+               if (mpcb->recv != NULL) {
+                 struct pbuf *q;
 +#if defined(__minix)
-+                q = pchain_alloc(PBUF_RAW, p->tot_len);
++                /* The receiver uses the space of the headers. */
++                q = pbuf_clone(PBUF_TRANSPORT, PBUF_POOL, p);
 +#else /* !defined(__minix) */
-                 q = pbuf_alloc(PBUF_RAW, p->tot_len, PBUF_RAM);
+                 q = pbuf_clone(PBUF_RAW, PBUF_POOL, p);
 +#endif /* !defined(__minix) */
                  if (q != NULL) {
-                   err_t err = pbuf_copy(q, p);
-                   if (err == ERR_OK) {
--- 
-2.5.2
-
+                   mpcb->recv(mpcb->recv_arg, mpcb, q, ip_current_src_addr(), src);
+                 }

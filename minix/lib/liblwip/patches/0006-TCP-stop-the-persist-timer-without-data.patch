@@ -1,0 +1,23 @@
+TCP: stop the persist timer when no data is left to send
+
+After a retransmission timeout, all data that the other side has not
+confirmed is moved to the queue of data to be sent.  If the window is
+too small for it by then, the persist timer starts.  If the other side
+then confirms the data after all, the queue becomes empty, but the timer
+kept running, and tcp_slowtmr() asserts that there is data to send.
+---
+--- a/src/core/tcp_in.c
++++ b/src/core/tcp_in.c
+@@ -1327,6 +1327,12 @@ tcp_receive(struct tcp_pcb *pcb)
+ 
+       pcb->polltmr = 0;
+ 
++      /* This may have acknowledged data that was waiting to be sent again: the
++         persist timer must not run without data to send. */
++      if (pcb->unsent == NULL) {
++        pcb->persist_backoff = 0;
++      }
++
+ #if TCP_OVERSIZE
+       if (pcb->unsent == NULL) {
+         pcb->unsent_oversize = 0;

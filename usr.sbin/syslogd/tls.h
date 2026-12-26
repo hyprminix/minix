@@ -1,4 +1,4 @@
-/*	$NetBSD: tls.h,v 1.2 2008/11/07 07:36:38 minskim Exp $	*/
+/*	$NetBSD: tls.h,v 1.4 2026/07/03 10:08:40 msaitoh Exp $	*/
 
 /*-
  * Copyright (c) 2008 The NetBSD Foundation, Inc.
@@ -45,6 +45,7 @@
 #include <openssl/err.h>
 #include <openssl/rand.h>
 #include <openssl/pem.h>
+#include <openssl/dh.h>
 
 /* initial size for TLS inbuf, minimum prefix + linelength
  * guaranteed to be accepted */
@@ -85,7 +86,7 @@
 #define X509VERIFY_NONE		2
 
 /* attributes for self-generated keys/certificates */
-#define TLS_GENCERT_BITS     1024
+#define TLS_GENCERT_BITS     2048
 #define TLS_GENCERT_SERIAL	1
 #define TLS_GENCERT_DAYS    5*365
 
@@ -144,7 +145,7 @@ struct tls_send_msg {
 	struct buf_queue *qentry;
 	char		 *line;	     /* formatted message */
 	size_t		  linelen;
-	size_t	  	  offset;    /* in case of partial writes */
+	size_t		  offset;    /* in case of partial writes */
 };
 
 /* return values for TLS_examine_error() */

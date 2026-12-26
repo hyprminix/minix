@@ -1,11 +1,12 @@
-# $NetBSD: Makefile,v 1.2 2013/11/09 00:26:06 christos Exp $
+# $NetBSD: Makefile,v 1.6 2023/06/03 21:30:20 lukem Exp $
 
 USE_SHLIBDIR=yes
 .include <bsd.own.mk>
 
 LIB=event
 
-#__MINIX: Unsupported: kqueue.c
+# __MINIX: no kqueue
+
 SRCS= \
 buffer.c \
 bufferevent.c \
@@ -21,17 +22,12 @@ evrpc.c \
 evthread.c \
 evutil.c \
 evutil_rand.c \
+evutil_time.c \
 http.c \
 listener.c \
 log.c \
 poll.c \
 select.c \
 signal.c
-
-.if defined(HAVE_GCC) && ${HAVE_GCC} == 48
-.if ${MACHINE_ARCH} == "sh3el"
-COPTS.evdns.c=	-O0
-.endif
-.endif
 
 .include <bsd.lib.mk>

@@ -1,3 +1,87 @@
+20261226:
+	MINIX 4.0.4: OS_RELEASE is 4.0.4 and OS_REV 400000400.  mpkg uses the
+	4.0.4 repository from now on.
+	The driver for Intel network cards (e1000) stopped receiving for good
+	when a burst of packets had filled all its buffers; fixed.  Install the
+	new /service/e1000 as well when upgrading.
+
+20261226:
+	The network service (lwip) uses the development version of lwIP of
+	2026-12-04 instead of one of 2017.  Damaged packets from the network
+	could stop the old service, which then came back without its
+	addresses.  It now also answers pings of more than 500 bytes, and
+	ignores ICMPv6 Redirect messages.
+	A process that waits for a child when that ends now also gets the
+	SIGCHLD signal, as POSIX requires; a handler for it runs before the
+	call returns.  If the process blocks the signal, as system(3) does, a
+	successful wait clears it.  Programs that have a handler for SIGCHLD
+	and also wait for children elsewhere must expect wait() in the handler
+	to fail with ECHILD, as on other systems.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
+20261226:
+	New versions of more programs and libraries: tcpdump 4.99.7, libpcap
+	1.11.1, less 716, libevent 2.1.13, file 5.48, SQLite 3.55.0, gzip from
+	NetBSD-current, and time zone code 2026e and data 2026f.
+	libpcap (.so.10), libevent (.so.5) and libmagic (.so.9) have new major
+	numbers: rebuild programs that use them.
+	lesskey(1) is gone: less(1) reads its text file ~/.lesskey itself, see
+	lesskey(5).
+	libpcap is built without capture from other computers (rpcap).
+	mandoc no longer hangs on a page in which a macro gets "\$1" as its
+	argument.
+	The tools zic, file and mandoc must be rebuilt first (build.sh tools).
+
+20261225:
+	New versions of the compression, archive and XML libraries: zlib 1.4,
+	bzip2 1.0.8, xz 5.8.5, expat 2.11.0 and libarchive 3.8.12.  Programs
+	that use the first four keep working.  libarchive is now
+	libarchive.so.5: rebuild programs that use it.  It has the functions of
+	version 3 only (archive_read_support_filter_*() instead of
+	archive_read_support_compression_*(), archive_read_free() instead of
+	archive_read_finish()).  unzip(1) is now the one of libarchive.
+	netpgpverify uses the zlib and bzip2 of the system.
+	open(2) now obeys O_NOFOLLOW and O_DIRECTORY, which VFS ignored: it
+	fails with ELOOP for a symbolic link and with ENOTDIR for anything but
+	a directory.  Core dumps no longer go through a symbolic link.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
+20261225:
+	dhcpcd is 10.5.3 instead of 6.9.3, in external/bsd/dhcpcd.  Most of it
+	now runs without root rights, as the new user _dhcpcd in
+	/var/chroot/dhcpcd.  On installed systems, add the user and the group
+	(number 35, see etc/master.passwd and etc/group), and run
+	mkdir -p /var/chroot/dhcpcd /var/db/dhcpcd; chmod 750 /var/db/dhcpcd.
+	The files in /var/run are in /var/run/dhcpcd now, the leases and the
+	DUID (it was /etc/dhcpcd.duid) in /var/db/dhcpcd.  The hooks
+	10-wpa_supplicant, 15-timezone and 29-lookup-hostname are now examples
+	in /usr/share/examples/dhcpcd/hooks.
+	Three fixes that it needs: recvmsg() in libc no longer changes the
+	caller's I/O vector when that has more than one element (programs that
+	are linked statically must be linked again); the right to connect to a
+	local socket now follows from the supplementary groups of the program
+	that connects (VFS: make hdboot); and up to 32 programs, not 4, can
+	have a link socket, which ifconfig needs.
+
+20261225:
+	The base system has OpenSSL 3.5.10 instead of 1.0.1p, in
+	crypto/external/apache2/openssl (from NetBSD-current).  libcrypto and
+	libssl are now libcrypto.so.16 and libssl.so.16, and programs that use
+	the old ones must be rebuilt.  DTLS, QUIC and engines are left out.
+	ftp, fetch, pkg_add and everything else that uses libfetch, such as
+	mpkg, now check the certificates of https servers, with Mozilla's list
+	of authorities in /etc/openssl/cert.pem.  The clock must be about right
+	for that.  FTPSSLNOVERIFY=1 (ftp) and SSL_NO_VERIFY_PEER=1 (libfetch)
+	turn the check off.
+	These old programs are gone: BIND's server and its tools (named,
+	lwresd, rndc, nsupdate, delv, dnssec-*, named-*), the ISC DHCP programs
+	(dhclient, dhcpd, dhcrelay, omshell), netpgp and netpgpkeys, with their
+	libraries.  dig, host and nslookup stay, but no longer check DNSSEC
+	signatures; dhcpcd is the DHCP client; netpgpverify stays.  Remove the
+	old files from installed systems by hand, or install a new image.
+	syslogd makes RSA certificates of 2048 bits for TLS when asked to make
+	one; make a new one if yours is a DSA certificate.
+
 20261225:
 	MINIX 4.0.3: OS_RELEASE is 4.0.3 and OS_REV 400000300.  mpkg uses the
 	4.0.3 repository from now on.

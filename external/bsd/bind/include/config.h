@@ -147,7 +147,9 @@ int sigwait(const unsigned int *set, int *sig);
 #define HAVE_STRERROR 1
 
 /* Define if OpenSSL includes DSA support */
+#ifdef OPENSSL
 #define HAVE_OPENSSL_DSA 1
+#endif
 
 /* Define if you have getpassphrase in the C library. */
 /* #undef HAVE_GETPASSPHRASE */
@@ -162,7 +164,11 @@ int sigwait(const unsigned int *set, int *sig);
 /* #undef AC_APPLE_UNIVERSAL_BUILD */
 
 /* Use AES for Source Identity Token generation */
+#ifdef OPENSSL
 #define AES_SIT 1
+#else
+#define HMAC_SHA256_SIT 1
+#endif
 
 /* Define to enable the "filter-aaaa-on-v4" and "filter-aaaa-on-v6" options.
    */
@@ -203,7 +209,9 @@ int sigwait(const unsigned int *set, int *sig);
 #define FLEXIBLE_ARRAY_MEMBER /**/
 
 /* Define to 1 if you have the `AES_encrypt' function. */
+#ifdef OPENSSL
 #define HAVE_AES_ENCRYPT 1
+#endif
 
 /* Define to 1 if you have the `chroot' function. */
 #define HAVE_CHROOT 1
@@ -353,16 +361,24 @@ int sigwait(const unsigned int *set, int *sig);
 #define HAVE_NET_ROUTE_H 1
 
 /* Define if your OpenSSL version supports AES */
+#ifdef OPENSSL
 #define HAVE_OPENSSL_AES 1
+#endif
 
 /* Define if your OpenSSL version supports ECDSA. */
+#ifdef OPENSSL
 #define HAVE_OPENSSL_ECDSA 1
+#endif
 
 /* Define if your OpenSSL version supports EVP AES */
+#ifdef OPENSSL
 #define HAVE_OPENSSL_EVP_AES 1
+#endif
 
 /* Define if your OpenSSL version supports GOST. */
+#ifdef OPENSSL
 #define HAVE_OPENSSL_GOST 1
+#endif
 
 /* Define if your PKCS11 provider supports ECDSA. */
 /* #undef HAVE_PKCS11_ECDSA */

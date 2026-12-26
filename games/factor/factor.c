@@ -97,7 +97,6 @@ static int BN_dec2bn(BIGNUM **a, const char *str);
 #define pr_limit &prime[0]
 #endif
 
-#define	PRIME_CHECKS	5
 
 #ifdef HAVE_OPENSSL 
 static BN_CTX *ctx;			/* just use a global context */
@@ -223,8 +222,7 @@ pr_fact(BIGNUM *val)
 			BN_set_word(bnfact, (BN_ULONG)*(fact - 1));
 			BN_sqr(bnfact, bnfact, ctx);
 			if (BN_cmp(bnfact, val) > 0
-			    || BN_is_prime(val, PRIME_CHECKS, NULL, NULL,
-					   NULL) == 1) {
+			    || BN_check_prime(val, ctx, NULL) == 1) {
 				putchar(' ');
 				BN_print_dec_fp(stdout, val);
 			} else
@@ -306,8 +304,7 @@ restart:
 		BN_gcd(tmp, tmp, val, ctx);
 
 		if (!BN_is_one(tmp)) {
-			if (BN_is_prime(tmp, PRIME_CHECKS, NULL, NULL,
-			    NULL) == 1) {
+			if (BN_check_prime(tmp, ctx, NULL) == 1) {
 				putchar(' ');
 				BN_print_dec_fp(stdout, tmp);
 			} else {
@@ -326,8 +323,7 @@ restart:
 			BN_div(num, NULL, val, tmp, ctx);
 			if (BN_is_one(num))
 				return;
-			if (BN_is_prime(num, PRIME_CHECKS, NULL, NULL,
-			    NULL) == 1) {
+			if (BN_check_prime(num, ctx, NULL) == 1) {
 				putchar(' ');
 				BN_print_dec_fp(stdout, num);
 				fflush(stdout);

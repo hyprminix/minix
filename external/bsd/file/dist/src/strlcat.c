@@ -1,4 +1,4 @@
-/*	$NetBSD: strlcat.c,v 1.1.1.3 2015/01/02 20:34:27 christos Exp $	*/
+/*	$NetBSD: strlcat.c,v 1.1.1.5 2023/08/18 18:36:49 christos Exp $	*/
 
 /*	$OpenBSD: strlcat.c,v 1.13 2005/08/08 08:05:37 espie Exp $	*/
 
@@ -20,6 +20,13 @@
 
 /* OPENBSD ORIGINAL: lib/libc/string/strlcat.c */
 #include "file.h"
+#ifndef lint
+#if 0
+FILE_RCSID("@(#)$File: strlcat.c,v 1.5 2022/09/24 20:30:13 christos Exp $")
+#else
+__RCSID("$NetBSD: strlcat.c,v 1.1.1.5 2023/08/18 18:36:49 christos Exp $");
+#endif
+#endif
 
 #include <sys/types.h>
 #include <string.h>

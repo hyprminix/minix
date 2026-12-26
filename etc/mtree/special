@@ -54,13 +54,9 @@
 ./etc/defaults/rc.conf		type=file mode=0444
 ./etc/defaults/security.conf	type=file mode=0444
 ./etc/defaults/weekly.conf	type=file mode=0444
-./etc/dhclient-enter-hooks	type=file mode=0644 optional
-./etc/dhclient-exit-hooks	type=file mode=0644 optional
-./etc/dhclient.conf		type=file mode=0644 optional
 ./etc/dhcpcd.conf		type=file mode=0644
-./etc/dhcpcd.duid		type=file mode=0644 optional
-./etc/dhcpcd.hook		type=file mode=0644 optional
-./etc/dhcpd.conf		type=file mode=0644 optional
+./etc/dhcpcd.enter-hook		type=file mode=0644 optional
+./etc/dhcpcd.exit-hook		type=file mode=0644 optional
 ./etc/disktab			type=file mode=0644
 ./etc/dm.conf			type=file mode=0644
 ./etc/dumpdates			type=file mode=0664 gname=operator optional tags=exclude
@@ -115,8 +111,6 @@
 ./etc/mygate			type=file mode=0644 optional
 ./etc/mygate6			type=file mode=0644 optional
 ./etc/myname			type=file mode=0644 optional
-./etc/named.conf		type=file mode=0644 optional
-./etc/namedb			type=dir  mode=0755
 ./etc/netconfig			type=file mode=0644
 ./etc/netgroup			type=file mode=0644 optional
 ./etc/netstart.local		type=file mode=0644 optional
@@ -197,10 +191,7 @@
 ./etc/rc.d/cleartmp		type=file mode=0555
 ./etc/rc.d/cron			type=file mode=0555
 ./etc/rc.d/devpubd		type=file mode=0555
-./etc/rc.d/dhclient		type=file mode=0555
 ./etc/rc.d/dhcpcd		type=file mode=0555
-./etc/rc.d/dhcpd		type=file mode=0555
-./etc/rc.d/dhcrelay		type=file mode=0555
 ./etc/rc.d/dmesg		type=file mode=0555
 ./etc/rc.d/downinterfaces	type=file mode=0555
 ./etc/rc.d/envsys		type=file mode=0555
@@ -242,7 +233,6 @@
 ./etc/rc.d/mountd		type=file mode=0555
 ./etc/rc.d/moused		type=file mode=0555
 ./etc/rc.d/mrouted		type=file mode=0555
-./etc/rc.d/named		type=file mode=0555
 ./etc/rc.d/ndbootd		type=file mode=0555
 ./etc/rc.d/network		type=file mode=0555
 ./etc/rc.d/newsyslog		type=file mode=0555
@@ -387,17 +377,6 @@
 ./var/backups			type=dir  mode=0755 ignore
 ./var/chroot			type=dir  mode=0755
 ./var/chroot/ftp-proxy		type=dir  mode=0755
-./var/chroot/named		type=dir  mode=0755
-./var/chroot/named/dev		type=dir  mode=0755
-./var/chroot/named/etc		type=dir  mode=0755
-./var/chroot/named/etc/namedb	type=dir  mode=0755
-./var/chroot/named/etc/namedb/cache	type=dir mode=0775 uname=named gname=named
-./var/chroot/named/etc/namedb/keys	type=dir mode=0775 uname=named gname=named
-./var/chroot/named/usr		type=dir  mode=0755
-./var/chroot/named/usr/libexec	type=dir  mode=0755
-./var/chroot/named/var		type=dir  mode=0755
-./var/chroot/named/var/run	type=dir  mode=0775 gname=named
-./var/chroot/named/var/tmp	type=dir  mode=01775 gname=named
 ./var/chroot/ntpd		type=dir  mode=0755
 ./var/chroot/ntpd/dev		type=dir  mode=0755
 ./var/chroot/ntpd/var		type=dir  mode=0755

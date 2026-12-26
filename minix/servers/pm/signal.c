@@ -885,6 +885,49 @@ unpause(
 }
 
 /*===========================================================================*
+ *				sig_hold				     *
+ *===========================================================================*/
+void
+sig_hold(
+	struct mproc *rmp		/* which process */
+)
+{
+/* PM is about to reply to a process that is waiting in a PM call, and will then
+ * send it a signal with sig_after_reply().  Do not let the process run before
+ * that, so that the signal is handled before the call returns.
+ */
+
+  assert(rmp->mp_flags & WAITING);
+
+  stop_proc(rmp, FALSE /*may_delay*/);
+}
+
+/*===========================================================================*
+ *				sig_after_reply				     *
+ *===========================================================================*/
+void
+sig_after_reply(
+	struct mproc *rmp,		/* which process */
+	int signo			/* signal to send */
+)
+{
+/* PM has replied to a process that was stopped by sig_hold().  Send it a signal
+ * and let it run again.
+ */
+
+  assert((rmp->mp_flags & (PROC_STOPPED | WAITING)) == PROC_STOPPED);
+
+  /* The process was in a PM call, so VFS has nothing to interrupt. */
+  rmp->mp_flags |= UNPAUSED;
+
+  sig_proc(rmp, signo, TRUE /*trace*/, FALSE /*ksig*/);
+
+  /* This does nothing if the signal has killed the process. */
+  if (rmp->mp_flags & PROC_STOPPED)
+	try_resume_proc(rmp);
+}
+
+/*===========================================================================*
  *				sig_send				     *
  *===========================================================================*/
 static int

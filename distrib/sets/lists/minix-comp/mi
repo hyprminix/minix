@@ -324,6 +324,7 @@
 ./usr/include/event2/tag_compat.h                       minix-comp
 ./usr/include/event2/thread.h                           minix-comp
 ./usr/include/event2/util.h                             minix-comp
+./usr/include/event2/visibility.h                       minix-comp
 ./usr/include/evhttp.h                                  minix-comp
 ./usr/include/evrpc.h                                   minix-comp
 ./usr/include/evutil.h                                  minix-comp
@@ -1263,7 +1264,7 @@
 ./usr/include/minix/virtio.h                            minix-comp
 ./usr/include/minix/vm.h                                minix-comp
 ./usr/include/minix/vtreefs.h                           minix-comp
-./usr/include/mj.h                                      minix-comp      crypto
+./usr/include/mj.h                                      minix-comp      crypto,obsolete
 ./usr/include/mntopts.h                                 minix-comp
 ./usr/include/monetary.h                                minix-comp
 ./usr/include/mpool.h                                   minix-comp
@@ -1382,7 +1383,7 @@
 ./usr/include/netmpls                                   minix-comp
 ./usr/include/netmpls/mpls.h                            minix-comp
 ./usr/include/netpgp                                    minix-comp
-./usr/include/netpgp.h                                  minix-comp      crypto
+./usr/include/netpgp.h                                  minix-comp      crypto,obsolete
 ./usr/include/netpgp/verify.h                           minix-comp      crypto
 ./usr/include/nl_types.h                                minix-comp
 ./usr/include/nlist.h                                   minix-comp
@@ -1407,88 +1408,165 @@
 ./usr/include/openssl                                   minix-comp
 ./usr/include/openssl/aes.h                             minix-comp      crypto
 ./usr/include/openssl/asn1.h                            minix-comp      crypto
-./usr/include/openssl/asn1_mac.h                        minix-comp      crypto
+./usr/include/openssl/asn1_mac.h                        minix-comp      crypto,obsolete
+./usr/include/openssl/asn1err.h                         minix-comp      crypto
 ./usr/include/openssl/asn1t.h                           minix-comp      crypto
+./usr/include/openssl/async.h                           minix-comp      crypto
+./usr/include/openssl/asyncerr.h                        minix-comp      crypto
 ./usr/include/openssl/bio.h                             minix-comp      crypto
+./usr/include/openssl/bioerr.h                          minix-comp      crypto
 ./usr/include/openssl/blowfish.h                        minix-comp      crypto
 ./usr/include/openssl/bn.h                              minix-comp      crypto
+./usr/include/openssl/bnerr.h                           minix-comp      crypto
 ./usr/include/openssl/buffer.h                          minix-comp      crypto
+./usr/include/openssl/buffererr.h                       minix-comp      crypto
+./usr/include/openssl/byteorder.h                       minix-comp      crypto
 ./usr/include/openssl/camellia.h                        minix-comp      crypto
 ./usr/include/openssl/cast.h                            minix-comp      crypto
 ./usr/include/openssl/cmac.h                            minix-comp      crypto
+./usr/include/openssl/cmp.h                             minix-comp      crypto
+./usr/include/openssl/cmp_util.h                        minix-comp      crypto
+./usr/include/openssl/cmperr.h                          minix-comp      crypto
 ./usr/include/openssl/cms.h                             minix-comp      crypto
+./usr/include/openssl/cmserr.h                          minix-comp      crypto
 ./usr/include/openssl/comp.h                            minix-comp      crypto
+./usr/include/openssl/comperr.h                         minix-comp      crypto
 ./usr/include/openssl/conf.h                            minix-comp      crypto
 ./usr/include/openssl/conf_api.h                        minix-comp      crypto
+./usr/include/openssl/conferr.h                         minix-comp      crypto
+./usr/include/openssl/configuration.h                   minix-comp      crypto
+./usr/include/openssl/conftypes.h                       minix-comp      crypto
+./usr/include/openssl/core.h                            minix-comp      crypto
+./usr/include/openssl/core_dispatch.h                   minix-comp      crypto
+./usr/include/openssl/core_names.h                      minix-comp      crypto
+./usr/include/openssl/core_object.h                     minix-comp      crypto
+./usr/include/openssl/crmf.h                            minix-comp      crypto
+./usr/include/openssl/crmferr.h                         minix-comp      crypto
 ./usr/include/openssl/crypto.h                          minix-comp      crypto
+./usr/include/openssl/cryptoerr.h                       minix-comp      crypto
+./usr/include/openssl/cryptoerr_legacy.h                minix-comp      crypto
+./usr/include/openssl/ct.h                              minix-comp      crypto
+./usr/include/openssl/cterr.h                           minix-comp      crypto
+./usr/include/openssl/decoder.h                         minix-comp      crypto
+./usr/include/openssl/decodererr.h                      minix-comp      crypto
 ./usr/include/openssl/des.h                             minix-comp      crypto
 ./usr/include/openssl/dh.h                              minix-comp      crypto
+./usr/include/openssl/dherr.h                           minix-comp      crypto
 ./usr/include/openssl/dsa.h                             minix-comp      crypto
-./usr/include/openssl/dso.h                             minix-comp      crypto
+./usr/include/openssl/dsaerr.h                          minix-comp      crypto
+./usr/include/openssl/dso.h                             minix-comp      crypto,obsolete
 ./usr/include/openssl/dtls1.h                           minix-comp      crypto
 ./usr/include/openssl/e_os2.h                           minix-comp      crypto
+./usr/include/openssl/e_ostime.h                        minix-comp      crypto
 ./usr/include/openssl/ebcdic.h                          minix-comp      crypto
 ./usr/include/openssl/ec.h                              minix-comp      crypto
 ./usr/include/openssl/ecdh.h                            minix-comp      crypto
 ./usr/include/openssl/ecdsa.h                           minix-comp      crypto
+./usr/include/openssl/ecerr.h                           minix-comp      crypto
+./usr/include/openssl/encoder.h                         minix-comp      crypto
+./usr/include/openssl/encodererr.h                      minix-comp      crypto
 ./usr/include/openssl/engine.h                          minix-comp      crypto
+./usr/include/openssl/engineerr.h                       minix-comp      crypto
 ./usr/include/openssl/err.h                             minix-comp      crypto
+./usr/include/openssl/ess.h                             minix-comp      crypto
+./usr/include/openssl/esserr.h                          minix-comp      crypto
 ./usr/include/openssl/evp.h                             minix-comp      crypto
+./usr/include/openssl/evperr.h                          minix-comp      crypto
+./usr/include/openssl/fips_names.h                      minix-comp      crypto
+./usr/include/openssl/fipskey.h                         minix-comp      crypto
 ./usr/include/openssl/hmac.h                            minix-comp      crypto
+./usr/include/openssl/hpke.h                            minix-comp      crypto
+./usr/include/openssl/http.h                            minix-comp      crypto
+./usr/include/openssl/httperr.h                         minix-comp      crypto
 ./usr/include/openssl/idea.h                            minix-comp      crypto
-./usr/include/openssl/krb5_asn.h                        minix-comp      crypto
-./usr/include/openssl/kssl.h                            minix-comp      crypto
+./usr/include/openssl/indicator.h                       minix-comp      crypto
+./usr/include/openssl/kdf.h                             minix-comp      crypto
+./usr/include/openssl/kdferr.h                          minix-comp      crypto
+./usr/include/openssl/krb5_asn.h                        minix-comp      crypto,obsolete
+./usr/include/openssl/kssl.h                            minix-comp      crypto,obsolete
 ./usr/include/openssl/lhash.h                           minix-comp      crypto
+./usr/include/openssl/macros.h                          minix-comp      crypto
 ./usr/include/openssl/md2.h                             minix-comp      crypto
 ./usr/include/openssl/md4.h                             minix-comp      crypto
 ./usr/include/openssl/md5.h                             minix-comp      crypto
 ./usr/include/openssl/mdc2.h                            minix-comp      crypto
+./usr/include/openssl/ml_kem.h                          minix-comp      crypto
 ./usr/include/openssl/modes.h                           minix-comp      crypto
 ./usr/include/openssl/obj_mac.h                         minix-comp      crypto
 ./usr/include/openssl/objects.h                         minix-comp      crypto
+./usr/include/openssl/objectserr.h                      minix-comp      crypto
 ./usr/include/openssl/ocsp.h                            minix-comp      crypto
+./usr/include/openssl/ocsperr.h                         minix-comp      crypto
 ./usr/include/openssl/opensslconf.h                     minix-comp      crypto
 ./usr/include/openssl/opensslv.h                        minix-comp      crypto
 ./usr/include/openssl/ossl_typ.h                        minix-comp      crypto
+./usr/include/openssl/param_build.h                     minix-comp      crypto
+./usr/include/openssl/params.h                          minix-comp      crypto
 ./usr/include/openssl/pem.h                             minix-comp      crypto
 ./usr/include/openssl/pem2.h                            minix-comp      crypto
+./usr/include/openssl/pemerr.h                          minix-comp      crypto
 ./usr/include/openssl/pkcs12.h                          minix-comp      crypto
+./usr/include/openssl/pkcs12err.h                       minix-comp      crypto
 ./usr/include/openssl/pkcs7.h                           minix-comp      crypto
-./usr/include/openssl/pqueue.h                          minix-comp      crypto
+./usr/include/openssl/pkcs7err.h                        minix-comp      crypto
+./usr/include/openssl/pqueue.h                          minix-comp      crypto,obsolete
+./usr/include/openssl/prov_ssl.h                        minix-comp      crypto
+./usr/include/openssl/proverr.h                         minix-comp      crypto
+./usr/include/openssl/provider.h                        minix-comp      crypto
+./usr/include/openssl/quic.h                            minix-comp      crypto
 ./usr/include/openssl/rand.h                            minix-comp      crypto
+./usr/include/openssl/randerr.h                         minix-comp      crypto
 ./usr/include/openssl/rc2.h                             minix-comp      crypto
 ./usr/include/openssl/rc4.h                             minix-comp      crypto
 ./usr/include/openssl/rc5.h                             minix-comp      crypto
 ./usr/include/openssl/ripemd.h                          minix-comp      crypto
 ./usr/include/openssl/rsa.h                             minix-comp      crypto
+./usr/include/openssl/rsaerr.h                          minix-comp      crypto
 ./usr/include/openssl/safestack.h                       minix-comp      crypto
 ./usr/include/openssl/seed.h                            minix-comp      crypto
+./usr/include/openssl/self_test.h                       minix-comp      crypto
 ./usr/include/openssl/sha.h                             minix-comp      crypto
 ./usr/include/openssl/srp.h                             minix-comp      crypto
 ./usr/include/openssl/srtp.h                            minix-comp      crypto
 ./usr/include/openssl/ssl.h                             minix-comp      crypto
 ./usr/include/openssl/ssl2.h                            minix-comp      crypto
-./usr/include/openssl/ssl23.h                           minix-comp      crypto
+./usr/include/openssl/ssl23.h                           minix-comp      crypto,obsolete
 ./usr/include/openssl/ssl3.h                            minix-comp      crypto
+./usr/include/openssl/sslerr.h                          minix-comp      crypto
+./usr/include/openssl/sslerr_legacy.h                   minix-comp      crypto
 ./usr/include/openssl/stack.h                           minix-comp      crypto
 ./usr/include/openssl/store.h                           minix-comp      crypto
+./usr/include/openssl/storeerr.h                        minix-comp      crypto
 ./usr/include/openssl/symhacks.h                        minix-comp      crypto
+./usr/include/openssl/thread.h                          minix-comp      crypto
 ./usr/include/openssl/tls1.h                            minix-comp      crypto
+./usr/include/openssl/trace.h                           minix-comp      crypto
 ./usr/include/openssl/ts.h                              minix-comp      crypto
+./usr/include/openssl/tserr.h                           minix-comp      crypto
 ./usr/include/openssl/txt_db.h                          minix-comp      crypto
+./usr/include/openssl/types.h                           minix-comp      crypto
 ./usr/include/openssl/ui.h                              minix-comp      crypto
-./usr/include/openssl/ui_compat.h                       minix-comp      crypto
+./usr/include/openssl/ui_compat.h                       minix-comp      crypto,obsolete
+./usr/include/openssl/uierr.h                           minix-comp      crypto
 ./usr/include/openssl/whrlpool.h                        minix-comp      crypto
 ./usr/include/openssl/x509.h                            minix-comp      crypto
+./usr/include/openssl/x509_acert.h                      minix-comp      crypto
 ./usr/include/openssl/x509_vfy.h                        minix-comp      crypto
+./usr/include/openssl/x509err.h                         minix-comp      crypto
 ./usr/include/openssl/x509v3.h                          minix-comp      crypto
+./usr/include/openssl/x509v3err.h                       minix-comp      crypto
 ./usr/include/paths.h                                   minix-comp
 ./usr/include/pcap-namedb.h                             minix-comp
 ./usr/include/pcap                                      minix-comp
 ./usr/include/pcap.h                                    minix-comp
 ./usr/include/pcap/bpf.h                                minix-comp
+./usr/include/pcap/compiler-tests.h                     minix-comp
+./usr/include/pcap/dlt.h                                minix-comp
+./usr/include/pcap/funcattrs.h                          minix-comp
 ./usr/include/pcap/namedb.h                             minix-comp
+./usr/include/pcap/pcap-inttypes.h                      minix-comp
 ./usr/include/pcap/pcap.h                               minix-comp
+./usr/include/pcap/socket.h                             minix-comp
 ./usr/include/pci.h                                     minix-comp
 ./usr/include/poll.h                                    minix-comp
 ./usr/include/ppath                                     minix-comp
@@ -2030,8 +2108,8 @@
 ./usr/lib/libaudiodriver_pic.a                          minix-comp
 ./usr/lib/libbdev.a                                     minix-comp
 ./usr/lib/libbdev_pic.a                                 minix-comp
-./usr/lib/libbind9.a                                    minix-comp
-./usr/lib/libbind9_pic.a                                minix-comp
+./usr/lib/libbind9.a                                    minix-comp      obsolete
+./usr/lib/libbind9_pic.a                                minix-comp      obsolete
 ./usr/lib/libblockdriver.a                              minix-comp
 ./usr/lib/libblockdriver_pic.a                          minix-comp
 ./usr/lib/libbz2.a                                      minix-comp
@@ -2056,8 +2134,8 @@
 ./usr/lib/libddekit_usb_server_pic.a                    minix-comp
 ./usr/lib/libdevman.a                                   minix-comp
 ./usr/lib/libdevman_pic.a                               minix-comp
-./usr/lib/libdns.a                                      minix-comp
-./usr/lib/libdns_pic.a                                  minix-comp
+./usr/lib/libdns.a                                      minix-comp      obsolete
+./usr/lib/libdns_pic.a                                  minix-comp      obsolete
 ./usr/lib/libedit.a                                     minix-comp
 ./usr/lib/libedit_pic.a                                 minix-comp
 ./usr/lib/libelf.a                                      minix-comp
@@ -2086,14 +2164,14 @@
 ./usr/lib/libinputdriver_pic.a                          minix-comp
 ./usr/lib/libintl.a                                     minix-comp
 ./usr/lib/libintl_pic.a                                 minix-comp
-./usr/lib/libirs.a                                      minix-comp
-./usr/lib/libirs_pic.a                                  minix-comp
-./usr/lib/libisc.a                                      minix-comp
-./usr/lib/libisc_pic.a                                  minix-comp
-./usr/lib/libisccc.a                                    minix-comp
-./usr/lib/libisccc_pic.a                                minix-comp
-./usr/lib/libisccfg.a                                   minix-comp
-./usr/lib/libisccfg_pic.a                               minix-comp
+./usr/lib/libirs.a                                      minix-comp      obsolete
+./usr/lib/libirs_pic.a                                  minix-comp      obsolete
+./usr/lib/libisc.a                                      minix-comp      obsolete
+./usr/lib/libisc_pic.a                                  minix-comp      obsolete
+./usr/lib/libisccc.a                                    minix-comp      obsolete
+./usr/lib/libisccc_pic.a                                minix-comp      obsolete
+./usr/lib/libisccfg.a                                   minix-comp      obsolete
+./usr/lib/libisccfg_pic.a                               minix-comp      obsolete
 ./usr/lib/libkvm.a                                      minix-comp
 ./usr/lib/libkvm_pic.a                                  minix-comp
 ./usr/lib/libl.a                                        minix-comp
@@ -2101,8 +2179,8 @@
 ./usr/lib/liblua_pic.a                                  minix-comp
 ./usr/lib/liblwip.a                                     minix-comp
 ./usr/lib/liblwip_pic.a                                 minix-comp
-./usr/lib/liblwres.a                                    minix-comp
-./usr/lib/liblwres_pic.a                                minix-comp
+./usr/lib/liblwres.a                                    minix-comp      obsolete
+./usr/lib/liblwres_pic.a                                minix-comp      obsolete
 ./usr/lib/liblzma.a                                     minix-comp
 ./usr/lib/liblzma_pic.a                                 minix-comp
 ./usr/lib/libm.a                                        minix-comp

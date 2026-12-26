@@ -1,0 +1,101 @@
+TCP: cope with a peer that lowers its limits
+
+The other side of a connection decides how large a segment may be, and
+may change that while data is waiting to be sent:
+
+- tcp_write() must not assert that the last segment that waits is
+  within the limits, as it was made before they changed;
+- likewise tcp_split_unsent_seg();
+- the maximum segment size may be set in a SYN segment only.
+
+In addition, tcp_split_unsent_seg() did not remove the PSH and FIN
+flags from the first part of the segment, and on MINIX 3 it needs a
+buffer chain for the second.
+---
+--- a/src/core/tcp_in.c
++++ b/src/core/tcp_in.c
+@@ -2002,6 +2002,10 @@
+           /* An MSS option with the right option length. */
+           mss = (u16_t)(tcp_get_next_optbyte() << 8);
+           mss |= tcp_get_next_optbyte();
++          /* The option is for connection requests only (RFC 9293, 3.7.1) */
++          if (!(flags & TCP_SYN)) {
++            break;
++          }
+           /* Limit the mss to the configured TCP_MSS and prevent division by zero */
+           pcb->mss = ((mss > TCP_MSS) || (mss == 0)) ? TCP_MSS : mss;
+           break;
+--- a/src/core/tcp_out.c
++++ b/src/core/tcp_out.c
+@@ -486,8 +486,13 @@
+ 
+     /* Usable space at the end of the last unsent segment */
+     unsent_optlen = LWIP_TCP_OPT_LENGTH_SEGMENT(last_unsent->flags, pcb);
+-    LWIP_ASSERT("mss_local is too small", mss_local >= last_unsent->len + unsent_optlen);
+-    space = mss_local - (last_unsent->len + unsent_optlen);
++    /* The peer decides about the limits, which may have become smaller since
++     * this segment was made: do not extend it then. */
++    if (mss_local > last_unsent->len + unsent_optlen) {
++      space = mss_local - (last_unsent->len + unsent_optlen);
++    } else {
++      space = 0;
++    }
+ 
+     /*
+      * Phase 1: Copy data directly into an oversized pbuf.
+@@ -859,7 +864,6 @@
+     return ERR_OK;
+   }
+ 
+-  LWIP_ASSERT("split <= mss", split <= pcb->mss);
+   LWIP_ASSERT("useg->len > 0", useg->len > 0);
+ 
+   /* We should check that we don't exceed TCP_SND_QUEUELEN but we need
+@@ -877,7 +881,11 @@
+   remainder = useg->len - split;
+ 
+   /* Create new pbuf for the remainder of the split */
++#if defined(__minix)
++  p = pchain_alloc(PBUF_TRANSPORT, remainder + optlen);
++#else /* !defined(__minix) */
+   p = pbuf_alloc(PBUF_TRANSPORT, remainder + optlen, PBUF_RAM);
++#endif /* !defined(__minix) */
+   if (p == NULL) {
+     LWIP_DEBUGF(TCP_OUTPUT_DEBUG | LWIP_DBG_LEVEL_SERIOUS,
+                 ("tcp_split_unsent_seg: could not allocate memory for pbuf remainder %u\n", remainder));
+@@ -887,11 +895,25 @@
+   /* Offset into the original pbuf is past TCP/IP headers, options, and split amount */
+   offset = useg->p->tot_len - useg->len + split;
+   /* Copy remainder into new pbuf, headers and options will not be filled out */
++#if defined(__minix)
++  {
++    struct pbuf *r;
++    u16_t skip = optlen, copied = 0, chunk;
++
++    for (r = p; r != NULL; r = r->next) {
++      chunk = (u16_t)(r->len - skip);
++      copied = (u16_t)(copied + pbuf_copy_partial(useg->p, (u8_t *)r->payload + skip, chunk, (u16_t)(offset + copied)));
++      skip = 0;
++    }
++    LWIP_ASSERT("tcp_split_unsent_seg: remainder copied", copied == remainder);
++  }
++#else /* !defined(__minix) */
+   if (pbuf_copy_partial(useg->p, (u8_t *)p->payload + optlen, remainder, offset ) != remainder) {
+     LWIP_DEBUGF(TCP_OUTPUT_DEBUG | LWIP_DBG_LEVEL_SERIOUS,
+                 ("tcp_split_unsent_seg: could not copy pbuf remainder %u\n", remainder));
+     goto memerr;
+   }
++#endif /* !defined(__minix) */
+ #if TCP_CHECKSUM_ON_COPY
+   /* calculate the checksum on remainder data */
+   tcp_seg_add_chksum(~inet_chksum((const u8_t *)p->payload + optlen, remainder), remainder,
+@@ -935,7 +957,8 @@
+   successfully because we are modifying the original segment */
+   pbuf_realloc(useg->p, useg->p->tot_len - remainder);
+   useg->len -= remainder;
+-  TCPH_SET_FLAG(useg->tcphdr, split_flags);
++  /* This must also clear the flags that have moved to the remainder */
++  TCPH_FLAGS_SET(useg->tcphdr, split_flags);
+ #if TCP_OVERSIZE_DBGCHECK
+   /* By trimming, realloc may have actually shrunk the pbuf, so clear oversize_left */
+   useg->oversize_left = 0;

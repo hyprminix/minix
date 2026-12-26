@@ -1,7 +1,4 @@
-From 2d18d1680a4ea3a0300955675b4e11f596a85a85 Mon Sep 17 00:00:00 2001
-From: David van Moolenbroek <david@minix3.org>
-Date: Fri, 27 Jan 2017 00:10:49 +0000
-Subject: [PATCH 1/4] MINIX 3 only: mark various functions as weak
+MINIX 3 only: mark various functions as weak
 
 This patch aims to mark the following functions as weak:
 
@@ -21,15 +18,9 @@ find these functions' prototypes or the prototypes are incorrect--then
 both this patch and the LWIP service will have to be altered in order
 to achieve the same goal of overriding the above three functions.
 ---
- src/core/ipv4/ip4.c | 1 +
- src/core/ipv6/ip6.c | 2 ++
- 2 files changed, 3 insertions(+)
-
-diff --git a/src/core/ipv4/ip4.c b/src/core/ipv4/ip4.c
-index 2335452..d2b1751 100644
 --- a/src/core/ipv4/ip4.c
 +++ b/src/core/ipv4/ip4.c
-@@ -149,6 +149,7 @@ ip4_route_src(const ip4_addr_t *dest, const ip4_addr_t *src)
+@@ -149,6 +149,7 @@
   * @return the netif on which to send to reach dest
   */
  struct netif *
@@ -37,8 +28,6 @@ index 2335452..d2b1751 100644
  ip4_route(const ip4_addr_t *dest)
  {
  #if !LWIP_SINGLE_NETIF
-diff --git a/src/core/ipv6/ip6.c b/src/core/ipv6/ip6.c
-index 39e282e..88d998b 100644
 --- a/src/core/ipv6/ip6.c
 +++ b/src/core/ipv6/ip6.c
 @@ -83,6 +83,7 @@
@@ -49,7 +38,7 @@ index 39e282e..88d998b 100644
  ip6_route(const ip6_addr_t *src, const ip6_addr_t *dest)
  {
  #if LWIP_SINGLE_NETIF
-@@ -278,6 +279,7 @@ ip6_route(const ip6_addr_t *src, const ip6_addr_t *dest)
+@@ -280,6 +281,7 @@
   *         source address is found
   */
  const ip_addr_t *
@@ -57,6 +46,3 @@ index 39e282e..88d998b 100644
  ip6_select_source_address(struct netif *netif, const ip6_addr_t *dest)
  {
    const ip_addr_t *best_addr;
--- 
-2.5.2
-

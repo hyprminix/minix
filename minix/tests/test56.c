@@ -1229,6 +1229,59 @@ static void test_permissions(void) {
 	UNLINK(TEST_SUN_PATH);
 }
 
+/*
+ * Verify that the supplementary groups of the connecting process, and not those
+ * of the socket service, determine whether it may connect.
+ */
+static void test_permissions_group(void) {
+	static const gid_t sock_gid = 5000;
+	struct sockaddr_un addr;
+	gid_t gids[2];
+	pid_t pid;
+	int i, sd, sd2, rc, status;
+
+	memset(&addr, '\0', sizeof(struct sockaddr_un));
+	addr.sun_family = AF_UNIX;
+	strncpy(addr.sun_path, TEST_SUN_PATH, sizeof(addr.sun_path) - 1);
+
+	UNLINK(TEST_SUN_PATH);
+
+	SOCKET(sd, PF_UNIX, SOCK_STREAM, 0);
+	if (bind(sd, (struct sockaddr *) &addr, sizeof(addr)) != 0)
+		test_fail("bind() should have worked");
+	if (chown(TEST_SUN_PATH, 0, sock_gid) != 0) test_fail("chown");
+	if (chmod(TEST_SUN_PATH, 0660) != 0) test_fail("chmod");
+	if (listen(sd, 8) != 0) test_fail("listen(sd, 8) should have worked");
+
+	/* i = 0: not in the socket's group, i = 1: in that group. */
+	for (i = 0; i < 2; i++) {
+		pid = fork();
+		if (pid < 0) test_fail("unable to fork");
+		else if (pid == 0) {
+			errct = 0;
+			gids[0] = sock_gid + 1;
+			gids[1] = sock_gid;
+			if (setgroups(1 + i, gids) != 0) test_fail("setgroups");
+			if (setgid(998) != 0) test_fail("setgid");
+			if (setuid(999) != 0) test_fail("setuid");
+			SOCKET(sd2, PF_UNIX, SOCK_STREAM, 0);
+			rc = connect(sd2, (struct sockaddr *) &addr,
+			    sizeof(addr));
+			if (i == 0 && (rc != -1 || errno != EACCES))
+				test_fail("connect() should give EACCES");
+			if (i == 1 && rc != 0)
+				test_fail("connect() should have worked");
+			exit(errct);
+		}
+		if (waitpid(pid, &status, 0) != pid) test_fail("waitpid");
+		else if (!WIFEXITED(status)) test_fail("child crashed");
+		else errct += WEXITSTATUS(status);
+	}
+
+	CLOSE(sd);
+	UNLINK(TEST_SUN_PATH);
+}
+
 static void test_fd_passing(void) {
 	int status;
 	int sv[2];
@@ -1692,6 +1745,7 @@ int main(int argc, char *argv[])
 	test_shutdown(&info);
 	test_close(&info);
 	test_permissions();
+	test_permissions_group();
 	test_dup(&info);
 	test_dup2(&info);
 	test_socketpair();

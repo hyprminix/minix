@@ -1759,7 +1759,8 @@ roff_userdef(ROFF_ARGS)
 		strlcat(n2, arg[i], *szp);
 		strlcat(n2, cp + 3, *szp);
 
-		cp = n2 + (cp - n1);
+		/* Go on after the argument: it may contain "\\$1" itself. */
+		cp = n2 + (cp - n1) + strlen(arg[i]);
 		free(n1);
 		n1 = n2;
 	}

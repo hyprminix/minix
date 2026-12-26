@@ -1,4 +1,11 @@
 20261226:
+	MINIX 4.0.4: OS_RELEASE is 4.0.4 and OS_REV 400000400.  mpkg uses the
+	4.0.4 repository from now on.
+	The driver for Intel network cards (e1000) stopped receiving for good
+	when a burst of packets had filled all its buffers; fixed.  Install the
+	new /service/e1000 as well when upgrading.
+
+20261226:
 	The network service (lwip) uses the development version of lwIP of
 	2026-12-04 instead of one of 2017.  Damaged packets from the network
 	could stop the old service, which then came back without its

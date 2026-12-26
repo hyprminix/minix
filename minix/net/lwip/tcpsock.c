@@ -695,6 +695,17 @@ tcpsock_pcb_enqueue(struct tcpsock * tcp)
 	    !(tcpsock_get_flags(tcp) & TCPF_SENT_FIN)) {
 		err = tcp_shutdown(tcp->tcp_pcb, 0 /*shut_rx*/, 1 /*shut_tx*/);
 
+		/*
+		 * If lwIP is out of memory, it reports success, and enqueues
+		 * the FIN later.  We need to know when that happens, so undo
+		 * this and retry the call ourselves later instead.
+		 */
+		if (err == ERR_OK && (tcp->tcp_pcb->flags & TF_CLOSEPEND)) {
+			tcp_clear_flags(tcp->tcp_pcb, TF_CLOSEPEND);
+
+			err = ERR_MEM;
+		}
+
 		if (err == ERR_OK) {
 			/*
 			 * We have successfully enqueued a FIN.  The caller is
@@ -706,17 +717,6 @@ tcpsock_pcb_enqueue(struct tcpsock * tcp)
 			enqueued = TRUE;
 		} else {
 			assert(err == ERR_MEM);
-
-			/*
-			 * FIXME: the resolution for lwIP bug #47485 has taken
-			 * away even more control over the closing process from
-			 * us, making tracking sockets especially for SO_LINGER
-			 * even harder.  For now, we simply effectively undo
-			 * the patch by clearing TF_CLOSEPEND if tcp_shutdown()
-			 * returns ERR_MEM.  This will not be sustainable in
-			 * the long term, though.
-			 */
-			tcp->tcp_pcb->flags &= ~TF_CLOSEPEND;
 
 			tcpsock_set_flag(tcp, TCPF_FULL);
 		}
@@ -1019,7 +1019,7 @@ tcpsock_event_recv(void * arg, struct tcp_pcb * pcb __unused,
 	struct pbuf * pbuf, err_t err)
 {
 	struct tcpsock *tcp = (struct tcpsock *)arg;
-	struct pbuf *ptail, **pprevp;
+	struct pbuf *ptail, *pnext, **pprevp;
 	size_t len;
 
 	assert(tcp != NULL);
@@ -1095,6 +1095,24 @@ tcpsock_event_recv(void * arg, struct tcp_pcb * pcb __unused,
 	 * obvious benefit for us to support delaying data delivery like that.
 	 * In addition, testing its implementation reliably would be difficult.
 	 */
+
+	/*
+	 * The chain may have empty buffers: lwIP skips data that it already
+	 * has by moving the start of the data, without freeing buffers.  We do
+	 * not want those on the receive queue.
+	 */
+	for (pprevp = &pbuf; *pprevp != NULL; ) {
+		if ((*pprevp)->len == 0) {
+			pnext = (*pprevp)->next;
+			(*pprevp)->next = NULL;
+			pbuf_free(*pprevp);
+			*pprevp = pnext;
+		} else
+			pprevp = &(*pprevp)->next;
+	}
+
+	if (pbuf == NULL)
+		return ERR_OK;
 
 	len = (size_t)pbuf->tot_len;
 

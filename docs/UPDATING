@@ -1,4 +1,9 @@
 20261226:
+	The network service (lwip) uses the development version of lwIP of
+	2026-12-04 instead of one of 2017.  Damaged packets from the network
+	could stop the old service, which then came back without its
+	addresses.  It now also answers pings of more than 500 bytes, and
+	ignores ICMPv6 Redirect messages.
 	A process that waits for a child when that ends now also gets the
 	SIGCHLD signal, as POSIX requires; a handler for it runs before the
 	call returns.  If the process blocks the signal, as system(3) does, a

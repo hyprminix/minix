@@ -23,17 +23,14 @@
  * a small static memory pool and possibly in addition larger dynamically
  * allocated memory areas.  Allocations exceeding that fixed length must be
  * turned into chains of buffers.  Contiguous allocations that exceed the fixed
- * length are not supported, and (with a single patch to lwIP) should never be
+ * length are not supported, and (with a few patches to lwIP) should never be
  * made, either.  See the LWIP service's mempool module for more information.
  */
-#define MEM_LIBC_MALLOC                 1
+#define MEM_CUSTOM_ALLOCATOR            1
 
-#define mem_clib_malloc                 mempool_malloc
-#define mem_clib_calloc                 mempool_calloc
-#define mem_clib_free                   mempool_free
-
-/* Just in case, as lwIP does not use this definition.  Implement if needed. */
-#define mem_clib_realloc                __NOT_IMPLEMENTED
+#define MEM_CUSTOM_MALLOC               mempool_malloc
+#define MEM_CUSTOM_CALLOC               mempool_calloc
+#define MEM_CUSTOM_FREE                 mempool_free
 
 /*
  * Size of a single buffer in the memory pool, in bytes.  This definition is
@@ -97,7 +94,8 @@
  * just to be on the safe side.  For more information, see lwIP patch #9272 and
  * the references mentioned in lwIP's default definition of PBUF_NEEDS_COPY.
  */
-#define PBUF_NEEDS_COPY(p)              ((p)->type == PBUF_REF)
+#define PBUF_NEEDS_COPY(p)              \
+	(((p)->type_internal & PBUF_TYPE_FLAG_DATA_VOLATILE) != 0)
 
 #define LWIP_ARP                        1
 
@@ -171,15 +169,6 @@
  */
 #define IP_SOF_BROADCAST                1
 #define IP_SOF_BROADCAST_RECV           0
-
-/*
- * For TCP and UDP, lwIP currently iterates through port numbers sequentially
- * when selecting a port.  This option enables at least randomizing the
- * starting port number after start-up, but obviously that is not at all useful
- * for security purposes.  Still, it is better than nothing for the case it
- * aims to cover: likely selection of the same port numbers after each reboot.
- */
-#define LWIP_RANDOMIZE_INITIAL_LOCAL_PORTS 1
 
 #define LWIP_ICMP                       1
 
@@ -557,6 +546,13 @@
  */
 #define LWIP_ND6_NUM_PREFIXES           1
 #define LWIP_ND6_NUM_ROUTERS            1
+
+/*
+ * Since router advertisements are ignored, they cannot change settings of the
+ * interface either.  Without this, lwIP keeps a separate MTU for IPv6 that does
+ * not follow later changes of the interface's MTU.
+ */
+#define LWIP_ND6_ALLOW_RA_UPDATES       0
 
 /*
  * Hooks are in a separate file, to allow some of their parameter types to be

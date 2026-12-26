@@ -1636,18 +1636,19 @@ test92n(void)
 }
 
 /*
- * Test small and large ICMP echo ("ping") packets.  This test aims to confirm
- * expected behavior resulting from the LWIP service's memory pool policies:
- * lwIP should reply to ICMP echo requests that fit in a single 512-byte buffer
- * (including space for ethernet headers, even on loopback interfaces), but not
- * to requests exceeding a single buffer.
+ * Test small and large ICMP echo ("ping") packets.  The LWIP service has a
+ * memory pool with buffers of 512 bytes.  It should also reply to requests that
+ * do not fit in a single buffer.
  */
 static void
 test92o(void)
 {
 	struct sockaddr_in6 sin6;
 	struct icmp6_hdr packet;
-	char buf[512];
+	static const size_t size[] = { 512, 412, 1400, 8000 };
+	static unsigned char buf[8000], rbuf[8000];
+	unsigned int i, j;
+	ssize_t r;
 	int fd;
 
 	subtest = 15;
@@ -1659,39 +1660,36 @@ test92o(void)
 	sin6.sin6_family = AF_INET6;
 	memcpy(&sin6.sin6_addr, &in6addr_loopback, sizeof(sin6.sin6_addr));
 
-	memset(&packet, 0, sizeof(packet));
-	packet.icmp6_type = ICMP6_ECHO_REQUEST;
-	packet.icmp6_code = 0;
-	packet.icmp6_id = getpid();
-	packet.icmp6_seq = 1;
+	for (i = 0; i < __arraycount(size); i++) {
+		memset(&packet, 0, sizeof(packet));
+		packet.icmp6_type = ICMP6_ECHO_REQUEST;
+		packet.icmp6_code = 0;
+		packet.icmp6_id = getpid();
+		packet.icmp6_seq = i + 1;
 
-	memset(buf, 'A', sizeof(buf));
-	memcpy(buf, &packet, sizeof(packet));
+		for (j = 0; j < size[i]; j++)
+			buf[j] = (j * 7 + j / 256 + i) & 0xff;
+		memcpy(buf, &packet, sizeof(packet));
 
-	if (sendto(fd, buf, sizeof(buf), 0, (struct sockaddr *)&sin6,
-	    sizeof(sin6)) != sizeof(buf)) e(0);
+		if (sendto(fd, buf, size[i], 0, (struct sockaddr *)&sin6,
+		    sizeof(sin6)) != (ssize_t)size[i]) e(0);
 
-	packet.icmp6_seq = 2;
+		do {
+			memset(rbuf, '\0', sizeof(rbuf));
 
-	memset(buf, 'B', sizeof(buf));
-	memcpy(buf, &packet, sizeof(packet));
+			if ((r = recv(fd, rbuf, sizeof(rbuf), 0)) <= 0) e(0);
 
-	if (sendto(fd, buf, sizeof(buf) - 100, 0, (struct sockaddr *)&sin6,
-	    sizeof(sin6)) != sizeof(buf) - 100) e(0);
+			memcpy(&packet, rbuf, sizeof(packet));
+		} while (packet.icmp6_type == ICMP6_ECHO_REQUEST);
 
-	do {
-		memset(buf, '\0', sizeof(buf));
-
-		if (recv(fd, buf, sizeof(buf), 0) <= 0) e(0);
-
-		memcpy(&packet, buf, sizeof(packet));
-	} while (packet.icmp6_type == ICMP6_ECHO_REQUEST);
-
-	if (packet.icmp6_type != ICMP6_ECHO_REPLY) e(0);
-	if (packet.icmp6_code != 0) e(0);
-	if (packet.icmp6_id != getpid()) e(0);
-	if (packet.icmp6_seq != 2) e(0);
-	if (buf[sizeof(buf) - 101] != 'B') e(0);
+		if (r != (ssize_t)size[i]) e(0);
+		if (packet.icmp6_type != ICMP6_ECHO_REPLY) e(0);
+		if (packet.icmp6_code != 0) e(0);
+		if (packet.icmp6_id != getpid()) e(0);
+		if (packet.icmp6_seq != i + 1) e(0);
+		if (memcmp(&rbuf[sizeof(packet)], &buf[sizeof(packet)],
+		    size[i] - sizeof(packet)) != 0) e(0);
+	}
 
 	if (close(fd) != 0) e(0);
 }

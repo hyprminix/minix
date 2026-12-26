@@ -51,14 +51,11 @@
  *   far) more than 512 bytes.  We do not make such allocations ourselves, as
  *   we only ever create pbuf chains.  Thus, any such allocations come from
  *   lwIP.  There are a few locations in lwIP that attempt to make those kinds
- *   of allocations, but we replace one important case in the lwIP code with
- *   a chained allocation, (currently) leaving only one case: allocation of
- *   ICMP ping reply packets.  In this module, we outright *deny* any excessive
- *   allocations.  Practically, that means that no replies are generated for
- *   requests exceeding around 460 bytes, which is in fact not bad, especially
- *   since we have multicast ICMP ping replying enabled.  If any new cases of
- *   excessive allocations are added to lwIP in the future, we will have to
- *   deal with those on a case-by-case basis, but for now this should be all.
+ *   of allocations, for example for ICMP ping reply packets; we replace those
+ *   in the lwIP code with chained allocations.  In this module, we outright
+ *   *deny* any excessive allocations.  If any new cases of excessive
+ *   allocations are added to lwIP in the future, we will have to deal with
+ *   those on a case-by-case basis, but for now this should be all.
  *
  * This module caters to the first two types of allocations.  For large buffer
  * allocations, it provides a standard slab allocator, with a hardcoded slab
@@ -651,11 +648,9 @@ mempool_malloc(size_t size)
 {
 
 	/*
-	 * It is currently expected that there will be allocation attempts for
-	 * sizes larger than our large size, in particular for ICMP ping
-	 * replies as described elsewhere.  As such, we cannot print any
-	 * warnings here.  For now, refusing these excessive allocations should
-	 * not be a problem in practice.
+	 * Refuse allocations that are larger than our large size, as described
+	 * elsewhere.  Do not print a warning: if there is still such a case in
+	 * lwIP, packets from the network may well be able to trigger it.
 	 */
 	if (size > MEMPOOL_LARGE_SIZE)
 		return NULL;

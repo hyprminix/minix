@@ -1,0 +1,11 @@
+lwIP (https://github.com/lwip-tcpip/lwip), development version of 2026-12-04
+(commit af676ca4fc19), plus the changes in patches/.
+
+The latest release, 2.2.1 (2025), lacks many fixes for damaged packets.  Use a
+release again once there is a later one.
+
+Only the parts that MINIX uses are here: src/core, src/include and
+src/netif/ethernet.c.  The options are in lib/lwipopts.h; after an update, look
+at what has changed in src/include/lwip/opt.h and in UPGRADING.
+An option that lwIP has renamed is ignored without a warning: check that lwIP
+still uses every option that lwipopts.h sets.

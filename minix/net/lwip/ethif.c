@@ -425,6 +425,17 @@ ethif_can_recv(struct ethif * ethif)
 }
 
 /*
+ * Return TRUE if the given element of the send queue is one of our references
+ * to a packet, or FALSE if it is a copy of the packet itself.
+ */
+static int
+pbuf_is_ref(const struct pbuf * pbuf)
+{
+
+	return pbuf->type_internal == (uint8_t)PBUF_REF;
+}
+
+/*
  * Polling function, invoked after each message loop iteration.  Check whether
  * any configuration change or packets can be sent to the driver, and whether
  * any new packet receive requests can be enqueued at the driver.
@@ -455,7 +466,7 @@ ethif_poll(struct ifdev * ifdev)
 		while (ethif_can_send(ethif)) {
 			pref = *ethif->ethif_snd.es_unsentp;
 
-			if (pref->type == PBUF_REF)
+			if (pbuf_is_ref(pref))
 				pbuf = (struct pbuf *)pref->payload;
 			else
 				pbuf = pref;
@@ -1217,7 +1228,7 @@ ethif_dequeue_send(struct ethif * ethif)
 	 * already done with.  Otherwise, the copy of the packet is the
 	 * reference buffer itself.  In both cases we need to free that buffer.
 	 */
-	if (pref->type == PBUF_REF) {
+	if (pbuf_is_ref(pref)) {
 		pbuf = (struct pbuf *)pref->payload;
 
 		pbuf_free(pbuf);

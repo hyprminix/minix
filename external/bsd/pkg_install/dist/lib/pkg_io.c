@@ -145,17 +145,34 @@ open_archive_by_url(struct url *url, char **archive_name)
 
 	*archive_name = fetchStringifyURL(url);
 
-	a = archive_read_new();
-	archive_read_support_compression_all(a);
-	archive_read_support_format_all(a);
+	a = prepare_archive();
 	if (archive_read_open(a, f, fetch_archive_open, fetch_archive_read,
 	    fetch_archive_close)) {
 		free(*archive_name);
 		*archive_name = NULL;
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 
+	return a;
+}
+
+/*
+ * Accept only the formats that packages have.  There is no need to expose the
+ * code for all others to files from the network.
+ */
+struct archive *
+prepare_archive(void)
+{
+	struct archive *a = archive_read_new();
+	if (a == NULL)
+		errx(EXIT_FAILURE, "memory allocation failed");
+	archive_read_support_filter_gzip(a);
+	archive_read_support_filter_bzip2(a);
+	archive_read_support_filter_xz(a);
+	archive_read_support_format_ar(a);
+	archive_read_support_format_tar(a);
+	archive_read_set_options(a, "hdrcharset=BINARY");
 	return a;
 }
 
@@ -168,9 +185,7 @@ open_archive(const char *url, char **archive_name)
 	*archive_name = NULL;
 
 	if (!IS_URL(url)) {
-		a = archive_read_new();
-		archive_read_support_compression_all(a);
-		archive_read_support_format_all(a);
+		a = prepare_archive();
 		if (archive_read_open_filename(a, url, 1024)) {
 			archive_read_close(a);
 			return NULL;

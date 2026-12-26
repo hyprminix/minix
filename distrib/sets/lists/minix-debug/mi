@@ -542,7 +542,8 @@
 ./usr/libdata/debug/usr/lib/i18n/libmapper_serial.so.5.0.debug minix-debug     debug
 ./usr/libdata/debug/usr/lib/i18n/libmapper_std.so.5.0.debug minix-debug     debug
 ./usr/libdata/debug/usr/lib/i18n/libmapper_zone.so.5.0.debug minix-debug     debug
-./usr/libdata/debug/usr/lib/libarchive.so.3.1.debug     minix-debug     debug
+./usr/libdata/debug/usr/lib/libarchive.so.3.1.debug     minix-debug     obsolete
+./usr/libdata/debug/usr/lib/libarchive.so.5.2.debug     minix-debug     debug
 ./usr/libdata/debug/usr/lib/libatf-c++.so.1.0.debug     minix-debug     debug
 ./usr/libdata/debug/usr/lib/libatf-c.so.0.0.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libbfd.so.13.0.debug        minix-debug     debug
@@ -563,7 +564,8 @@
 ./usr/libdata/debug/usr/lib/libevent.so.4.0.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libevent_openssl.so.4.0.debug minix-debug     debug
 ./usr/libdata/debug/usr/lib/libexecinfo.so.0.0.debug    minix-debug     debug
-./usr/libdata/debug/usr/lib/libexpat.so.2.1.debug       minix-debug     debug
+./usr/libdata/debug/usr/lib/libexpat.so.2.1.debug       minix-debug     obsolete
+./usr/libdata/debug/usr/lib/libexpat.so.2.8.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libfetch.so.3.0.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libform.so.6.0.debug        minix-debug     debug
 ./usr/libdata/debug/usr/lib/libgcc_s.so.1.0.debug       minix-debug     debug
@@ -576,7 +578,8 @@
 ./usr/libdata/debug/usr/lib/liblua.so.5.3.debug         minix-debug     debug
 ./usr/libdata/debug/usr/lib/liblutok.so.2.0.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/liblwres.so.8.2.debug       minix-debug     debug,obsolete
-./usr/libdata/debug/usr/lib/liblzma.so.2.0.debug        minix-debug     debug
+./usr/libdata/debug/usr/lib/liblzma.so.2.0.debug        minix-debug     obsolete
+./usr/libdata/debug/usr/lib/liblzma.so.2.1.debug        minix-debug     debug
 ./usr/libdata/debug/usr/lib/libm.so.0.11.debug          minix-debug     debug
 ./usr/libdata/debug/usr/lib/libmagic.so.5.1.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libmenu.so.6.0.debug        minix-debug     debug
@@ -601,7 +604,8 @@
 ./usr/libdata/debug/usr/lib/libterminfo.so.1.0.debug    minix-debug     debug
 ./usr/libdata/debug/usr/lib/libutil.so.7.23.debug       minix-debug     debug
 ./usr/libdata/debug/usr/lib/libwrap.so.1.0.debug        minix-debug     debug
-./usr/libdata/debug/usr/lib/libz.so.1.0.debug           minix-debug     debug
+./usr/libdata/debug/usr/lib/libz.so.1.0.debug           minix-debug     obsolete
+./usr/libdata/debug/usr/lib/libz.so.1.1.debug           minix-debug     debug
 ./usr/libdata/debug/usr/libexec                         minix-debug
 ./usr/libdata/debug/usr/libexec/atf-check.debug         minix-debug     debug
 ./usr/libdata/debug/usr/libexec/bozohttpd.debug         minix-debug     debug

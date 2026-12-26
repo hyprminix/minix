@@ -1,4 +1,18 @@
 20261225:
+	New versions of the compression, archive and XML libraries: zlib 1.4,
+	bzip2 1.0.8, xz 5.8.5, expat 2.11.0 and libarchive 3.8.12.  Programs
+	that use the first four keep working.  libarchive is now
+	libarchive.so.5: rebuild programs that use it.  It has the functions of
+	version 3 only (archive_read_support_filter_*() instead of
+	archive_read_support_compression_*(), archive_read_free() instead of
+	archive_read_finish()).  unzip(1) is now the one of libarchive.
+	netpgpverify uses the zlib and bzip2 of the system.
+	open(2) now obeys O_NOFOLLOW and O_DIRECTORY, which VFS ignored: it
+	fails with ELOOP for a symbolic link and with ENOTDIR for anything but
+	a directory.  Core dumps no longer go through a symbolic link.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
+20261225:
 	dhcpcd is 10.5.3 instead of 6.9.3, in external/bsd/dhcpcd.  Most of it
 	now runs without root rights, as the new user _dhcpcd in
 	/var/chroot/dhcpcd.  On installed systems, add the user and the group

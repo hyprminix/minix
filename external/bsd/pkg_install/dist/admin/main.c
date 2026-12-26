@@ -625,7 +625,7 @@ main(int argc, char *argv[])
 				rc = 1;
 			free(archive_name);
 			if (!pkg)
-				archive_read_finish(pkg);
+				archive_read_free(pkg);
 		}
 		return rc;
 	} else if (strcasecmp(argv[0], "x509-sign-package") == 0) {

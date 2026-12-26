@@ -159,7 +159,7 @@ verify_signature_close_cb(struct archive *archive, void *cookie)
 {
 	struct signature_archive *state = cookie;
 
-	archive_read_finish(state->archive);
+	archive_read_free(state->archive);
 	free_signature_int(state);
 	return 0;
 }
@@ -330,7 +330,7 @@ pkg_verify_signature(const char *archive_name, struct archive **archive,
 	r = read_file_from_archive(archive_name, *archive, entry, HASH_FNAME,
 	    &hash_file, &hash_len);
 	if (r == -1) {
-		archive_read_finish(*archive);
+		archive_read_free(*archive);
 		*archive = NULL;
 		free(state);
 		goto no_valid_signature;
@@ -345,7 +345,7 @@ pkg_verify_signature(const char *archive_name, struct archive **archive,
 	r = read_file_from_archive(archive_name, *archive, entry, SIGNATURE_FNAME,
 	    &signature_file, &signature_len);
 	if (r == -1) {
-		archive_read_finish(*archive);
+		archive_read_free(*archive);
 		*archive = NULL;
 		free(state);
 		free(hash_file);
@@ -356,7 +356,7 @@ pkg_verify_signature(const char *archive_name, struct archive **archive,
 			    entry, GPG_SIGNATURE_FNAME,
 			    &signature_file, &signature_len);
 		if (r == -1) {
-			archive_read_finish(*archive);
+			archive_read_free(*archive);
 			*archive = NULL;
 			free(state);
 			free(hash_file);
@@ -399,13 +399,11 @@ pkg_verify_signature(const char *archive_name, struct archive **archive,
 
 	state->archive = *archive;
 
-	a = archive_read_new();
-	archive_read_support_compression_all(a);
-	archive_read_support_format_all(a);
+	a = prepare_archive();
 	if (archive_read_open(a, state, NULL, verify_signature_read_cb,
 	    verify_signature_close_cb)) {
 		warnx("Can't open signed package file");
-		archive_read_finish(a);
+		archive_read_free(a);
 		goto no_valid_signature;
 	}
 	*archive = a;
@@ -448,13 +446,11 @@ extract_pkgname(int fd)
 	ssize_t len;
 	int r;
 
-	a = archive_read_new();
-	archive_read_support_compression_all(a);
-	archive_read_support_format_all(a);
+	a = prepare_archive();
 	if (archive_read_open_fd(a, fd, 1024)) {
 		warnx("Cannot open binary package: %s",
 		    archive_error_string(a));
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 
@@ -462,17 +458,17 @@ extract_pkgname(int fd)
 	if (r != ARCHIVE_OK) {
 		warnx("Cannot extract package name: %s",
 		    r == ARCHIVE_EOF ? "EOF" : archive_error_string(a));
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 	if (strcmp(archive_entry_pathname(entry), "+CONTENTS") != 0) {
 		warnx("Invalid binary package, doesn't start with +CONTENTS");
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 	if (archive_entry_size(entry) > SSIZE_MAX - 1) {
 		warnx("+CONTENTS too large to process");
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 
@@ -482,12 +478,12 @@ extract_pkgname(int fd)
 	if (archive_read_data(a, buf, len) != len) {
 		warnx("Short read when extracing +CONTENTS");
 		free(buf);
-		archive_read_finish(a);
+		archive_read_free(a);
 		return NULL;
 	}
 	buf[len] = '\0';
 
-	archive_read_finish(a);
+	archive_read_free(a);
 
 	parse_plist(&plist, buf);
 	free(buf);
@@ -551,7 +547,7 @@ pkg_sign_x509(const char *name, const char *output, const char *key_file, const 
 		if (i + (off_t)sizeof(block) < archive_entry_size(entry))
 			block_len = sizeof(block);
 		else
-			block_len = archive_entry_size(entry) % sizeof(block);
+			block_len = archive_entry_size(entry) - i;
 		if (read(fd, block, block_len) != (ssize_t)block_len)
 			err(2, "short read");
 		hash_block(block, block_len, hash);
@@ -579,7 +575,6 @@ pkg_sign_x509(const char *name, const char *output, const char *key_file, const 
 	archive_entry_set_size(sign_entry, signature_len);
 
 	pkg = archive_write_new();
-	archive_write_set_compression_none(pkg);
 	archive_write_set_format_ar_bsd(pkg);
 	archive_write_open_filename(pkg, output);
 
@@ -600,7 +595,7 @@ pkg_sign_x509(const char *name, const char *output, const char *key_file, const 
 		if (i + (off_t)sizeof(block) < size)
 			block_len = sizeof(block);
 		else
-			block_len = size % sizeof(block);
+			block_len = size - i;
 		if (read(fd, block, block_len) != (ssize_t)block_len)
 			err(2, "short read");
 		archive_write_data(pkg, block, block_len);
@@ -608,7 +603,7 @@ pkg_sign_x509(const char *name, const char *output, const char *key_file, const 
 	archive_write_finish_entry(pkg);
 	archive_entry_free(entry);
 
-	archive_write_finish(pkg);
+	archive_write_free(pkg);
 
 	close(fd);
 
@@ -645,7 +640,7 @@ pkg_sign_gpg(const char *name, const char *output)
 		if (i + (off_t)sizeof(block) < archive_entry_size(entry))
 			block_len = sizeof(block);
 		else
-			block_len = archive_entry_size(entry) % sizeof(block);
+			block_len = archive_entry_size(entry) - i;
 		if (read(fd, block, block_len) != (ssize_t)block_len)
 			err(2, "short read");
 		hash_block(block, block_len, hash);
@@ -673,7 +668,6 @@ pkg_sign_gpg(const char *name, const char *output)
 	archive_entry_set_size(sign_entry, signature_len);
 
 	pkg = archive_write_new();
-	archive_write_set_compression_none(pkg);
 	archive_write_set_format_ar_bsd(pkg);
 	archive_write_open_filename(pkg, output);
 
@@ -694,7 +688,7 @@ pkg_sign_gpg(const char *name, const char *output)
 		if (i + (off_t)sizeof(block) < size)
 			block_len = sizeof(block);
 		else
-			block_len = size % sizeof(block);
+			block_len = size - i;
 		if (read(fd, block, block_len) != (ssize_t)block_len)
 			err(2, "short read");
 		archive_write_data(pkg, block, block_len);
@@ -702,7 +696,7 @@ pkg_sign_gpg(const char *name, const char *output)
 	archive_write_finish_entry(pkg);
 	archive_entry_free(entry);
 
-	archive_write_finish(pkg);
+	archive_write_free(pkg);
 
 	close(fd);
 

@@ -51,7 +51,7 @@
 ./lib/liblzf.so.1.0				base-sys-shlib		dynamicroot
 ./lib/liblzma.so				base-sys-shlib		dynamicroot
 ./lib/liblzma.so.2				base-sys-shlib		dynamicroot
-./lib/liblzma.so.2.0				base-sys-shlib		dynamicroot
+./lib/liblzma.so.2.1				base-sys-shlib		dynamicroot
 ./lib/libm.so					base-sys-shlib		dynamicroot
 ./lib/libm.so.0					base-sys-shlib		dynamicroot
 ./lib/libm.so.0.11				base-sys-shlib		dynamicroot
@@ -87,7 +87,7 @@
 ./lib/libutil.so.7.23				base-sys-shlib		dynamicroot
 ./lib/libz.so					base-sys-shlib		dynamicroot
 ./lib/libz.so.1					base-sys-shlib		dynamicroot
-./lib/libz.so.1.0				base-sys-shlib		dynamicroot
+./lib/libz.so.1.1				base-sys-shlib		dynamicroot
 ./lib/npf/ext_log.so				base-npf-shlib		dynamicroot,compatfile,npf
 ./lib/npf/ext_log.so.0				base-npf-shlib		dynamicroot,compatfile,npf
 ./lib/npf/ext_log.so.0.0			base-npf-shlib		dynamicroot,compatfile,npf
@@ -170,8 +170,8 @@
 ./usr/lib/libamu.so.5				base-amd-shlib		compatfile
 ./usr/lib/libamu.so.5.0				base-amd-shlib		compatfile
 ./usr/lib/libarchive.so				base-sys-shlib		compatfile
-./usr/lib/libarchive.so.3			base-sys-shlib		compatfile
-./usr/lib/libarchive.so.3.1			base-sys-shlib		compatfile
+./usr/lib/libarchive.so.5			base-sys-shlib		compatfile
+./usr/lib/libarchive.so.5.2			base-sys-shlib		compatfile
 ./usr/lib/libasan.so				base-sys-shlib		compatfile,gcc
 ./usr/lib/libasan.so.0				base-sys-shlib		compatfile,gcc
 ./usr/lib/libasan.so.0.0			base-sys-shlib		compatfile,gcc
@@ -274,7 +274,7 @@
 ./usr/lib/libexecinfo.so.0.0			base-sys-shlib		compatfile
 ./usr/lib/libexpat.so				base-sys-shlib		compatfile
 ./usr/lib/libexpat.so.2				base-sys-shlib		compatfile
-./usr/lib/libexpat.so.2.1			base-sys-shlib		compatfile
+./usr/lib/libexpat.so.2.8			base-sys-shlib		compatfile
 ./usr/lib/libfetch.so				base-sys-shlib		compatfile
 ./usr/lib/libfetch.so.3				base-sys-shlib		compatfile
 ./usr/lib/libfetch.so.3.0			base-sys-shlib		compatfile
@@ -376,7 +376,7 @@
 ./usr/lib/liblzf.so.1.0				base-sys-shlib		compatfile
 ./usr/lib/liblzma.so				base-sys-shlib		compatfile
 ./usr/lib/liblzma.so.2				base-sys-shlib		compatfile
-./usr/lib/liblzma.so.2.0			base-sys-shlib		compatfile
+./usr/lib/liblzma.so.2.1			base-sys-shlib		compatfile
 ./usr/lib/libm.so				base-sys-shlib		compatfile
 ./usr/lib/libm.so.0				base-sys-shlib		compatfile
 ./usr/lib/libm.so.0.11				base-sys-shlib		compatfile
@@ -802,7 +802,7 @@
 ./usr/lib/libwrap.so.1.0			base-net-shlib		compatfile
 ./usr/lib/libz.so				base-sys-shlib		compatfile
 ./usr/lib/libz.so.1				base-sys-shlib		compatfile
-./usr/lib/libz.so.1.0				base-sys-shlib		compatfile
+./usr/lib/libz.so.1.1				base-sys-shlib		compatfile
 ./usr/lib/libzfs.so				base-zfs-shlib		compatfile,zfs
 ./usr/lib/libzfs.so.0				base-zfs-shlib		compatfile,zfs
 ./usr/lib/libzfs.so.0.0				base-zfs-shlib		compatfile,zfs

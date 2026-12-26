@@ -792,7 +792,7 @@ extract_files(struct pkg_task *pkg)
 		if (owner != NULL)
 			archive_entry_set_uname(pkg->entry, owner);
 		if (group != NULL)
-			archive_entry_set_uname(pkg->entry, group);
+			archive_entry_set_gname(pkg->entry, group);
 		if (permissions != NULL) {
 			mode_t mode;
 
@@ -833,7 +833,7 @@ out:
 	if (!NoRecord)
 		pkgdb_close();
 	archive_write_close(writer);
-	archive_write_finish(writer);
+	archive_write_free(writer);
 
 	return r;
 }
@@ -1582,7 +1582,7 @@ clean_memory:
 	free_plist(&pkg->plist);
 	free_meta_data(pkg);
 	if (pkg->archive)
-		archive_read_finish(pkg->archive);
+		archive_read_free(pkg->archive);
 	free(pkg->other_version);
 	free(pkg->pkgname);
 clean_find_archive:

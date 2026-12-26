@@ -9,8 +9,6 @@ SRCS+=libverify.c
 SRCS+=misc.c
 SRCS+=pgpsum.c
 SRCS+=rsa.c
-SRCS+=bzlib.c
-SRCS+=zlib.c
 SRCS+=sha1.c
 SRCS+=sha2.c
 SRCS+=md5c.c
@@ -19,6 +17,11 @@ SRCS+=tiger.c
 CPPFLAGS+=-I${.CURDIR} -I${EXTDIST}/src/netpgpverify
 MAN=libnetpgpverify.3
 WARNS=5
+
+# __MINIX: use the libraries of the system, not old copies of them.
+LIBDPLIBS+=	bz2	${NETBSDSRCDIR}/lib/libbz2 \
+		z	${NETBSDSRCDIR}/lib/libz
+
 #.if defined(__MINIX)
 #LSC: While Compiling with -O3:
 #<..>/lib/verify/../../dist/src/netpgpverify/bignum.c:802:5: error: assuming signed overflow does not occur when assuming that (X + c) < X is always false [-Werror=strict-overflow]

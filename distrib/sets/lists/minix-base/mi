@@ -796,8 +796,10 @@
 ./usr/lib/keymaps/us-std.map                            minix-base
 ./usr/lib/keymaps/us-swap.map                           minix-base
 ./usr/lib/libarchive.so                                 minix-base
-./usr/lib/libarchive.so.3                               minix-base
-./usr/lib/libarchive.so.3.1                             minix-base
+./usr/lib/libarchive.so.3                               minix-base      obsolete
+./usr/lib/libarchive.so.5                               minix-base
+./usr/lib/libarchive.so.3.1                             minix-base      obsolete
+./usr/lib/libarchive.so.5.2                             minix-base
 ./usr/lib/libatf-c++.a                                  minix-base      atf
 ./usr/lib/libatf-c++.so.1.0                             minix-base      atf
 ./usr/lib/libatf-c++.so.1                               minix-base      atf
@@ -878,7 +880,8 @@
 ./usr/lib/libexecinfo.so.0.0                            minix-base
 ./usr/lib/libexpat.so                                   minix-base
 ./usr/lib/libexpat.so.2                                 minix-base
-./usr/lib/libexpat.so.2.1                               minix-base
+./usr/lib/libexpat.so.2.1                               minix-base      obsolete
+./usr/lib/libexpat.so.2.8                               minix-base
 ./usr/lib/libfetch.so                                   minix-base
 ./usr/lib/libfetch.so.3                                 minix-base
 ./usr/lib/libfetch.so.3.0                               minix-base
@@ -925,7 +928,8 @@
 ./usr/lib/liblzma.so.1.1                                minix-base      obsolete
 ./usr/lib/liblzma.so.1                                  minix-base      obsolete
 ./usr/lib/liblzma.so.2                                  minix-base
-./usr/lib/liblzma.so.2.0                                minix-base
+./usr/lib/liblzma.so.2.0                                minix-base      obsolete
+./usr/lib/liblzma.so.2.1                                minix-base
 ./usr/lib/libm.so                                       minix-base
 ./usr/lib/libm.so.0                                     minix-base
 ./usr/lib/libm.so.0.10                                  minix-base      obsolete
@@ -1028,7 +1032,8 @@
 ./usr/lib/libwrap.so.1.0                                minix-base
 ./usr/lib/libz.so                                       minix-base
 ./usr/lib/libz.so.1                                     minix-base
-./usr/lib/libz.so.1.0                                   minix-base
+./usr/lib/libz.so.1.0                                   minix-base      obsolete
+./usr/lib/libz.so.1.1                                   minix-base
 ./usr/lib/lua                                           minix-base
 ./usr/lib/lua/5.1                                       minix-base      obsolete
 ./usr/lib/lua/5.1/gpio.so                               minix-base      obsolete
@@ -1046,8 +1051,11 @@
 ./usr/lib/pkgconfig/atf-c++.pc                          minix-base      atf
 ./usr/lib/pkgconfig/atf-c.pc                            minix-base      atf
 ./usr/lib/pkgconfig/atf-sh.pc                           minix-base      atf
+./usr/lib/pkgconfig/expat.pc                            minix-base
 ./usr/lib/pkgconfig/kyua-testers.pc                     minix-base      kyua
+./usr/lib/pkgconfig/libarchive.pc                       minix-base
 ./usr/lib/pkgconfig/libcrypto.pc                        minix-base      crypto
+./usr/lib/pkgconfig/liblzma.pc                          minix-base
 ./usr/lib/pkgconfig/libssl.pc                           minix-base      crypto
 ./usr/lib/pkgconfig/lutok.pc                            minix-base      kyua
 ./usr/lib/pkgconfig/openssl.pc                          minix-base      crypto

@@ -1,0 +1,28 @@
+BIND 9.20.32 (https://ftp.isc.org/isc/bind9/9.20.32/bind-9.20.32.tar.xz,
+sha256 309b1acd..., signed by ISC): only what dig, host and nslookup need.
+The server, its tools and libraries (libns, libisccc) and the tests are left
+out.  dist/configure.ac and dist/srcid are here for reference only.
+
+Not in this build: DNS over HTTPS (needs nghttp2), GSS-TSIG, IDN, GeoIP and
+dnstap.
+
+It uses ../../mit/libuv and ../../lgpl2/userspace-rcu.  Those two and the three
+libraries here are private: they are linked into the programs and not
+installed.
+
+Made by hand or generated:
+- include/config.h: by hand, from the checks in dist/configure.ac.  Look for
+  macros that are used and not mentioned there when updating.
+- include/dns/{enumtype,enumclass,rdatastruct,code}.h: by dist/lib/dns/gen.c,
+  as in dist's lib/dns/Makefile.am
+- include/{isc,dns}/probes.h: from probes.d, with empty macros
+- include/stdalign.h: MINIX has none
+
+Changes in dist, most of them for clang 3.6:
+- lib/isc/include/isc/overflow.h: other macros for compilers without
+  __builtin_*_overflow()
+- lib/isc/include/isc/refcount.h, lib/isc/histo.c, lib/isc/netmgr/netmgr-int.h,
+  lib/dns/xfrin.c: casts, as atomic_load() refuses pointers to const
+- lib/dns/qpzone.c: atomic_load() for atomic fields in conditions, which
+  otherwise crash the compiler
+- lib/isc/include/isc/endian.h, lib/isc/jemalloc_shim.h, lib/isc/thread.c: MINIX

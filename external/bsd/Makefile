@@ -3,7 +3,7 @@
 .include <bsd.own.mk>
 
 #MINIX:
-SUBDIR=	bind byacc dhcpcd \
+SUBDIR=	byacc dhcpcd \
 	fetch file flex less \
 	libarchive libevent libpcap mdocml \
 	openresolv tcpdump tmux top

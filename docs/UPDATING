@@ -1,4 +1,8 @@
 20261226:
+	dig, host and nslookup are from BIND 9.20.32 instead of 9.10, in
+	external/mpl/bind.  dig now checks TSIG signatures and knows DNS over
+	TLS (dig +tls).  +sigchase and +topdown are gone.  The manual page is
+	nslookup(1) instead of nslookup(8).
 	A signal handler now always interrupts poll(2), select(2) and
 	epoll_wait(): they fail with EINTR also if the handler was set with
 	SA_RESTART or signal(3), as on other systems.  They used to start over,

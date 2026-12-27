@@ -1,4 +1,8 @@
 20261227:
+	MINIX 4.0.5: OS_RELEASE is 4.0.5 and OS_REV 400000500.  mpkg uses the
+	4.0.5 repository from now on.
+
+20261227:
 	fcntl(2) file locks (and flock(3), which uses them): unlocking a region
 	no longer removes the locks of other processes, a new lock replaces the
 	process's own ones instead of being added to them, and there can be

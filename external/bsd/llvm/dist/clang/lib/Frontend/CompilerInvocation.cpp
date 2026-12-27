@@ -342,6 +342,21 @@ static void parseSanitizerKinds(StringRef FlagName,
   }
 }
 
+static bool ParseFilePrefixMap(FilePrefixMap &Map, ArgList &Args,
+                               DiagnosticsEngine &Diags) {
+  bool Success = true;
+  for (const std::string &V : Args.getAllArgValues(OPT_ffile_prefix_map_EQ)) {
+    size_t Eq = V.find('=');
+    if (Eq == std::string::npos || Eq == 0) {
+      Diags.Report(diag::err_drv_invalid_file_prefix_map) << V;
+      Success = false;
+      continue;
+    }
+    Map.push_back(std::make_pair(V.substr(0, Eq), V.substr(Eq + 1)));
+  }
+  return Success;
+}
+
 static bool ParseCodeGenArgs(CodeGenOptions &Opts, ArgList &Args, InputKind IK,
                              DiagnosticsEngine &Diags,
                              const TargetOptions &TargetOpts) {
@@ -1875,6 +1890,9 @@ bool CompilerInvocation::CreateFromArgs(CompilerInvocation &Res,
   // parameters from the function and the "FileManager.h" #include.
   FileManager FileMgr(Res.getFileSystemOpts());
   ParsePreprocessorArgs(Res.getPreprocessorOpts(), *Args, FileMgr, Diags);
+  Success &= ParseFilePrefixMap(Res.getCodeGenOpts().FilePrefixes, *Args,
+                                Diags);
+  Res.getLangOpts()->FilePrefixes = Res.getCodeGenOpts().FilePrefixes;
   ParsePreprocessorOutputArgs(Res.getPreprocessorOutputOpts(), *Args,
                               Res.getFrontendOpts().ProgramAction);
   return Success;

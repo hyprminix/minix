@@ -237,7 +237,12 @@ etc-release: .EXEC .MAKE
 		echo ; \
 		echo "Build settings:"; \
 		echo ; \
-		${PRINT_PARAMS} ; \
+		${PRINT_PARAMS} | ${TOOL_SED} \
+		    -e 's|${DESTDIR}|/usr/obj/destdir.${MACHINE}|g' \
+		    -e 's|${TOOLDIR}|/usr/obj/tooldir|g' \
+		    -e 's|${_SRC_TOP_OBJ_}|/usr/obj|g' \
+		    -e 's|${_SRC_TOP_OBJ_:tA}|/usr/obj|g' \
+		    -e 's|${NETBSDSRCDIR}|/usr/src|g' ; \
 	) >${.OBJDIR}/${.TARGET}
 
 install-etc-release: .PHONY etc-release

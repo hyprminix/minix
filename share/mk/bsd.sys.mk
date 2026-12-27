@@ -34,6 +34,25 @@ CPPFLAGS+=	-Wp,-iremap,${DESTDIR}/:/
 CPPFLAGS+=	-Wp,-iremap,${X11SRCDIR}:/usr/xsrc
 .endif
 
+.if defined(__MINIX) && ${_SRC_TOP_:U} != "" && \
+    !defined(HOSTPROG) && !defined(HOSTPROG_CXX) && !defined(HOSTLIB)
+# Keep the directories of the computer that builds the system, which can
+# contain the user's name, out of the object files: __FILE__, file symbols
+# and debug information name /usr/src and /usr/obj instead.  The last match
+# wins.
+.for _d in ${NETBSDSRCDIR} ${NETBSDSRCDIR:tA}
+_PREFIXMAP+=	-ffile-prefix-map=${_d}=/usr/src
+.endfor
+.for _d in ${_SRC_TOP_OBJ_} ${_SRC_TOP_OBJ_:tA}
+_PREFIXMAP+=	-ffile-prefix-map=${_d}=/usr/obj
+.endfor
+.if !empty(DESTDIR:U)
+_PREFIXMAP+=	-ffile-prefix-map=${DESTDIR}/=/
+_PREFIXMAP+=	-ffile-prefix-map=${DESTDIR:tA}/=/
+.endif
+CPPFLAGS+=	${${ACTIVE_CC} == "clang":? ${_PREFIXMAP:u} :}
+.endif
+
 # NetBSD sources use C99 style, with some GCC extensions.
 CFLAGS+=	${${ACTIVE_CC} == "clang":? -std=gnu99 :}
 CFLAGS+=	${${ACTIVE_CC} == "gcc":? -std=gnu99 :}

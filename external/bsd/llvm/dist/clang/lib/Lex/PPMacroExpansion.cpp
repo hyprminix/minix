@@ -1310,7 +1310,7 @@ void Preprocessor::ExpandBuiltinMacro(Token &Tok) {
     // Escape this filename.  Turn '\' -> '\\' '"' -> '\"'
     SmallString<128> FN;
     if (PLoc.isValid()) {
-      FN += PLoc.getFilename();
+      FN += remapFilePrefix(LangOpts.FilePrefixes, PLoc.getFilename());
       Lexer::Stringify(FN);
       OS << '"' << FN.str() << '"';
     }

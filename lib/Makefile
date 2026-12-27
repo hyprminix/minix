@@ -142,6 +142,8 @@ SUBDIR+=        ../external/cddl/osnet/lib/libuutil
 
 SUBDIR+=	../external/mit/expat/lib
 
+# before the .WAIT below: libmagic and libarchive depend on it
+SUBDIR+=	../external/public-domain/xz/lib	# depends on libpthread
 SUBDIR+=	../external/public-domain/sqlite/lib
 
 #SUBDIR+=	../gnu/lib/libmalloc
@@ -180,8 +182,6 @@ SUBDIR+=	../external/bsd/librtld_db/lib		# depends on libutil
 SUBDIR+=        ../external/cddl/osnet/lib/libctf
 .endif
 
-SUBDIR+=	../external/public-domain/xz/lib	# depends on libpthread
-
 .if (${MKCRYPTO} != "no")
 SUBDIR+=	../crypto/external/bsd/netpgp/lib/verify # depends on libz
 .endif
@@ -210,7 +210,7 @@ SUBDIR+=	libnpf		# depends on libprop
 SUBDIR+=	../crypto/external/${EXTERNAL_OPENSSL_SUBDIR}/lib # depends on libcrypt
 .endif
 
-SUBDIR+=	../external/bsd/file/lib	# depends on libz
+SUBDIR+=	../external/bsd/file/lib	# depends on libz, liblzma
 
 .if (${MKISCSI} != "no")
 SUBDIR+=	../external/bsd/iscsi/lib	# depends on libpthread

@@ -61,7 +61,7 @@ namespace {
                       CoverageSourceInfo *CoverageInfo = nullptr)
       : Diags(diags), Ctx(nullptr), CodeGenOpts(CGO), HandlingTopLevelDecls(0),
         CoverageInfo(CoverageInfo),
-        M(new llvm::Module(ModuleName, C)) {}
+        M(new llvm::Module(remapFilePrefix(CGO.FilePrefixes, ModuleName), C)) {}
 
     virtual ~CodeGeneratorImpl() {
       // There should normally not be any leftover inline method definitions.

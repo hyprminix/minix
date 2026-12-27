@@ -934,7 +934,8 @@ void TypePrinter::printTag(TagDecl *D, raw_ostream &OS) {
       PresumedLoc PLoc = D->getASTContext().getSourceManager().getPresumedLoc(
           D->getLocation());
       if (PLoc.isValid()) {
-        OS << " at " << PLoc.getFilename()
+        OS << " at "
+           << remapFilePrefix(Policy.LangOpts.FilePrefixes, PLoc.getFilename())
            << ':' << PLoc.getLine()
            << ':' << PLoc.getColumn();
       }

@@ -35,6 +35,32 @@ add_link_spec()
 }
 
 #
+# Stop if a file of the image names the directory of the sources or of the
+# build: it tells everybody who gets the image about the computer that made
+# it, such as the user's name.  See _PREFIXMAP in share/mk/bsd.sys.mk.
+#
+check_build_paths()
+{
+	[ "${ALLOW_BUILD_PATHS}" = yes ] && return 0
+	_found=
+	for _dir in "$(pwd -P)" "$(cd ${OBJ} && pwd -P)"
+	do
+		case ${_dir} in
+		/usr/src|/usr/obj)	continue ;;
+		esac
+		_found="${_found}$(cd ${ROOT_DIR} &&
+		    LC_ALL=C grep -rlF -- "${_dir}" . | head -20)
+"
+	done
+	_found=$(echo "${_found}" | sed '/^$/d')
+	[ -z "${_found}" ] && return 0
+	echo "These files contain the path of this source or object directory:"
+	echo "${_found}"
+	echo "Fix them, or set ALLOW_BUILD_PATHS=yes to make the image anyway."
+	exit 1
+}
+
+#
 # workdir handling
 #
 

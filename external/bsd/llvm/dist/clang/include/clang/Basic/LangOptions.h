@@ -16,6 +16,7 @@
 #define LLVM_CLANG_BASIC_LANGOPTIONS_H
 
 #include "clang/Basic/CommentOptions.h"
+#include "clang/Basic/FilePrefixMap.h"
 #include "clang/Basic/LLVM.h"
 #include "clang/Basic/ObjCRuntime.h"
 #include "clang/Basic/Sanitizers.h"
@@ -77,6 +78,10 @@ public:
   clang::ObjCRuntime ObjCRuntime;
 
   std::string ObjCConstantStringClass;
+
+  /// \brief The prefixes to replace in __FILE__ and in the names of unnamed
+  /// types.
+  FilePrefixMap FilePrefixes;
   
   /// \brief The name of the handler function to be called when -ftrapv is
   /// specified.

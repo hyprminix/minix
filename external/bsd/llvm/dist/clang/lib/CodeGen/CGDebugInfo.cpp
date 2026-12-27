@@ -110,7 +110,9 @@ void CGDebugInfo::setLocation(SourceLocation Loc) {
   llvm::DIScope Scope(LexicalBlockStack.back());
   PresumedLoc PCLoc = SM.getPresumedLoc(CurLoc);
 
-  if (PCLoc.isInvalid() || Scope.getFilename() == PCLoc.getFilename())
+  if (PCLoc.isInvalid() ||
+      Scope.getFilename() == remapFilePrefix(CGM.getCodeGenOpts().FilePrefixes,
+                                             PCLoc.getFilename()))
     return;
 
   if (Scope.isLexicalBlockFile()) {
@@ -256,7 +258,9 @@ llvm::DIFile CGDebugInfo::getOrCreateFile(SourceLocation Loc) {
       return llvm::DIFile(cast<llvm::MDNode>(V));
   }
 
-  llvm::DIFile F = DBuilder.createFile(PLoc.getFilename(), getCurrentDirname());
+  llvm::DIFile F = DBuilder.createFile(
+      remapFilePrefix(CGM.getCodeGenOpts().FilePrefixes, PLoc.getFilename()),
+      getCurrentDirname());
 
   DIFileCache[fname].reset(F);
   return F;
@@ -292,14 +296,15 @@ unsigned CGDebugInfo::getColumnNumber(SourceLocation Loc, bool Force) {
 }
 
 StringRef CGDebugInfo::getCurrentDirname() {
-  if (!CGM.getCodeGenOpts().DebugCompilationDir.empty())
-    return CGM.getCodeGenOpts().DebugCompilationDir;
-
   if (!CWDName.empty())
     return CWDName;
   SmallString<256> CWD;
-  llvm::sys::fs::current_path(CWD);
-  return CWDName = internString(CWD);
+  if (!CGM.getCodeGenOpts().DebugCompilationDir.empty())
+    CWD = CGM.getCodeGenOpts().DebugCompilationDir;
+  else
+    llvm::sys::fs::current_path(CWD);
+  return CWDName = internString(
+             remapFilePrefix(CGM.getCodeGenOpts().FilePrefixes, CWD));
 }
 
 /// CreateCompileUnit - Create new compile unit.
@@ -333,7 +338,8 @@ void CGDebugInfo::CreateCompileUnit() {
   }
 
   // Save filename string.
-  StringRef Filename = internString(MainFileName);
+  StringRef Filename = internString(
+      remapFilePrefix(CGM.getCodeGenOpts().FilePrefixes, MainFileName));
 
   // Save split dwarf file string.
   std::string SplitDwarfFile = CGM.getCodeGenOpts().SplitDwarfFile;

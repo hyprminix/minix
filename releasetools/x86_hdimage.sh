@@ -76,6 +76,9 @@ then
 	apply_distro_hook "$DISTRO_HOOK"
 fi
 
+echo "Checking for paths of this computer..."
+check_build_paths
+
 echo "Creating specification files..."
 create_input_spec
 create_protos "usr home"

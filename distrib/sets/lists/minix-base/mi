@@ -1243,16 +1243,16 @@
 ./usr/share/doc/reference/ref8                          minix-base
 ./usr/share/doc/reference/ref8/bind9                    minix-base
 ./usr/share/doc/reference/ref8/bind9/arm                minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch01.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch02.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch03.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch04.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch05.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch06.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch07.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch08.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch09.html minix-base
-./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.html    minix-base
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch01.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch02.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch03.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch04.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch05.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch06.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch07.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch08.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.ch09.html minix-base	obsolete
+./usr/share/doc/reference/ref8/bind9/arm/Bv9ARM.html    minix-base	obsolete
 ./usr/share/doc/usd                                     minix-base
 ./usr/share/doc/usd/03.shell                            minix-base      obsolete
 ./usr/share/doc/usd/03.shell/Makefile                   minix-base      obsolete
@@ -3737,7 +3737,7 @@
 ./usr/share/zoneinfo/Canada                             minix-base
 ./usr/share/zoneinfo/Canada/Atlantic                    minix-base
 ./usr/share/zoneinfo/Canada/Central                     minix-base
-./usr/share/zoneinfo/Canada/East-Saskatchewan           minix-base
+./usr/share/zoneinfo/Canada/East-Saskatchewan           minix-base	obsolete
 ./usr/share/zoneinfo/Canada/Eastern                     minix-base
 ./usr/share/zoneinfo/Canada/Mountain                    minix-base
 ./usr/share/zoneinfo/Canada/Newfoundland                minix-base

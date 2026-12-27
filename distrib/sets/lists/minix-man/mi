@@ -248,6 +248,7 @@
 ./usr/man/man1/nl.1                                     minix-man
 ./usr/man/man1/nm.1                                     minix-man       binutils
 ./usr/man/man1/nohup.1                                  minix-man
+./usr/man/man1/nslookup.1                               minix-man
 ./usr/man/man1/nsupdate.1                               minix-man       obsolete
 ./usr/man/man1/objcopy.1                                minix-man       binutils
 ./usr/man/man1/objdump.1                                minix-man       binutils
@@ -4523,7 +4524,7 @@
 ./usr/man/man8/nologin.8                                minix-man
 ./usr/man/man8/nonamed.8                                minix-man       obsolete
 ./usr/man/man8/nsec3hash.8                              minix-man       obsolete
-./usr/man/man8/nslookup.8                               minix-man
+./usr/man/man8/nslookup.8                               minix-man       obsolete
 ./usr/man/man8/ossdevlinks.8                            minix-man       obsolete
 ./usr/man/man8/part.8                                   minix-man
 ./usr/man/man8/partition.8                              minix-man

@@ -1,0 +1,7 @@
+libuv 1.53.0 (https://dist.libuv.org/dist/v1.53.0/libuv-v1.53.0.tar.gz, sha256
+cb0d6dd2...), without the files for other systems, documentation and tests.
+A private library, for BIND (../../mpl/bind).
+
+The changes for MINIX are those of the package libuv in minix-ports
+(patches/libuv-1.53.0-minix.patch); src/unix/minix.c is new.  Only
+the #include <unistd.h> in that file is not in the package's patch.

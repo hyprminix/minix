@@ -289,7 +289,10 @@ SUBDIR+=	../external/bsd/openldap/lib	# depends on libcrypto, ...
 #==================== 3rd library dependency barrier ====================
 SUBDIR+=	.WAIT
 
-SUBDIR+=	../external/bsd/bind/lib	# depends on heimdal, libcrypto
+#MINIX: private libraries, for dig, host and nslookup
+SUBDIR+=	../external/lgpl2/userspace-rcu/lib
+SUBDIR+=	../external/mit/libuv/lib
+SUBDIR+=	../external/mpl/bind/lib	# depends on libcrypto
 
 .if ${MKDTRACE} != "no"
 SUBDIR+=        ../external/cddl/osnet/lib/libdtrace	# depends on libproc

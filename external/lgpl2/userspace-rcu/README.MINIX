@@ -1,0 +1,9 @@
+Userspace RCU 0.15.7 (https://lttng.org/files/urcu/userspace-rcu-0.15.7.tar.bz2,
+sha256 2556b83a...), without the parts for other flavours, documentation and
+tests.  A private library, for BIND (../../mpl/bind).
+
+Only the "mb" flavour is built: the default one needs the system call
+membarrier(2).
+
+include/urcu/config.h is written by hand.  Changed for MINIX:
+include/urcu/syscall-compat.h.

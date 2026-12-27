@@ -2,7 +2,7 @@
 
 .include <bsd.own.mk>
 
-SUBDIR+=	expat lua
+SUBDIR+=	expat libuv lua
 
 .if ${MKX11} != "no"
 SUBDIR+=	xorg

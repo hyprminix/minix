@@ -1,3 +1,31 @@
+20261227:
+	MINIX 4.0.5: OS_RELEASE is 4.0.5 and OS_REV 400000500.  mpkg uses the
+	4.0.5 repository from now on.
+
+20261227:
+	fcntl(2) file locks (and flock(3), which uses them): unlocking a region
+	no longer removes the locks of other processes, a new lock replaces the
+	process's own ones instead of being added to them, and there can be
+	1024 locks instead of 8.  Programs that share a file, such as an SQLite
+	database, could lose data.  The whole system could stop when a process
+	left a directory (chdir) while another created or removed a file in it.
+	VFS is in the kernel's boot image: make hdboot.
+
+20261226:
+	dig, host and nslookup are from BIND 9.20.32 instead of 9.10, in
+	external/mpl/bind.  dig now checks TSIG signatures and knows DNS over
+	TLS (dig +tls).  +sigchase and +topdown are gone.  The manual page is
+	nslookup(1) instead of nslookup(8).
+	A signal handler now always interrupts poll(2), select(2) and
+	epoll_wait(): they fail with EINTR also if the handler was set with
+	SA_RESTART or signal(3), as on other systems.  They used to start over,
+	so that for example ping6 never ended.  The signals with which libc
+	implements timerfd and signalfd stay invisible.
+	poll(2) and select(2) on pipes: a pipe is no longer reported as ready
+	because another process closed its copy of one end, and a full pipe is
+	no longer reported as writable: it is if 512 bytes fit.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
 20261226:
 	MINIX 4.0.4: OS_RELEASE is 4.0.4 and OS_REV 400000400.  mpkg uses the
 	4.0.4 repository from now on.

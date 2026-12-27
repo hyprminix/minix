@@ -204,14 +204,10 @@ int notouch		/* check only */
   vp = filp->filp_vno;
 
   /* Reads start at the beginning; writes append to pipes */
-  if (notouch) /* In this case we don't actually care whether data transfer
-		* would succeed. See POSIX 1003.1-2008 */
+  if (rw_flag == READING)
 	pos = 0;
-  else if (rw_flag == READING)
-	pos = 0;
-  else {
+  else
 	pos = vp->v_size;
-  }
 
   /* If reading, check for empty pipe. */
   if (rw_flag == READING) {
@@ -239,6 +235,10 @@ int notouch		/* check only */
 	return(EPIPE);
   }
 
+  /* For select: is there room for a small write? */
+  if (notouch)
+	return(PIPE_HAS_ROOM(pos) ? bytes : SUSPEND);
+
   /* Calculate how many bytes can be written. */
   if (pos + bytes > PIPE_BUF) {
 	if (oflags & O_NONBLOCK) {
@@ -252,8 +252,7 @@ int notouch		/* check only */
 
 		if (bytes > 0)  {
 			/* Do a partial write. Need to wakeup reader */
-			if (!notouch)
-				release(vp, VFS_READ, susp_count);
+			release(vp, VFS_READ, susp_count);
 			return(bytes);
 		} else {
 			/* Pipe is full */
@@ -269,8 +268,7 @@ int notouch		/* check only */
 			/* Do a partial write. Need to wakeup reader
 			 * since we'll suspend ourself in read_write()
 			 */
-			if (!notouch)
-				release(vp, VFS_READ, susp_count);
+			release(vp, VFS_READ, susp_count);
 			return(bytes);
 		}
 	}
@@ -280,7 +278,7 @@ int notouch		/* check only */
   }
 
   /* Writing to an empty pipe.  Search for suspended reader. */
-  if (pos == 0 && !notouch)
+  if (pos == 0)
 	release(vp, VFS_READ, susp_count);
 
   /* Requested amount fits */

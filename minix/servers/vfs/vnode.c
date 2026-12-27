@@ -251,23 +251,33 @@ void put_vnode(struct vnode *vp)
 
   ASSERTVP(vp);
 
-  /* Lock vnode. It's quite possible this thread already has a lock on this
-   * vnode. That's no problem, because the reference counter will not decrease
-   * to zero in that case. However, if the counter does decrease to zero *and*
-   * is already locked, we have a consistency problem somewhere. */
-  lock_vp = lock_vnode(vp, VNODE_OPCL);
-
+  /* While there are other references, only lower the counter.  Do not wait for
+   * the lock: callers may have other locks, and whoever has this one (and thus
+   * a reference) may be waiting for one of those.  Threads run until they
+   * block, so there is no need for the lock here, either. */
+  if (vp->v_ref_count > 1 && vp->v_fs_count > 256 && !is_vnode_locked(vp)) {
+	lock_vnode(vp, VNODE_OPCL);
+	vnode_clean_refs(vp);
+	unlock_vnode(vp);
+  }
   if (vp->v_ref_count > 1) {
-	/* Decrease counter */
 	vp->v_ref_count--;
-	if (vp->v_fs_count > 256)
-		vnode_clean_refs(vp);
-	if (lock_vp != EBUSY) unlock_vnode(vp);
 	return;
   }
 
-  /* If we already had a lock, there is a consistency problem */
+  /* This looks like the last reference.  Lock the vnode, and see whether it
+   * still is by then.  This thread cannot have the lock already: that would
+   * be a consistency problem. */
+  lock_vp = lock_vnode(vp, VNODE_OPCL);
+
   assert(lock_vp != EBUSY);
+
+  if (vp->v_ref_count > 1) {	/* Somebody found it meanwhile */
+	vp->v_ref_count--;
+	unlock_vnode(vp);
+	return;
+  }
+
   upgrade_vnode_lock(vp); /* Acquire exclusive access */
 
   /* A vnode that's not in use can't be put back. */

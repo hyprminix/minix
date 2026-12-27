@@ -3,7 +3,7 @@
 
 /* Tables sizes */
 #define NR_FILPS        2048	/* # slots in filp table */
-#define NR_LOCKS           8	/* # slots in the file locking table */
+#define NR_LOCKS        1024	/* # slots in the file locking table */
 #define NR_MNTS           16 	/* # slots in mount table */
 #define NR_VNODES       2048	/* # slots in vnode table */
 
@@ -54,6 +54,11 @@
     CDEV_OP_ERR != SDEV_OP_ERR || CDEV_NOTIFY != SDEV_NOTIFY)
 #error "CDEV and SDEV select constants are different"
 #endif
+
+/* Select reports a pipe with 'size' bytes in it as writable if this holds.  The
+ * room is that of _POSIX_PIPE_BUF, as a program cannot do much with one byte.
+ */
+#define PIPE_HAS_ROOM(size)	((size) + 512 <= PIPE_BUF)
 
 /* special driver endpoint for CTTY_MAJOR; must be able to pass isokendpt() */
 #define CTTY_ENDPT	VFS_PROC_NR

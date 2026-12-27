@@ -149,6 +149,14 @@ int do_unlink(void)
   /* Get the last directory in the path. */
   if ((dirp = last_dir(&resolve, fp)) == NULL) return(err_code);
 
+  /* Get exclusive access to the file system.  This waits for its readers to
+   * leave, and one of them may need the directory for that: do not keep it
+   * locked meanwhile.
+   */
+  unlock_vnode(dirp);
+  upgrade_vmnt_lock(vmp);
+  lock_vnode(dirp, VNODE_WRITE);
+
   /* Make sure that the object is a directory */
   if (!S_ISDIR(dirp->v_mode)) {
 	unlock_vnode(dirp);
@@ -181,8 +189,6 @@ int do_unlink(void)
 	put_vnode(dirp);
 	return(EINVAL);
   }
-
-  upgrade_vmnt_lock(vmp);
 
   if (job_call_nr == VFS_UNLINK)
 	  r = req_unlink(dirp->v_fs_e, dirp->v_inode_nr, fullpath);

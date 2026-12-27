@@ -1,3 +1,12 @@
+20261227:
+	fcntl(2) file locks (and flock(3), which uses them): unlocking a region
+	no longer removes the locks of other processes, a new lock replaces the
+	process's own ones instead of being added to them, and there can be
+	1024 locks instead of 8.  Programs that share a file, such as an SQLite
+	database, could lose data.  The whole system could stop when a process
+	left a directory (chdir) while another created or removed a file in it.
+	VFS is in the kernel's boot image: make hdboot.
+
 20261226:
 	dig, host and nslookup are from BIND 9.20.32 instead of 9.10, in
 	external/mpl/bind.  dig now checks TSIG signatures and knows DNS over

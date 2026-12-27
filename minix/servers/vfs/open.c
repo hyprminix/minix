@@ -367,7 +367,12 @@ static struct vnode *new_node(struct lookup *resolve, int oflags, mode_t bits)
 	}
 
 	lock_vnode(vp, VNODE_OPCL);
-	upgrade_vmnt_lock(dir_vmp); /* Creating file, need exclusive access */
+
+	/* Creating file, need exclusive access.  One of the readers we wait
+	 * for may need the directory: do not keep it locked meanwhile. */
+	unlock_vnode(dirp);
+	upgrade_vmnt_lock(dir_vmp);
+	lock_vnode(dirp, VNODE_WRITE);
 
 	if ((r = forbidden(fp, dirp, W_BIT|X_BIT)) != OK ||
 	    (r = req_create(dirp->v_fs_e, dirp->v_inode_nr,bits, fp->fp_effuid,
@@ -709,8 +714,7 @@ close_fd(struct fproc * rfp, int fd_nr, int may_suspend)
 /* Perform the close(fd) system call. */
   register struct filp *rfilp;
   register struct vnode *vp;
-  struct file_lock *flp;
-  int r, lock_count;
+  int r;
 
   /* First locate the vnode that belongs to the file descriptor. */
   if ( (rfilp = get_filp2(rfp, fd_nr, VNODE_OPCL)) == NULL) return(err_code);
@@ -728,21 +732,12 @@ close_fd(struct fproc * rfp, int fd_nr, int may_suspend)
   if (fd_nr < OPEN_MAX)
 	FD_CLR(fd_nr, &rfp->fp_cloexec_set);
 
-  r = close_filp(rfilp, may_suspend);
+  /* Release the locks while the vnode is still this file: close_filp() may
+   * block, and give the vnode back.
+   */
+  lock_release(vp, rfp->fp_pid);
 
-  /* Check to see if the file is locked.  If so, release all locks. */
-  if (nr_locks > 0) {
-	lock_count = nr_locks;	/* save count of locks */
-	for (flp = &file_lock[0]; flp < &file_lock[NR_LOCKS]; flp++) {
-		if (flp->lock_type == 0) continue;	/* slot not in use */
-		if (flp->lock_vnode == vp && flp->lock_pid == rfp->fp_pid) {
-			flp->lock_type = 0;
-			nr_locks--;
-		}
-	}
-	if (nr_locks < lock_count)
-		lock_revive();	/* one or more locks released */
-  }
+  r = close_filp(rfilp, may_suspend);
 
   return(r);
 }

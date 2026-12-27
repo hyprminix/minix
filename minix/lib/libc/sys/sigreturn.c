@@ -9,10 +9,25 @@
 #include <string.h>
 #include <sys/signal.h>
 #include <machine/signal.h>
-#if defined(__x86_64__)
 #include <stddef.h>
 #include <machine/frame.h>
 
+/* How many signal handlers have returned: those of the program, and those with
+ * which libc implements timerfd and signalfd.  See select.c.
+ */
+static volatile unsigned int user_returns, own_returns;
+
+int __libc_sig_own(int sig);		/* sigaction.c */
+void __libc_sig_returns(unsigned int *user, unsigned int *own);
+
+void
+__libc_sig_returns(unsigned int *user, unsigned int *own)
+{
+  *user = user_returns;
+  *own = own_returns;
+}
+
+#if defined(__x86_64__)
 /* The handler of an SA_SIGINFO signal got the interrupted context as a
  * ucontext_t, which it may have changed (to resume elsewhere, say): carry its
  * registers, signal mask and FPU state over into the sigcontext that the
@@ -57,6 +72,7 @@ uc_to_sc(struct sigcontext *scp)
 int sigreturn(struct sigcontext *scp)
 {
   sigset_t set;
+  int own;
 
   /* Each thread needs its own message: with a static one, threads returning
    * from handlers at once (on different CPUs) overwrite each other's request,
@@ -72,6 +88,17 @@ int sigreturn(struct sigcontext *scp)
   if (scp->sc_flags & SC_UCONTEXT)
 	uc_to_sc(scp);
 #endif
+
+#if defined(__arm__)
+  own = 0;	/* the frame does not have the signal number */
+#else
+  own = __libc_sig_own(((const struct sigframe_sigcontext *)
+	((char *)scp - offsetof(struct sigframe_sigcontext, sf_sc)))->sf_signum);
+#endif
+  if (own)
+	__sync_fetch_and_add(&own_returns, 1);
+  else
+	__sync_fetch_and_add(&user_returns, 1);
 
   /* Protect against race conditions by blocking all interrupts. */
   sigfillset(&set);		/* splhi */

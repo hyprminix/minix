@@ -87,8 +87,8 @@
 
 /*
  * libc (sigaction.c): is any signal handler installed with SA_RESTART?
- * The syscalls do not say which handler interrupted them, so, as select(2)
- * does, a wait interrupted while a restartable handler exists goes on
+ * The syscalls do not say which handler interrupted them, so a wait
+ * interrupted while a restartable handler exists goes on
  * waiting, as sem_wait() does on NetBSD and Linux.  This matters because
  * libc's own timerfd and signalfd emulations catch signals (SIGALRM, with
  * SA_RESTART) behind the program's back: foot's renderer, waiting for its

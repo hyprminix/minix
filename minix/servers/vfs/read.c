@@ -357,7 +357,7 @@ int do_getdents(void)
 int rw_pipe(int rw_flag, endpoint_t usr_e, struct filp *f, int callnr, int fd,
 	vir_bytes buf, size_t nbytes, size_t cum_io)
 {
-  int r, oflags, partial_pipe = FALSE;
+  int r, oflags, had_room, partial_pipe = FALSE;
   size_t size;
   size_t cum_io_incr;
   struct vnode *vp;
@@ -408,9 +408,17 @@ int rw_pipe(int rw_flag, endpoint_t usr_e, struct filp *f, int callnr, int fd,
   buf += cum_io_incr;
   nbytes -= cum_io_incr;
 
-  if (rw_flag == READING)
+  if (rw_flag == READING) {
+	had_room = PIPE_HAS_ROOM(vp->v_size);
 	vp->v_size -= cum_io_incr;
-  else
+
+	/* There is room again for those who wait to write, and for those who
+	 * select on that.
+	 */
+	if ((!had_room && PIPE_HAS_ROOM(vp->v_size)) ||
+	    (cum_io_incr > 0 && vp->v_size == 0 && susp_count > 0))
+		release(vp, VFS_WRITE, susp_count);
+  } else
 	vp->v_size += cum_io_incr;
 
   if (partial_pipe) {

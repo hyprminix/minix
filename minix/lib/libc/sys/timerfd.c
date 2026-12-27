@@ -40,6 +40,7 @@ static int tfd_installed;	/* SIGALRM handler installed */
 static volatile sig_atomic_t tfd_inhandler;
 
 int __libc_sigprocmask_raw(int how, const sigset_t *set, sigset_t *oset);
+void __libc_sig_own_handler(void (*handler)(int));	/* sigaction.c */
 
 /* The SIGALRM handler walks tfds[]: block it while the table (or a 64-bit
  * deadline, which i386 can't store atomically) is being changed. */
@@ -102,10 +103,11 @@ tfd_sigalrm(int sig)
 {
 	static const uint64_t one = 1;
 	uint64_t now;
-	int i;
+	int i, saved_errno;
 	(void)sig;
 
 	if (tfd_inhandler) return;	/* paranoia */
+	saved_errno = errno;		/* that of the interrupted code */
 	tfd_inhandler = 1;
 	now = now_ns(CLOCK_REALTIME);
 	for (i = 0; i < ntfds; i++) {
@@ -121,6 +123,7 @@ tfd_sigalrm(int sig)
 	}
 	tfd_inhandler = 0;
 	tfd_rearm_itimer();
+	errno = saved_errno;
 }
 
 int
@@ -176,8 +179,10 @@ timerfd_create(int clockid, int flags)
 	if (!tfd_installed) {
 		memset(&sa, 0, sizeof(sa));
 		sa.sa_handler = tfd_sigalrm;
-		sa.sa_flags = SA_RESTART;	/* keep poll(2) seamless */
+		sa.sa_flags = SA_RESTART;
 		sigemptyset(&sa.sa_mask);
+		/* poll(2) and select(2) go on waiting after this handler */
+		__libc_sig_own_handler(tfd_sigalrm);
 		if (sigaction(SIGALRM, &sa, NULL) != 0) {
 			r = errno;
 			ntfds--;	/* handler not installed: no race */

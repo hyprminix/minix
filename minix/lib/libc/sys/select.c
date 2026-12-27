@@ -7,19 +7,19 @@
 #include <sys/time.h>
 #include <sys/select.h>
 
-/* from sigaction.c: is any current signal handler SA_RESTART? */
-int __libc_select_may_restart(void);
+/* From sigreturn.c: how many signal handlers have returned so far. */
+void __libc_sig_returns(unsigned int *user, unsigned int *own);
 
 /*
  * libminc (the minimal libc statically linked into services and drivers)
- * does not pull in sigaction.o; provide a do-nothing fallback there so
- * service binaries still link.  In the full libc the strong definition in
- * sigaction.c wins.
+ * and static programs without signal handlers do not pull in sigreturn.o;
+ * provide a fallback for them.  Otherwise the strong definition in
+ * sigreturn.c wins.
  */
-__weak int
-__libc_select_may_restart(void)
+__weak void
+__libc_sig_returns(unsigned int *user, unsigned int *own)
 {
-	return 0;
+	*user = *own = 0;
 }
 
 int select(int nfds,
@@ -28,16 +28,20 @@ int select(int nfds,
 {
   message m;
   struct timeval start, now, elapsed, wait;
+  unsigned int user, own, user0, own0;
   int haveto = (timeout != NULL);
   int r;
 
   /*
-   * POSIX/BSD semantics: EINTR only surfaces to the caller when the
-   * interrupting handler was not installed with SA_RESTART.  Restart when
-   * a restartable handler exists, with the time waiting so far deducted
-   * from the timeout (so a periodic timer can't starve a finite wait).
+   * A signal handler interrupts select(2), and poll(2) which is built on it,
+   * also if it was installed with SA_RESTART: programs count on that to look
+   * at what the handler did.  The exception are the handlers with which libc
+   * itself implements timerfd and signalfd.  The program does not know about
+   * those, so go on waiting if no other handler has run, with the time
+   * waited so far deducted from the timeout.
    * VFS reuses the message buffer for the reply, so rebuild it per attempt.
    */
+  __libc_sig_returns(&user0, &own0);
   if (haveto) {
 	wait = *timeout;
 	gettimeofday(&start, NULL);
@@ -52,17 +56,22 @@ int select(int nfds,
 	m.m_lc_vfs_select.timeout = haveto ? (vir_bytes)&wait : (vir_bytes)NULL;
 
 	r = _syscall(VFS_PROC_NR, VFS_SELECT, &m);
-	if (!(r == -1 && errno == EINTR && __libc_select_may_restart()))
+	if (r != -1 || errno != EINTR)
 		break;
+	__libc_sig_returns(&user, &own);
+	if (user != user0 || own == own0)
+		break;
+	own0 = own;
 	if (!haveto)
 		continue;
 	gettimeofday(&now, NULL);
+	if (timercmp(&now, &start, <))
+		continue;	/* the clock was set back */
 	timersub(&now, &start, &elapsed);
-	if (timercmp(&elapsed, timeout, >=)) {
-		r = 0;	/* fully expired during signal handling */
-		break;
-	}
-	timersub(timeout, &elapsed, &wait);
+	if (timercmp(&elapsed, timeout, <))
+		timersub(timeout, &elapsed, &wait);
+	else
+		timerclear(&wait);	/* expired: only look at the files */
   }
 
   return r;

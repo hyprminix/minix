@@ -1,4 +1,15 @@
 20261226:
+	A signal handler now always interrupts poll(2), select(2) and
+	epoll_wait(): they fail with EINTR also if the handler was set with
+	SA_RESTART or signal(3), as on other systems.  They used to start over,
+	so that for example ping6 never ended.  The signals with which libc
+	implements timerfd and signalfd stay invisible.
+	poll(2) and select(2) on pipes: a pipe is no longer reported as ready
+	because another process closed its copy of one end, and a full pipe is
+	no longer reported as writable: it is if 512 bytes fit.
+	The kernel's boot image must be rebuilt for this (make hdboot).
+
+20261226:
 	MINIX 4.0.4: OS_RELEASE is 4.0.4 and OS_REV 400000400.  mpkg uses the
 	4.0.4 repository from now on.
 	The driver for Intel network cards (e1000) stopped receiving for good

@@ -438,6 +438,29 @@ unlock_filps(struct filp *filp1, struct filp *filp2)
 }
 
 /*===========================================================================*
+ *				is_last_on_pipe				     *
+ *===========================================================================*/
+static int
+is_last_on_pipe(struct filp * f, mode_t bit)
+{
+/* Will closing a reference to 'f' leave its pipe without readers (R_BIT) or
+ * writers (W_BIT)?
+ */
+  struct filp *f2;
+
+  if (f->filp_count != 1 || !(f->filp_mode & bit))
+	return FALSE;
+
+  for (f2 = &filp[0]; f2 < &filp[NR_FILPS]; f2++) {
+	if (f2 != f && f2->filp_count != 0 && f2->filp_vno == f->filp_vno &&
+	    (f2->filp_mode & bit))
+		return FALSE;
+  }
+
+  return TRUE;
+}
+
+/*===========================================================================*
  *				close_filp				     *
  *===========================================================================*/
 int
@@ -450,7 +473,7 @@ close_filp(struct filp * f, int may_suspend)
  * cases, this function will always return OK.  It will never return another
  * error code, for reasons explained below.
  */
-  int r, rw, suspend_close = FALSE;
+  int r, suspend_close = FALSE;
   dev_t dev = NO_DEV;
   struct vnode *vp;
 
@@ -521,10 +544,16 @@ close_filp(struct filp * f, int may_suspend)
 	}
   }
 
-  /* If the inode being closed is a pipe, release everyone hanging on it. */
+  /* If this was the last reader or the last writer of a pipe, release everyone
+   * who is waiting on the other end: writes fail and reads return zero from
+   * now on.  Any other close changes nothing for them, and in particular must
+   * not make a select call return.
+   */
   if (S_ISFIFO(vp->v_mode)) {
-	rw = (f->filp_mode & R_BIT ? VFS_WRITE : VFS_READ);
-	release(vp, rw, susp_count);
+	if (is_last_on_pipe(f, R_BIT))
+		release(vp, VFS_WRITE, susp_count);
+	if (is_last_on_pipe(f, W_BIT))
+		release(vp, VFS_READ, susp_count);
   }
 
   if (--f->filp_count == 0) {

@@ -1,7 +1,7 @@
 /* signalfd.c - Linux-compatible signalfd for MINIX.
  *
  * Substrate: one pipe per signalfd (read end returned).  Signals in the
- * mask are caught by a libc-internal handler (SA_RESTART) which writes a
+ * mask are caught by a libc-internal handler which writes a
  * 128-byte signalfd_siginfo into the pipe (async-signal-safe write,
  * nonblocking; records may be dropped if the pipe is full).  Unlike Linux -
  * which has pending-signal retrieval - "blocked here" means consumed by the
@@ -37,8 +37,9 @@ static void
 sfd_handler(int signo)
 {
 	struct signalfd_siginfo ssi;
-	int i, r;
+	int i, r, saved_errno;
 
+	saved_errno = errno;		/* that of the interrupted code */
 	memset(&ssi, 0, sizeof(ssi));
 	ssi.ssi_signo = signo;
 	ssi.ssi_code = SI_USER;
@@ -48,11 +49,13 @@ sfd_handler(int signo)
 			r = write(sfds[i].wfd, &ssi, sizeof(ssi));
 			(void)r;	/* drop on EAGAIN/EPIPE */
 		}
+	errno = saved_errno;
 }
 
 /* sigprocmask.c */
 void __libc_sfd_own(const sigset_t *mask, void (*handler)(int));
 int __libc_sigprocmask_raw(int how, const sigset_t *set, sigset_t *oset);
+void __libc_sig_own_handler(void (*handler)(int));	/* sigaction.c */
 
 static int
 sfd_arm_mask(const sigset_t *mask)
@@ -61,8 +64,9 @@ sfd_arm_mask(const sigset_t *mask)
 	 * we do not just block the signals (there is no pending-siginfo
 	 * retrieval API); instead the handler consumes the signal into the
 	 * pipe, so for the application the effect is the same: no default
-	 * action, event visible via the fd.  SA_RESTART keeps poll(2)
-	 * seamless.  (KILL/STOP can't be handled this way - reject.) */
+	 * action, event visible via the fd.  poll(2) and select(2) go on
+	 * waiting after the handlers of libc itself.  (KILL/STOP can't be
+	 * handled this way - reject.) */
 	struct sigaction sa;
 	int signo;
 
@@ -70,6 +74,7 @@ sfd_arm_mask(const sigset_t *mask)
 	sa.sa_handler = sfd_handler;
 	sa.sa_flags = SA_RESTART;
 	sigemptyset(&sa.sa_mask);
+	__libc_sig_own_handler(sfd_handler);
 
 	for (signo = 1; signo < _NSIG; signo++) {
 		if (sigismember(mask, signo) > 0) {

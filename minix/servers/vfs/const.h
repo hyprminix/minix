@@ -55,6 +55,11 @@
 #error "CDEV and SDEV select constants are different"
 #endif
 
+/* Select reports a pipe with 'size' bytes in it as writable if this holds.  The
+ * room is that of _POSIX_PIPE_BUF, as a program cannot do much with one byte.
+ */
+#define PIPE_HAS_ROOM(size)	((size) + 512 <= PIPE_BUF)
+
 /* special driver endpoint for CTTY_MAJOR; must be able to pass isokendpt() */
 #define CTTY_ENDPT	VFS_PROC_NR
 

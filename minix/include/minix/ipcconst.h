@@ -10,6 +10,7 @@
 #define NOTIFY		   4	/* asynchronous notify */
 #define SENDNB             5    /* nonblocking send */
 #define MINIX_KERNINFO     6    /* request kernel info structure */
+#define MINIX_RANDOM       7    /* request a random number */
 #define SENDA		   16	/* asynchronous send */
 #define IPCNO_HIGHEST	SENDA
 /* Size of a message: a header (source endpoint and type, 8 bytes) followed

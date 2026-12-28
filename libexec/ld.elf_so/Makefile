@@ -76,9 +76,15 @@ SRCS+=		rtld.c reloc.c symbol.c xmalloc.c xprintf.c debug.c \
 		map_object.c load.c search.c headers.c paths.c expand.c \
 		tls.c symver.c diagassert.c
 
-.if ${USE_FORT} == "yes"
+.if ${USE_FORT} == "yes" || (defined(__MINIX) && ${USE_SSP:Uno} != "no")
 .PATH.c: ${NETBSDSRCDIR}/lib/libc/misc
 SRCS+=		stack_protector.c
+.if defined(__MINIX)
+# These run before the guard is set, or set it.
+COPTS.mdreloc.c+=	-fno-stack-protector
+COPTS.stack_protector.c+=	-fno-stack-protector
+CPPFLAGS+=	-DRTLD_SSP
+.endif
 .endif
 
 .PATH.c: ${NETBSDSRCDIR}/lib/libc/stdlib

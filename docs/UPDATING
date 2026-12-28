@@ -1,4 +1,13 @@
 20261228:
+	amd64: the base system is built with -fstack-protector-strong
+	(USE_SSP=yes; -V USE_SSP=no turns it off).  A program whose stack is
+	overwritten is ended with SIGABRT and a message to syslog, a service is
+	restarted by RS, and the kernel panics.  The values that this checks
+	come from a new trap of the kernel, MINIX_RANDOM: with an older kernel
+	programs work, but use a fixed value.  make(1) does not see that the
+	compiler's options changed, so start from an empty object directory.
+
+20261228:
 	sigreturn(2): a process that returned from a signal handler got PM's
 	reply written below its stack pointer, after the kernel had restored
 	the interrupted context.  With more signals pending, that is where the

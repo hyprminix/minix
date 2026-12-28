@@ -57,6 +57,13 @@
 	movq	%rbx,%rsi
 	call	_rtld_relocate_nonplt_self
 
+#ifdef RTLD_SSP
+	# MINIX: _rtld is still active when it could set the guard of the
+	# stack protector itself.
+	.hidden	__guard_setup
+	call	__guard_setup
+#endif
+
 	movq	%r12,%rdi
 	movq	%rbx,%rsi
 	call	_rtld			# _rtld(sp, relocbase)

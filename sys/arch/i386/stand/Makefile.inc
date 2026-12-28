@@ -1,5 +1,9 @@
 #	$NetBSD: Makefile.inc,v 1.12 2014/05/01 18:37:26 dsl Exp $
 
+.if defined(__MINIX)
+USE_SSP:=	no
+.endif # defined(__MINIX)
+
 .include <bsd.own.mk>
 
 BINDIR=	/usr/mdec

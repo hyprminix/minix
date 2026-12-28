@@ -124,6 +124,11 @@ void kmain(kinfo_t *local_cbi)
   assert(bss_test == 0);
   bss_test = 1;
 
+  /* This function does not return, so it may change the stack guard.  The low
+   * byte is zero, to stop string functions from reading or writing it.
+   */
+  __stack_chk_guard = (unsigned long) random_value() & ~0xffUL;
+
   /* save a global copy of the boot parameters */
   memcpy(&kinfo, local_cbi, sizeof(kinfo));
   memcpy(&kmess, kinfo.kmess, sizeof(kmess));

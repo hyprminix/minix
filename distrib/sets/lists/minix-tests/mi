@@ -93,6 +93,8 @@
 ./usr/tests/minix-posix/t11a                            minix-tests
 ./usr/tests/minix-posix/t11b                            minix-tests
 ./usr/tests/minix-posix/t11c                            minix-tests
+./usr/tests/minix-posix/t125a                           minix-tests
+./usr/tests/minix-posix/t125b                           minix-tests
 ./usr/tests/minix-posix/t40a                            minix-tests
 ./usr/tests/minix-posix/t40b                            minix-tests
 ./usr/tests/minix-posix/t40c                            minix-tests
@@ -230,6 +232,7 @@
 ./usr/tests/minix-posix/test122                         minix-tests
 ./usr/tests/minix-posix/test123                         minix-tests
 ./usr/tests/minix-posix/test124                         minix-tests
+./usr/tests/minix-posix/test125                         minix-tests
 ./usr/tests/minix-posix/testinterp                      minix-tests
 ./usr/tests/minix-posix/testisofs                       minix-tests
 ./usr/tests/minix-posix/testkyua                        minix-tests

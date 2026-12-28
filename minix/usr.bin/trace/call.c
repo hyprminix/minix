@@ -344,6 +344,9 @@ call_prepare(struct trace_proc * proc, reg_t reg[3], int * trace_class)
 	case MINIX_KERNINFO:
 		return "minix_kerninfo";
 
+	case MINIX_RANDOM:
+		return "minix_random";
+
 	default:
 		/*
 		 * It would be nice to include the call number here, but we
@@ -396,6 +399,7 @@ call_out(struct trace_proc * proc, reg_t reg[3])
 		return CT_DONE;
 
 	case MINIX_KERNINFO:
+	case MINIX_RANDOM:
 	default:
 		return CT_DONE;
 	}
@@ -423,10 +427,11 @@ call_in(struct trace_proc * proc, int failed)
 		break;
 
 	case MINIX_KERNINFO:
+	case MINIX_RANDOM:
 		/*
 		 * We do not have a platform-independent means to access the
 		 * secondary IPC return value, so we cannot print the receive
-		 * status or minix_kerninfo address.
+		 * status, the minix_kerninfo address or the random number.
 		 */
 		/* FALLTHROUGH */
 	default:

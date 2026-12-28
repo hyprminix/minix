@@ -60,7 +60,7 @@ MINC_OBJS_UNPAGED= atoi.o \
 # 2GB of the address space.
 #
 .for unpaged_obj in head.o pre_init.o direct_tty_utils.o \
-	pg_utils.o klib.o utility.o arch_reset.o \
+	pg_utils.o klib.o utility.o arch_reset.o stack_protector.o \
 	${MINLIB_OBJS_UNPAGED} ${MINC_OBJS_UNPAGED} ${SYS_OBJS_UNPAGED}
 unpaged_${unpaged_obj}: ${unpaged_obj}
 	${OBJCOPY} --prefix-symbols=__k_unpaged_ ${.OBJDIR}/${unpaged_obj} $@

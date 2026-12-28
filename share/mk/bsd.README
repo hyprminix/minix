@@ -474,6 +474,7 @@ USE_SSP		If "no", disables GCC stack protection code, which
 		stack protection code imposes a performance penalty
 		of about 5%.
 		Default: "no", unless "USE_FORT" is set to "yes"
+		MINIX: "yes" on amd64, "no" elsewhere.
 
 USE_FORT 	If "yes" turns on substitute wrappers for commonly used
 		functions that do not do bounds checking regularly, but

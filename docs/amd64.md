@@ -46,6 +46,15 @@ application gates pass.
   and the pages it shares with processes are not executable, apart from the
   one with the IPC stubs.  libexec makes the text of services read-only once
   it is copied (`protmem`).  `test124` checks what a process sees.
+* Stack protector: everything but the boot loader and the C startup code is
+  built with `-fstack-protector-strong` (`USE_SSP`, `share/mk/bsd.own.mk`).
+  The guard, `__stack_chk_guard`, is a plain variable: one in libc, one in
+  ld.elf_so, one in each static program and service, one in the kernel. The
+  code that sets it must not be protected itself (`lib/csu`, libc's
+  `initfini.c` and `stack_protector.c`, ld.elf_so's `mdreloc.c`). Its value
+  comes from the kernel's generator (`minix/kernel/random.c`) through the
+  `MINIX_RANDOM` trap, which works for every process from its first
+  instruction. test125 tests this.
 * Userland is static by default as on i386; `ld.elf_so` works for the
   dynamically linked tests and processes `.init_array`/`.fini_array` on
   both x86 architectures.  test63 has an explicit shared-object constructor

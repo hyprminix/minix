@@ -4,6 +4,8 @@
 
 .if defined(__MINIX)
 USE_BITCODE:=	no
+# The startup code is active while libc sets the guard of the stack protector.
+USE_SSP:=	no
 .endif # defined(__MINIX)
 
 CSU_MACHINE_ARCH?=	${MACHINE_ARCH}

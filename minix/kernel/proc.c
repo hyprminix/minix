@@ -763,6 +763,12 @@ int do_ipc(reg_t r1, reg_t r2, reg_t r3)
   		arch_set_secondary_ipc_return(caller_ptr, minix_kerninfo_user);
   		return OK;
 	}
+	case MINIX_RANDOM:
+		/* For the guard value of the stack protector.  Any process
+		 * may ask: C library startup code does, in all of them.
+		 */
+		arch_set_secondary_ipc_return(caller_ptr, random_value());
+		return OK;
   	default:
 	return EBADCALL;		/* illegal system call */
   }

@@ -1018,6 +1018,8 @@
 ./usr/libdata/debug/usr/tests/minix-posix/t11a.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t11b.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t11c.debug    minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/t125a.debug   minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/t125b.debug   minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t40a.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t40b.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t40c.debug    minix-debug     debug
@@ -1153,6 +1155,7 @@
 ./usr/libdata/debug/usr/tests/minix-posix/test122.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test123.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test124.debug minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/test125.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/testvm.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/tvnd.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/usr.bin/id/h_id.debug     minix-debug     debug

@@ -57,7 +57,8 @@ OS_VERSION!= ${HOST_SH} ${NETBSDSRCDIR}/sys/conf/osrelease.sh
 # XXX the library was built with, we don't want pathname information
 # XXX for the host toolchain embedded in the image.
 ${SRCS}: buildinf.h
-buildinf.h: Makefile
+#MINIX: OS_VERSION comes from config.h
+buildinf.h: Makefile ${NETBSDSRCDIR}/minix/include/minix/config.h
 	@echo "#ifndef MK1MF_BUILD" >buildinf.h
 	@echo "#define compiler_flags \"`${CC} -v 2>&1 | grep 'gcc version'`\"" >>buildinf.h
 	@echo "#define PLATFORM \"NetBSD-${MACHINE_ARCH}\"" >>buildinf.h

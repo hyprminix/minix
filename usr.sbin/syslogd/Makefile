@@ -29,6 +29,7 @@ DPADD+=	${LIBWRAP}
 
 .if ${MKCRYPTO} != "no"
 LDADD+=	-lssl -lcrypto
+DPADD+=	${LIBSSL} ${LIBCRYPTO}
 .else
 CPPFLAGS+=-DDISABLE_TLS -DDISABLE_SIGN
 .endif

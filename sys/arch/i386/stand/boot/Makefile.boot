@@ -141,6 +141,10 @@ LIBLIST= ${LIBI386} ${LIBSA} ${LIBZ} ${LIBKERN} ${LIBI386} ${LIBSA}
 
 CLEANFILES+= ${PROG}.tmp ${PROG}.map ${PROG}.sym vers.c
 
+.if defined(__MINIX)
+# The release number comes from here, see sys/conf/osrelease.sh.
+vers.c: ${NETBSDSRCDIR}/minix/include/minix/config.h
+.endif
 vers.c: ${VERSIONFILE} ${SOURCES} ${LIBLIST} ${.CURDIR}/../Makefile.boot
 	${HOST_SH} ${S}/conf/newvers_stand.sh ${VERSIONFILE} x86 ${NEWVERSWHAT}
 

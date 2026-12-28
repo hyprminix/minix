@@ -1,4 +1,12 @@
 20261228:
+	sigreturn(2): a process that returned from a signal handler got PM's
+	reply written below its stack pointer, after the kernel had restored
+	the interrupted context.  With more signals pending, that is where the
+	frames of their handlers are.  With the stack protector, which moves
+	the message, it damaged them.  The kernel now drops that reply.  This
+	needs the new kernel along with the new libc.
+
+20261228:
 	amd64: memory that is not mapped with PROT_EXEC can no longer be
 	executed (NX): data, heap, stacks, shared memory and mapped files,
 	of programs as well as system services, and all of the kernel but its

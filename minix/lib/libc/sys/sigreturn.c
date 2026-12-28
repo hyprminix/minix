@@ -77,10 +77,8 @@ int sigreturn(struct sigcontext *scp)
   /* Each thread needs its own message: with a static one, threads returning
    * from handlers at once (on different CPUs) overwrite each other's request,
    * and PM restores the wrong context or rejects the call.  On the stack is
-   * safe: PM's reply to a successful call arrives after the context has been
-   * restored, but the kernel built the signal frame below the interrupted
-   * stack pointer and its red zone, so it lands on dead stack; on failure the
-   * handler's stack is still ours.
+   * safe: the kernel does not deliver PM's reply to a successful call, and on
+   * failure the handler's stack is still ours.
    */
   message m;
 

@@ -302,6 +302,13 @@ static void delivermsg(struct proc *rp)
         assert(rp->p_misc_flags & MF_DELIVERMSG);
         assert(rp->p_delivermsg.m_source != NONE);
 
+        if (rp->p_misc_flags & MF_DROP_REPLY) {
+                /* See do_sigreturn(). */
+                rp->p_delivermsg.m_source = NONE;
+                rp->p_misc_flags &= ~(MF_DELIVERMSG|MF_DROP_REPLY);
+                return;
+        }
+
         if (copy_msg_to_user(&rp->p_delivermsg,
                                 (message *) rp->p_delivermsg_vir)) {
                 if((rp->p_misc_flags & MF_MSGFAILED) &&

@@ -52,7 +52,9 @@ CLEANFILES+=strings
 .if defined(MKPIE) && (${MKPIE} != "no")
 CFLAGS+=	${PIE_CFLAGS}
 AFLAGS+=	${PIE_AFLAGS}
+.if !defined(__MINIX)		# MINIX: per program, see _LDFLAGS below
 LDFLAGS+=	${PIE_LDFLAGS}
+.endif
 .endif
 
 CFLAGS+=	${COPTS}
@@ -508,6 +510,13 @@ _DPADD.${_P}=		${DPADD}    ${DPADD.${_P}}
 _LDADD.${_P}=		${LDADD}    ${LDADD.${_P}}
 _LDFLAGS.${_P}=		${LDFLAGS}  ${LDFLAGS.${_P}}
 _LDSTATIC.${_P}=	${LDSTATIC} ${LDSTATIC.${_P}}
+.if defined(__MINIX) && ${MKPIE:Uno} != "no" && empty(_LDFLAGS.${_P}:M-shared)
+_LDFLAGS.${_P}+=	${PIE_LDFLAGS}
+.if !empty(_LDSTATIC.${_P}:M-static)
+# No interpreter: the startup code (lib/csu) relocates the program.
+_LDFLAGS.${_P}+=	${PIE_LDFLAGS:M-Wl,-pie:S/-pie/--no-dynamic-linker/}
+.endif
+.endif
 
 ##### Build and install rules
 .if !empty(_APPEND_SRCS:M[Yy][Ee][Ss])

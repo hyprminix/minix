@@ -163,6 +163,12 @@ int do_info(message *m)
 		if (vm_isokendpt(m->m_lsys_vm_info.ep, &pr) != OK)
 			return EINVAL;
 
+		/* Where another process has its memory is random, and not for
+		 * everyone to know.
+		 */
+		if (&vmproc[pr] != vmp && acl_is_user(vmp))
+			return EPERM;
+
 		count = MIN(m->m_lsys_vm_info.count, MAX_VRI_COUNT);
 		next = m->m_lsys_vm_info.next;
 
@@ -420,6 +426,7 @@ int _brk(void *addr)
 			  ARCH_VM_PTE_PRESENT
 			| ARCH_VM_PTE_USER
 			| ARCH_VM_PTE_RW
+			| PTF_NOEXEC
 #if defined(__arm__)
 			| ARM_VM_PTE_CACHED
 #endif

@@ -64,6 +64,7 @@ void catch14(int signo, int code, struct sigcontext * scp);
 void test37n(void);
 void catch15(int signo);
 void test37o(void);
+void test37r(void);
 void clearsigstate(void);
 void wait_for(int pid);
 
@@ -71,7 +72,7 @@ int main(argc, argv)
 int argc;
 char *argv[];
 {
-  int i, m = 0377777;
+  int i, m = 0777777;
 
   sync();
 
@@ -98,6 +99,7 @@ char *argv[];
 	if (m & 0040000) test37o();
 	if (m & 0100000) test37p();
 	if (m & 0200000) test37q();
+	if (m & 0400000) test37r();
   }
 
   quit();
@@ -955,6 +957,65 @@ struct sigcontext *scp;
   y++;
   longjmp(jb, 1);
   e(2);
+}
+
+/* Test returning from a handler while other signals are pending.
+*
+* The kernel puts the frames of those signals where the handler's stack was.
+* Nothing may be written there on behalf of the handler any more.  Return from
+* various depths, as that is where the message of the system call is.
+*/
+
+static int depth18;
+
+static void __attribute__((__noinline__)) return18(scp, size)
+struct sigcontext *scp;
+int size;
+{
+  volatile char *p;
+
+  p = __builtin_alloca(size + 1);
+  p[0] = 0;
+  sigreturn(scp);
+  e(1);
+}
+
+static void catch18(signo, code, scp)
+int signo;
+int code;
+struct sigcontext *scp;
+{
+  x++;
+  if (signo != SIGTERM) return;
+  if (kill(getpid(), SIGHUP) != 0) e(2);
+  if (kill(getpid(), SIGPIPE) != 0) e(3);
+  if (kill(getpid(), SIGUSR1) != 0) e(4);
+  if (kill(getpid(), SIGUSR2) != 0) e(5);
+  if (x != 1) e(6);		/* they are blocked now */
+  return18(scp, depth18);
+}
+
+void test37r()
+{
+  static int sigs[] = { SIGHUP, SIGPIPE, SIGUSR1, SIGUSR2, SIGTERM };
+  struct sigaction act;
+  int i;
+
+  subtest = 18;
+  clearsigstate();
+  memset(&act, 0, sizeof(act));
+  act.sa_handler = (void (*)(int)) catch18;
+  for (i = 0; i < 5; i++) {
+	sigemptyset(&act.sa_mask);
+	if (sigs[i] == SIGTERM) sigfillset(&act.sa_mask);
+	if (sigaction(sigs[i], &act, NULL) != 0) e(7);
+  }
+
+  for (depth18 = 0; depth18 < 4096; depth18 += 16) {
+	x = 0;
+	if (kill(getpid(), SIGTERM) != 0) e(8);
+	if (x != 5) e(9);
+  }
 }
 
 void test37n()

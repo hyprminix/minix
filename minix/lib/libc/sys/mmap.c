@@ -89,7 +89,7 @@ int munmap(void *addr, size_t len)
  * long as the mapping's semantics do not change: MADV_DONTNEED and
  * MADV_FREE pages simply keep their contents.
  */
-int mprotect(void *addr, size_t len, int prot)
+int minix_mprotect_for(endpoint_t forwhom, void *addr, size_t len, int prot)
 {
 	message m;
 
@@ -97,8 +97,17 @@ int mprotect(void *addr, size_t len, int prot)
 	m.m_mmap.addr = addr;
 	m.m_mmap.len = len;
 	m.m_mmap.prot = prot;
+	m.m_mmap.forwhom = forwhom;
+
+	if(forwhom != SELF)
+		m.m_mmap.flags |= MAP_THIRDPARTY;
 
 	return _syscall(VM_PROC_NR, VM_MPROTECT, &m);
+}
+
+int mprotect(void *addr, size_t len, int prot)
+{
+	return minix_mprotect_for(SELF, addr, len, prot);
 }
 
 

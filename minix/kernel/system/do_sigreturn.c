@@ -123,6 +123,13 @@ int do_sigreturn(struct proc * caller, message * m_ptr)
   /* Restore the registers. */
   arch_proc_setcontext(rp, &rp->p_reg, 1, sc.trap_style);
 
+  /* The process now waits for PM's reply in a context that no longer exists.
+   * The message buffer was on the stack of the signal handler.  PM may be
+   * about to send more signals first, whose frames then take its place, so
+   * have the reply only wake up the process.
+   */
+  if (RTS_ISSET(rp, RTS_RECEIVING) && rp->p_getfrom_e == caller->p_endpoint)
+	rp->p_misc_flags |= MF_DROP_REPLY;
 
 #if defined(__i386__) || defined(__x86_64__)
   if (sc.sc_flags & MF_FPU_INITIALIZED)

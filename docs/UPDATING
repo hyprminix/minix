@@ -1,4 +1,59 @@
 20261228:
+	MINIX 4.0.7: OS_RELEASE is 4.0.7 and OS_REV 400000700.  mpkg uses the
+	4.0.7 repository from now on; its programs are position independent
+	and do not work on older releases.
+
+20261228:
+	brk(2) and sbrk(2), and with them malloc(3), no longer let the heap
+	grow over other mappings: they fail with ENOMEM.  VM used to say OK,
+	after which both used the same memory.  The heap of a dynamically
+	linked program that does not export the symbol _end, such as all that
+	the Go linker makes, now starts behind the program and no longer behind
+	one of its libraries, with little room.  Update VM, libc and ld.elf_so.
+
+20261228:
+	amd64: programs are position independent (MKPIE=yes; -V MKPIE=no turns
+	it off), and each time one is started its text, heap, libraries and
+	stack are at new random addresses.  Static programs are too: the
+	startup code relocates them.  Services and the kernel stay where they
+	were.  The boot option no_aslr=1 turns the random addresses off.
+	Older programs still work; only their libraries and stack move.
+	/proc/<pid>/map and /proc/<pid>/environ, and the sysctl behind the
+	latter, are now only for the owner of the process and root.
+	The linker needs external/gpl3/binutils/patches/0013: remove
+	external/gpl3/binutils/dist, run fetch.sh there and rebuild the tools
+	(build.sh tools).  Then start from an empty object directory, as make(1)
+	does not see that the compiler's options changed.  The kernel, VM, VFS
+	and ld.elf_so have to be updated together with the programs.
+
+20261228:
+	amd64: the base system is built with -fstack-protector-strong
+	(USE_SSP=yes; -V USE_SSP=no turns it off).  A program whose stack is
+	overwritten is ended with SIGABRT and a message to syslog, a service is
+	restarted by RS, and the kernel panics.  The values that this checks
+	come from a new trap of the kernel, MINIX_RANDOM: with an older kernel
+	programs work, but use a fixed value.  make(1) does not see that the
+	compiler's options changed, so start from an empty object directory.
+
+20261228:
+	sigreturn(2): a process that returned from a signal handler got PM's
+	reply written below its stack pointer, after the kernel had restored
+	the interrupted context.  With more signals pending, that is where the
+	frames of their handlers are.  With the stack protector, which moves
+	the message, it damaged them.  The kernel now drops that reply.  This
+	needs the new kernel along with the new libc.
+
+20261228:
+	amd64: memory that is not mapped with PROT_EXEC can no longer be
+	executed (NX): data, heap, stacks, shared memory and mapped files,
+	of programs as well as system services, and all of the kernel but its
+	text, which is now read-only.  A program that generates code has to ask
+	for it with mmap(2) or mprotect(2) and PROT_EXEC; otherwise it gets
+	SIGSEGV.  The PT_GNU_STACK marker of programs is ignored: the stack is
+	never executable.  The kernel, VM, RS and VFS have to be updated
+	together (they are all in the boot image): make hdboot.
+
+20261228:
 	MINIX 4.0.6: OS_RELEASE is 4.0.6 and OS_REV 400000600.  mpkg uses the
 	4.0.6 repository from now on.
 

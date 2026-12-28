@@ -152,6 +152,8 @@ static int map_sanitycheck_pt(struct vmproc *vmp,
 		rw = PTF_WRITE;
 	else
 		rw = PTF_READ;
+	if(!(vr->flags & VR_EXEC))
+		rw |= PTF_NOEXEC;
 
 	r = pt_writemap(vmp, &vmp->vm_pt, vr->vaddr + pr->offset,
 	  pb->phys, VM_PAGE_SIZE, PTF_PRESENT | PTF_USER | rw, WMF_VERIFY);
@@ -289,7 +291,8 @@ int map_ph_writept(struct vmproc *vmp, struct vir_region *vr,
 		flags |= PTF_WRITE;
 	else
 		flags |= PTF_READ;
-
+	if(!(vr->flags & VR_EXEC))
+		flags |= PTF_NOEXEC;
 
 	if(vr->def_memtype->pt_flags)
 		flags |= vr->def_memtype->pt_flags(vr);
@@ -407,9 +410,6 @@ static vir_bytes region_find_slot_range(struct vmproc *vmp,
 	assert(startv < maxv);
 	assert(startv + length <= maxv);
 
-	/* remember this position as a hint for next time. */
-	vmp->vm_region_top = startv + length;
-
 	return startv;
 }
 
@@ -419,20 +419,28 @@ static vir_bytes region_find_slot_range(struct vmproc *vmp,
 static vir_bytes region_find_slot(struct vmproc *vmp,
 		vir_bytes minv, vir_bytes maxv, vir_bytes length)
 {
-	vir_bytes v, hint = vmp->vm_region_top;
+	vir_bytes v = SLOT_FAIL, hint = vmp->vm_region_top;
 
-	/* use the top of the last inserted region as a minv hint if
-	 * possible. remember that a zero maxv is a special case.
+	/* A zero maxv is a special case: the caller chose the address.  That
+	 * says nothing about where to put the next region.
 	 */
+	if(!maxv)
+		return region_find_slot_range(vmp, minv, maxv, length);
 
-	if(maxv && hint < maxv && hint > minv) {
+	/* use the top of the last inserted region as a maxv hint if
+	 * possible.
+	 */
+	if(hint < maxv && hint > minv)
 		v = region_find_slot_range(vmp, minv, hint, length);
 
-		if(v != SLOT_FAIL)
-			return v;
-	}
+	if(v == SLOT_FAIL)
+		v = region_find_slot_range(vmp, minv, maxv, length);
 
-	return region_find_slot_range(vmp, minv, maxv, length);
+	/* remember this position as a hint for next time. */
+	if(v != SLOT_FAIL)
+		vmp->vm_region_top = v + length;
+
+	return v;
 }
 
 /*===========================================================================*
@@ -1320,11 +1328,11 @@ static int split_region(struct vmproc *vmp, struct vir_region *vr,
 
 /*
  * mprotect(2): give the page-aligned range [start, start+length) the region
- * flags setflags (VR_WRITABLE, VR_NOACCESS or neither = read-only).  The
- * whole range must be mapped.  Regions that straddle an edge of the range
- * are split there.  Write access is only given back to shared and device
- * mappings that had it (VR_MAYWRITE): their file or device may have been
- * opened read-only.  Nothing changes unless all checks pass.
+ * flags setflags (see prot_to_vrflags()).  The whole range must be mapped.
+ * Regions that straddle an edge of the range are split there.  Write access is
+ * only given back to shared and device mappings that had it (VR_MAYWRITE):
+ * their file or device may have been opened read-only.  Nothing changes unless
+ * all checks pass.
  */
 int map_protect_range(struct vmproc *vmp, vir_bytes start, vir_bytes length,
 	u32_t setflags)
@@ -1367,7 +1375,7 @@ int map_protect_range(struct vmproc *vmp, vir_bytes start, vir_bytes length,
 		}
 		if(vr->flags & VR_WRITABLE)
 			vr->flags |= VR_MAYWRITE;
-		vr->flags &= ~(VR_WRITABLE | VR_NOACCESS);
+		vr->flags &= ~(VR_WRITABLE | VR_NOACCESS | VR_EXEC);
 		vr->flags |= setflags;
 		pt_batch_begin(&vmp->vm_pt);
 		r = OK;
@@ -1544,15 +1552,17 @@ static void get_usage_info_vm(struct vm_usage_info *vui)
  * is not responsible for actually setting up the stack in the first place.
  * Fortunately, this is only for statistical purposes, so we can get away with
  * guess work.  However, it is certainly not accurate in the light of userspace
- * thread stacks, or if the process is messing with its stack in any way, or if
- * (currently) VFS decides to put the stack elsewhere, etcetera.
+ * thread stacks, or if the process is messing with its stack in any way,
+ * etcetera.  If VFS chose a random place for the stack, all we know is that it
+ * is above everything that mmap(2) puts somewhere.
  */
 static int
 is_stack_region(struct vir_region * vr)
 {
 
-	return (vr->vaddr == VM_STACKTOP - DEFAULT_STACK_LIMIT &&
-	    vr->length == DEFAULT_STACK_LIMIT);
+	return (vr->length == DEFAULT_STACK_LIMIT &&
+	    (vr->parent->vm_mmap_top ? vr->vaddr >= vr->parent->vm_mmap_top :
+	    vr->vaddr == VM_STACKTOP - DEFAULT_STACK_LIMIT));
 }
 
 /*========================================================================*
@@ -1648,11 +1658,8 @@ int get_region_info(struct vmproc *vmp, struct vm_region_info *vri,
 			ph2 = ph;
 		}
 
-		if(!ph1 || !ph2) {
-			printf("skipping empty region 0x%lx-0x%lx\n",
-				vr->vaddr, vr->vaddr+vr->length);
+		if(!ph1 || !ph2)
 			continue;
-		}
 
 		/* Report start+length of region starting from lowest use. */
 		vri->vri_addr = vr->vaddr + ph1->offset;
@@ -1662,6 +1669,8 @@ int get_region_info(struct vmproc *vmp, struct vm_region_info *vri,
 		/* "AND" the provided protection with per-page protection. */
 		if (vr->flags & VR_WRITABLE)
 			vri->vri_prot |= PROT_WRITE;
+		if (vr->flags & VR_EXEC)
+			vri->vri_prot |= PROT_EXEC;
 		count++;
 		vri++;
 	}

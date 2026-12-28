@@ -36,6 +36,9 @@ __RCSID("$NetBSD: stack_protector.c,v 1.9 2013/08/19 22:14:37 matt Exp $");
 #include <sys/param.h>
 #include <sys/sysctl.h>
 #include <ssp/ssp.h>
+#if defined(__minix)
+#include <minix/ipc.h>
+#endif /* defined(__minix) */
 #include <signal.h>
 #include <string.h>
 #include <unistd.h>
@@ -56,27 +59,37 @@ void __guard_setup(void);
 void __section(".text.startup")
 __guard_setup(void)
 {
-#if !defined(__minix)
+#if defined(__minix)
+	unsigned long value;
+#else
 	static const int mib[2] = { CTL_KERN, KERN_ARND };
 	size_t len;
-#endif /* !defined(__minix) */
+#endif /* defined(__minix) */
 
 	if (__stack_chk_guard[0] != 0)
 		return;
 
-#if !defined(__minix)
+#if defined(__minix)
+	/*
+	 * A trap that every process may use, services included, and that works
+	 * this early.  Older kernels do not have it.  A zero in the first byte
+	 * stops string functions from reading or writing the guard.
+	 */
+	if (ipc_minix_random(&value) == 0) {
+		__stack_chk_guard[0] = (long)value;
+		((unsigned char *)(void *)__stack_chk_guard)[0] = 0;
+	} else {
+#else
 	len = sizeof(__stack_chk_guard);
 	if (__sysctl(mib, (u_int)__arraycount(mib), __stack_chk_guard, &len,
 	    NULL, 0) == -1 || len != sizeof(__stack_chk_guard)) {
-#endif /* !defined(__minix) */
+#endif /* defined(__minix) */
 		/* If sysctl was unsuccessful, use the "terminator canary". */
 		((unsigned char *)(void *)__stack_chk_guard)[0] = 0;
 		((unsigned char *)(void *)__stack_chk_guard)[1] = 0;
 		((unsigned char *)(void *)__stack_chk_guard)[2] = '\n';
 		((unsigned char *)(void *)__stack_chk_guard)[3] = 255;
-#if !defined(__minix)
 	}
-#endif /* !defined(__minix) */
 }
 
 /*ARGSUSED*/

@@ -79,6 +79,9 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 	Elf_Off		 base_offset;
 #ifdef MAP_ALIGNED
 	Elf_Addr	 base_alignment;
+#if defined(__minix) && defined(RTLD_LOADER)
+	Elf_Addr	 base_alignment0;
+#endif
 #endif
 	Elf_Addr	 base_vaddr;
 	Elf_Addr	 base_vlimit;
@@ -95,10 +98,8 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 #endif
 	Elf_Addr	 phdr_vaddr;
 	size_t		 phdr_memsz;
-#if !defined(__minix)
 	caddr_t		 gap_addr;
 	size_t		 gap_size;
-#endif /* defined(__minix) */
 	int i;
 #ifdef RTLD_LOADER
 	Elf_Addr	 clear_vaddr;
@@ -251,6 +252,9 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 
 #ifdef MAP_ALIGNED
 	base_alignment = segs[0]->p_align;
+#if defined(__minix) && defined(RTLD_LOADER)
+	base_alignment0 = base_alignment;
+#endif
 #endif
 	base_offset = round_down(segs[0]->p_offset);
 	base_vaddr = round_down(segs[0]->p_vaddr);
@@ -334,6 +338,15 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 
 #ifdef RTLD_LOADER
 	base_addr = obj->isdynamic ? NULL : (caddr_t)base_vaddr;
+#ifdef __minix
+	/*
+	 * A position-independent main program: apart from everything else, as
+	 * its heap comes behind it.
+	 */
+	if (obj->isdynamic && sb == NULL && _rtld_piebase != 0)
+		base_addr = (caddr_t)roundup2(_rtld_piebase, MAX(base_alignment0,
+		    (Elf_Addr)_rtld_pagesz));
+#endif
 #else
 	base_addr = NULL;
 #endif
@@ -368,7 +381,6 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 	}
 
 	/* Unmap the gap between the text and data. */
-#if !defined(__minix)
 	gap_addr = mapbase + round_up(text_vlimit - base_vaddr);
 	gap_size = data_addr - gap_addr;
 	if (gap_size != 0 && mprotect(gap_addr, gap_size, PROT_NONE) == -1) {
@@ -376,7 +388,6 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 		    xstrerror(errno));
 		goto bad;
 	}
-#endif /* !defined(__minix) */
 
 #ifdef RTLD_LOADER
 	/* Clear any BSS in the last page of the data segment. */
@@ -494,11 +505,5 @@ protflags(int elfflags)
 #endif
 	if (elfflags & PF_X)
 		prot |= PROT_EXEC;
-#if defined(__minix)
-	/* Minix has to map it writable so we can do relocations
-	 * as we don't have mprotect() yet.
-	 */
-	prot |= PROT_WRITE;
-#endif /* defined(__minix) */
 	return prot;
 }

@@ -1,0 +1,11 @@
+diff -rNU3 dist.orig/gold/errors.h dist/gold/errors.h
+--- dist.orig/gold/errors.h
++++ dist/gold/errors.h
+@@ -24,6 +24,7 @@
+ #define GOLD_ERRORS_H
+
+ #include <cstdarg>
++#include <string>
+
+ #include "gold-threads.h"
+

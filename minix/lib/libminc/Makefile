@@ -243,6 +243,9 @@ CLEANFILES+= ${f:C/\.o/.bc/}
 .endfor
 
 CPPFLAGS.stack_protector.c+= -Dxprintf=printf
+# These set the guard, so they can not be protected themselves.
+COPTS.initfini.c+= -fno-stack-protector
+COPTS.stack_protector.c+= -fno-stack-protector
 
 .for f in \
 	regcomp.o regerror.o regexec.o regfree.o
@@ -315,7 +318,7 @@ CLEANFILES+= ${f:C/\.o/.bc/}
 .endfor
 
 .for f in \
-	brksize.o _do_kernel_call_intr.o ipc_minix_kerninfo.o _ipc.o ucontext.o
+	brksize.o _do_kernel_call_intr.o ipc_minix_kerninfo.o ipc_minix_random.o _ipc.o ucontext.o
 ${f} ${f:C/\.o/.bc/}:	${LIBMINIXCARCHDIR}/sys/${f:C/\.o/.S/}
 ${f} ${f:C/\.o/.go/}:	${LIBMINIXCARCHDIR}/sys/${f:C/\.o/.S/}
 OBJS+=	${f}

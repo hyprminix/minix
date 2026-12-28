@@ -107,8 +107,8 @@ signaller(void *arg)
 {
 
 	(void)arg;
-	/* The waiter released the recursive mutex. */
-	if (pthread_mutex_trylock(&rm) != 0) e(1);
+	/* The waiter releases the recursive mutex, maybe only in a moment. */
+	if (pthread_mutex_lock(&rm) != 0) e(1);
 	flag = 1;
 	if (pthread_cond_signal(&rc) != 0) e(2);
 	if (pthread_mutex_unlock(&rm) != 0) e(3);

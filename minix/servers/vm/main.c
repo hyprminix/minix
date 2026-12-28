@@ -18,6 +18,7 @@
 #include <minix/vfsif.h>
 
 #include <sys/exec.h>
+#include <sys/mman.h>
 
 #include <libexec.h>
 #include <ctype.h>
@@ -309,29 +310,40 @@ static int libexec_copy_physcopy(struct exec_info *execi,
 }
 
 static void boot_alloc(struct exec_info *execi, off_t vaddr,
-	size_t len, int flags)
+	size_t len, int flags, int prot)
 {
 	struct vmproc *vmp = ((struct vm_exec_info *) execi->opaque)->vmp;
+	u32_t vrflags = VR_ANON | VR_WRITABLE | VR_UNINITIALIZED;
 
-	if(!(map_page_region(vmp, vaddr, 0, len,
-		VR_ANON | VR_WRITABLE | VR_UNINITIALIZED, flags,
+	if(prot & PROT_EXEC)
+		vrflags |= VR_EXEC;
+
+	if(!(map_page_region(vmp, vaddr, 0, len, vrflags, flags,
 		&mem_type_anon))) {
 		panic("VM: exec: map_page_region for boot process failed");
 	}
 }
 
 static int libexec_alloc_vm_prealloc(struct exec_info *execi,
-	vir_bytes vaddr, size_t len)
+	vir_bytes vaddr, size_t len, int prot)
 {
-	boot_alloc(execi, vaddr, len, MF_PREALLOC);
+	boot_alloc(execi, vaddr, len, MF_PREALLOC, prot);
 	return OK;
 }
 
 static int libexec_alloc_vm_ondemand(struct exec_info *execi,
-	vir_bytes vaddr, size_t len)
+	vir_bytes vaddr, size_t len, int prot)
 {
-	boot_alloc(execi, vaddr, len, 0);
+	boot_alloc(execi, vaddr, len, 0, prot);
 	return OK;
+}
+
+static int libexec_protmem_vm(struct exec_info *execi,
+	vir_bytes vaddr, size_t len, int prot)
+{
+	struct vmproc *vmp = ((struct vm_exec_info *) execi->opaque)->vmp;
+
+	return map_protect_range(vmp, vaddr, len, prot_to_vrflags(prot));
 }
 
 static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
@@ -348,6 +360,7 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 	struct ps_strings *psp;
 
 	vir_bytes vsp = 0; /* (virtual) Stack pointer in new address space. */
+	vir_bytes down;
 	char *argv[] = { ip->proc_name, NULL };
 	char *envp[] = { NULL };
 	char *path = ip->proc_name;
@@ -385,10 +398,7 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 	execi->allocmem_prealloc_junk = libexec_alloc_vm_prealloc;
 	execi->allocmem_prealloc_cleared = libexec_alloc_vm_prealloc;
 	execi->allocmem_ondemand = libexec_alloc_vm_ondemand;
-
-	if (libexec_load_elf(execi) != OK)
-		panic("vm: boot process load of process %s (ep=%d) failed\n", 
-			execi->progname, vmp->vm_endpoint);
+	execi->protmem = libexec_protmem_vm;
 
 	/* Setup a minimal stack. */
 	minix_stack_params(path, argv, envp, &frame_size, &overflow, &argc,
@@ -402,6 +412,21 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 
 	minix_stack_fill(path, argc, argv, envc, envp, frame_size, frame, &vsp,
 		&psp);
+
+	/* Init is a program like all others, which can go anywhere. RS expects
+	 * to find services where it would load them itself.
+	 */
+	if (ip->proc_nr == INIT_PROC_NR) {
+		execi->frame_len = frame_size;
+		if (libexec_random_layout(execi, frame, vsp, &down))
+			vsp -= down;
+		vmp->vm_mmap_top = execi->mmap_top;
+	}
+	execi->load_offset = libexec_pie_offset(execi);
+
+	if (libexec_load_elf(execi) != OK)
+		panic("vm: boot process load of process %s (ep=%d) failed\n",
+			execi->progname, vmp->vm_endpoint);
 
 	if(handle_memory_once(vmp, vsp, frame_size, 1) != OK)
 		panic("vm: could not map stack for boot process %s (ep=%d)\n",

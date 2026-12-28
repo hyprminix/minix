@@ -28,12 +28,14 @@ int minix_vfs_mmap(endpoint_t who, off_t offset, size_t len,
 
 void *minix_mmap_for(endpoint_t forwhom,
         void *addr, size_t len, int prot, int flags, int fd, off_t offset);
+int minix_mprotect_for(endpoint_t forwhom, void *addr, size_t len, int prot);
 int minix_vfs_mmap(endpoint_t who, off_t offset, size_t len,
         dev_t dev, ino_t ino, int fd, vir_bytes vaddr, u16_t clearend,
         u16_t flags);
 
 /* minix vfs mmap flags */
 #define MVM_WRITABLE	0x8000
+#define MVM_EXEC	0x4000
 
 /* VM kernel request types. */
 #define VMPTYPE_NONE		0
@@ -71,7 +73,7 @@ int vm_info_stats(struct vm_stats_info *vfi);
 int vm_info_usage(endpoint_t who, struct vm_usage_info *vui);
 int vm_info_region(endpoint_t who, struct vm_region_info *vri, int
 	count, vir_bytes *next);
-int vm_procctl_clear(endpoint_t ep);
+int vm_procctl_clear(endpoint_t ep, vir_bytes mmap_top);
 int vm_procctl_handlemem(endpoint_t ep, vir_bytes m1, vir_bytes m2, int wr);
 
 int vm_set_cacheblock(void *block, dev_t dev, off_t dev_offset,

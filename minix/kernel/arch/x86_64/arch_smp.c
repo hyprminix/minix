@@ -12,10 +12,13 @@ struct ap_params {
 	u32_t cr3;
 	u32_t cpu;
 	reg_t stack;
+	u32_t efer;
 };
 
 unsigned char cpuid2apicid[CONFIG_MAX_CPUS];
 static u64_t ap_pml4[512] __aligned(I386_PAGE_SIZE);
+static u64_t ap_pdpt[512] __aligned(I386_PAGE_SIZE);
+static u64_t ap_pd[512] __aligned(I386_PAGE_SIZE);
 static unsigned arrived, start_scheduling;
 static int schedule_aps;
 static unsigned halted[CONFIG_MAX_CPUS];
@@ -120,9 +123,12 @@ void smp_init(void)
 		return;
 
 	/* A separate supervisor-only root keeps the identity map out of VM.
-	 * Reuse the direct map's lower levels for the low trampoline. */
+	 * The low trampoline has to be executable, which the direct map is
+	 * not: map just the first 2MB for it. */
 	root = PHYS_TO_DMAP(read_cr3());
-	ap_pml4[0] = root[KERNEL_DMAP_PML4E];
+	ap_pd[0] = I386_VM_PRESENT | I386_VM_WRITE | I386_VM_BIGPAGE;
+	ap_pdpt[0] = vir2phys(ap_pd) | I386_VM_PRESENT | I386_VM_WRITE;
+	ap_pml4[0] = vir2phys(ap_pdpt) | I386_VM_PRESENT | I386_VM_WRITE;
 	ap_pml4[KERNEL_DMAP_PML4E] = root[KERNEL_DMAP_PML4E];
 	ap_pml4[KERNEL_IMAGE_PML4E] = root[KERNEL_IMAGE_PML4E];
 
@@ -142,6 +148,9 @@ void smp_init(void)
 		args->cr3 = vir2phys(ap_pml4);
 		args->cpu = cpu;
 		args->stack = (reg_t)get_k_stack_top(cpu) - X86_STACK_TOP_RESERVED;
+		/* These page tables may have no-execute pages. */
+		args->efer = AMD_EFER_LME |
+		    (_cpufeature(_CPUF_I386_NX) ? AMD_EFER_NXE : 0);
 		mfence();
 		if (apic_send_startup_ipi(cpu, base))
 			break;

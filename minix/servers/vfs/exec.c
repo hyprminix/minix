@@ -169,6 +169,8 @@ static int vfs_memmap(struct exec_info *execi,
 
 	if(protflags & PROT_WRITE)
 		flags |= MVM_WRITABLE;
+	if(protflags & PROT_EXEC)
+		flags |= MVM_EXEC;
 
 	r = minix_vfs_mmap(execi->proc_e, foffset, len,
 	        vp->v_dev, vp->v_inode_nr, vi->vmfd, vaddr, clearend, flags);
@@ -183,7 +185,7 @@ static int vfs_memmap(struct exec_info *execi,
  *				pm_exec					     *
  *===========================================================================*/
 int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
-	vir_bytes *pc, vir_bytes *newsp, vir_bytes *UNUSED(ps_str), int check_only)
+	vir_bytes *pc, vir_bytes *newsp, vir_bytes *ps_str, int check_only)
 {
 /* Perform the execve(name, argv, envp) call.  The user library builds a
  * complete stack image, including pointers, args, environ, etc.  The stack
@@ -194,11 +196,11 @@ int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
  * the other threads of a process for an exec (Phase 13), as these stay if
  * the exec fails.
  *
- * ps_str is not currently used, but may be if the ps_strings structure has to
- * be moved to another location.
+ * The library assumes that the stack is at the top of the address space.  The
+ * pointers in the stack image, and 'ps_str', change if we choose another place.
  */
   int r;
-  vir_bytes vsp;
+  vir_bytes vsp, down;
   static char mbuf[ARG_MAX];	/* buffer for stack and zeroes */
   struct vfs_exec_info execi;
   int i;
@@ -308,13 +310,6 @@ int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
 		FAILCHECK(r);
 	}
 
-	/* ld.so is linked at 0, but it can relocate itself; we
-	 * want it higher to trap NULL pointer dereferences.
-	 * Let's put it below the stack, and reserve 10MB for ld.so.
-	 */
-	execi.args.load_offset =
-		 execi.args.stack_high - execi.args.stack_size - 0xa00000;
-
 	/* The executable we need to execute first (loader)
 	 * is in elf_interpreter, and has to be in fullpath to
 	 * be looked up
@@ -324,11 +319,31 @@ int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
 	Get_read_vp(execi, fullpath, 0, 0, &resolve, fp);
   }
 
+  execi.args.filesize = execi.vp->v_size;
+
   if (check_only) {
-	execi.args.filesize = execi.vp->v_size;
 	r = libexec_check_elf(&execi.args);
 	goto pm_execfinal;
   }
+
+  /* Choose where everything goes. */
+  execi.args.frame_len = frame_len;
+  if (libexec_random_layout(&execi.args, mbuf, vsp, &down)) {
+	vsp -= down;
+	*ps_str -= down;
+  }
+
+  if (execi.is_dyn) {
+	/* ld.so is linked at 0, but it can relocate itself; we
+	 * want it higher to trap NULL pointer dereferences.
+	 * Let's put it below the stack, or at the top of the mappings, and
+	 * reserve 10MB for ld.so.
+	 */
+	execi.args.load_offset = (execi.args.mmap_top != 0 ?
+		execi.args.mmap_top :
+		execi.args.stack_high - execi.args.stack_size) - 0xa00000;
+  } else
+	execi.args.load_offset = libexec_pie_offset(&execi.args);
 
   /* We also want an FD for VM to mmap() the process in if possible. */
   {
@@ -358,11 +373,10 @@ int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
   execi.args.allocmem_prealloc_cleared = libexec_alloc_mmap_prealloc_cleared;
   execi.args.allocmem_prealloc_junk = libexec_alloc_mmap_prealloc_junk;
   execi.args.allocmem_ondemand = libexec_alloc_mmap_ondemand;
+  execi.args.protmem = libexec_protmem_mprotect;
   execi.args.opaque = &execi;
 
   execi.args.proc_e = fp->fp_endpoint;
-  execi.args.frame_len = frame_len;
-  execi.args.filesize = execi.vp->v_size;
 
   for (i = 0; exec_loaders[i].load_object != NULL; i++) {
       r = (*exec_loaders[i].load_object)(&execi.args);
@@ -510,6 +524,9 @@ static int stack_prepare_elf(struct vfs_exec_info *execi, char *frame, size_t *f
 	AUXINFO(aux_vec, AT_PAGESZ, PAGE_SIZE);
 	/* The top of the main thread's stack (libpthread, Phase 13.4). */
 	AUXINFO(aux_vec, AT_STACKBASE, execi->args.stack_high);
+	/* Where the dynamic linker is to load the program, if it is a PIE. */
+	if (execi->args.pie_base != 0)
+		AUXINFO(aux_vec, AT_MINIX_PIEBASE, execi->args.pie_base);
 
 	if(execname_len < PMEF_EXECNAMELEN1) {
 		char *spacestart;

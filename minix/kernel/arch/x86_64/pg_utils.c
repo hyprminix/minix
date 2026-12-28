@@ -8,12 +8,13 @@
 #include <string.h>
 
 /* These are set/computed in kernel.lds. */
-extern char _kern_vir_base, _kern_phys_base, _kern_size;
+extern char _kern_vir_base, _kern_phys_base, _kern_size, _kern_text_size;
 
 /* Retrieve the absolute values to something we can use. */
 static phys_bytes kern_vir_start = (phys_bytes) &_kern_vir_base;
 static phys_bytes kern_phys_start = (phys_bytes) &_kern_phys_base;
 static phys_bytes kern_kernlen = (phys_bytes) &_kern_size;
+static phys_bytes kern_textlen = (phys_bytes) &_kern_text_size;
 
 /* The bootstrap page table.  It consists of:
  *  - the direct map of physical memory (PML4 slot KERNEL_DMAP_PML4E, and,
@@ -23,6 +24,10 @@ static phys_bytes kern_kernlen = (phys_bytes) &_kern_size;
  *    only there while the kernel still runs at its load address;
  *  - whatever pg_map() adds in the user half: the VM server.
  * All of it is mapped with 2MB pages, except what pg_map() adds.
+ *
+ * Once the kernel runs at its link address, only its own text can be
+ * executed, and that can not be written; nothing else in the kernel half is
+ * executable (if the CPU has no-execute pages).
  */
 static u64_t pml4[512] __aligned(4096);
 static u64_t pdpt_dmap[512] __aligned(4096);
@@ -184,7 +189,13 @@ phys_bytes pg_alloc_page(kinfo_t *cbi)
 	panic("can't find free memory");
 }
 
-static void pg_dmap(kinfo_t *cbi)
+/* The flag for memory that is not to be executed, 0 if the CPU has none. */
+static u64_t pg_nx(void)
+{
+	return _cpufeature(_CPUF_I386_NX) ? X86_64_VM_NX : 0;
+}
+
+static void pg_dmap(kinfo_t *cbi, u64_t nx)
 {
 	int gb, i;
 
@@ -200,7 +211,7 @@ static void pg_dmap(kinfo_t *cbi)
 	for(gb = 0; gb < KERNEL_DMAP_GB; gb++) {
 		for(i = 0; i < 512; i++) {
 			u64_t flags = I386_VM_PRESENT | I386_VM_BIGPAGE
-				| I386_VM_USER | I386_VM_WRITE;
+				| I386_VM_USER | I386_VM_WRITE | nx;
 			phys_bytes phys = ((phys_bytes) gb << 30) +
 				(phys_bytes) i * I386_BIG_PAGE_SIZE;
 			if((cbi->mem_high_phys & I386_VM_ADDR_MASK_BIG)
@@ -223,8 +234,11 @@ void pg_identity(kinfo_t *cbi)
 {
 	int gb;
 
-	/* The direct map is always part of the page table. */
-	pg_dmap(cbi);
+	/* The direct map is always part of the page table.  Its tables
+	 * are shared with the identity mapping, from which we run, so it
+	 * has to be executable for now.
+	 */
+	pg_dmap(cbi, 0);
 
 	/* Set up an identity mapping of low memory. It can share the
 	 * page directories of the direct map, as these map the same
@@ -239,27 +253,38 @@ void pg_identity(kinfo_t *cbi)
 void pg_noidentity(kinfo_t *cbi)
 {
 	/* Same as pg_identity(), but without the identity mapping: the
-	 * user half of the address space is left empty.
+	 * user half of the address space is left empty, and the direct map
+	 * is for data only.
 	 */
-	pg_dmap(cbi);
+	pg_dmap(cbi, pg_nx());
 }
 
-int pg_mapkernel(void)
+int pg_mapkernel(int protect)
 {
 	int pde;
 	phys_bytes mapped = 0;
+	u64_t flags, nx = protect ? pg_nx() : 0;
 
         assert(!(kern_vir_start % I386_BIG_PAGE_SIZE));
         assert(!(kern_phys_start % I386_BIG_PAGE_SIZE));
 	assert(kern_vir_start - kern_phys_start == KERNEL_IMAGE_BASE);
+	assert(!(kern_textlen % I386_BIG_PAGE_SIZE));
 
 	/* Map physical memory from 0 up to the end of the kernel at
-	 * KERNEL_IMAGE_BASE.
+	 * KERNEL_IMAGE_BASE. The kernel's text has 2MB pages of its own
+	 * (see kernel.lds). With 'protect' it is made read-only, and all
+	 * the rest non-executable; while the startup code still uses its
+	 * data, which is next to the text, that can not be done yet.
 	 */
 	for(pde = 0; mapped < kern_phys_start + kern_kernlen; pde++) {
 		assert(pde < 512);
+		if(protect && mapped >= kern_phys_start &&
+			mapped < kern_phys_start + kern_textlen)
+			flags = 0;
+		else
+			flags = I386_VM_WRITE | nx;
 	        pd_kern[pde] = mapped | I386_VM_PRESENT |
-			I386_VM_BIGPAGE | I386_VM_WRITE;
+			I386_VM_BIGPAGE | flags;
 		mapped += I386_BIG_PAGE_SIZE;
 	}
 
@@ -278,6 +303,7 @@ int pg_mapkernel(void)
 void vm_enable_paging(void)
 {
         u64_t cr0, cr4;
+	u32_t efer_hi, efer_lo;
 
 	/* Long mode implies paging and PAE; they were enabled by the
 	 * startup code. Turn on what we want in addition to that.
@@ -295,6 +321,13 @@ void vm_enable_paging(void)
 	/* Every long mode CPU has global pages and FXSAVE/SSE. */
         cr4 |= I386_CR4_PGE | I386_CR4_OSFXSR | I386_CR4_OSXMMEXCPT;
         write_cr4(cr4);
+
+	/* Without this, X86_64_VM_NX is a reserved bit. */
+	if(pg_nx()) {
+		ia32_msr_read(AMD_MSR_EFER, &efer_hi, &efer_lo);
+		efer_lo |= AMD_EFER_NXE;
+		ia32_msr_write(AMD_MSR_EFER, efer_hi, efer_lo);
+	}
 }
 
 phys_bytes pg_load(void)
@@ -339,9 +372,9 @@ static u64_t *pg_nextlevel(u64_t *table, int idx)
 }
 
 void pg_map(phys_bytes phys, vir_bytes vaddr, vir_bytes vaddr_end,
-	kinfo_t *cbi)
+	int exec, kinfo_t *cbi)
 {
-	u64_t *pdpt, *pd, *pt;
+	u64_t *pdpt, *pd, *pt, nx = exec ? 0 : pg_nx();
 
 	assert(kernel_may_alloc);
 
@@ -371,7 +404,7 @@ void pg_map(phys_bytes phys, vir_bytes vaddr, vir_bytes vaddr_end,
 		pd = pg_nextlevel(pdpt, X86_64_VM_PDPTE(vaddr));
 		pt = pg_nextlevel(pd, I386_VM_PDE(vaddr));
 		pt[I386_VM_PTE(vaddr)] = (source & I386_VM_ADDR_MASK) |
-			I386_VM_PRESENT | I386_VM_USER | I386_VM_WRITE;
+			I386_VM_PRESENT | I386_VM_USER | I386_VM_WRITE | nx;
 		vaddr += I386_PAGE_SIZE;
 		if(phys != PG_ALLOCATEME)
 			phys += I386_PAGE_SIZE;

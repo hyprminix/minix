@@ -99,6 +99,9 @@ Elf_Sym		_rtld_sym_zero = {
     .st_shndx	= SHN_ABS,
 };
 size_t	_rtld_pagesz;	/* Page size, as provided by kernel */
+#ifdef __minix
+Elf_Addr _rtld_piebase;	/* Where to load a PIE main program */
+#endif
 
 Search_Path    *_rtld_default_paths;
 Search_Path    *_rtld_paths;
@@ -407,6 +410,9 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	               *pAUX_phent, *pAUX_phnum, *pAUX_euid, *pAUX_egid,
 		       *pAUX_ruid, *pAUX_rgid;
 	const AuxInfo  *pAUX_pagesz;
+#ifdef __minix
+	const AuxInfo  *pAUX_piebase = NULL;
+#endif
 	char          **env, **oenvp;
 	const AuxInfo  *auxp;
 	Obj_Entry      *obj;
@@ -419,6 +425,9 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	const char **real___progname;
 	const Obj_Entry **real___mainprog_obj;
 	char ***real_environ;
+#ifdef __minix
+	caddr_t *real_brksize;
+#endif
 	sigset_t        mask;
 #ifdef DEBUG
 	const char     *ld_debug;
@@ -508,6 +517,11 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 		case AT_PAGESZ:
 			pAUX_pagesz = auxp;
 			break;
+#ifdef __minix
+		case AT_MINIX_PIEBASE:
+			pAUX_piebase = auxp;
+			break;
+#endif
 		}
 	}
 
@@ -519,6 +533,10 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	assert(pAUX_pagesz != NULL);
 	_rtld_pagesz = (int)pAUX_pagesz->a_v;
 	_rtld_init((caddr_t)pAUX_base->a_v, (caddr_t)relocbase, execname);
+#ifdef __minix
+	if (pAUX_piebase != NULL)
+		_rtld_piebase = pAUX_piebase->a_v;
+#endif
 
 	__progname = _rtld_objself.path;
 	environ = env;
@@ -726,6 +744,17 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	real_environ = _rtld_objmain_sym("environ");
 	if (real_environ)
 		*real_environ = environ;
+#ifdef __minix
+	/*
+	 * libc starts the heap at the symbol _end.  If the program does not
+	 * export its own (the Go linker does not), that is the end of a
+	 * library, with little room behind it.
+	 */
+	real_brksize = _rtld_objmain_sym("_brksize");
+	if (real_brksize != NULL && (*real_brksize < _rtld_objmain->mapbase ||
+	    *real_brksize > _rtld_objmain->mapbase + _rtld_objmain->mapsize))
+		*real_brksize = _rtld_objmain->mapbase + _rtld_objmain->mapsize;
+#endif
 	/*
 	 * Set __mainprog_obj for old binaries.
 	 */

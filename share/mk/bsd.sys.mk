@@ -144,6 +144,11 @@ CFLAGS+=	-Wshorten-64-to-32 -Wno-error=shorten-64-to-32
 LINTFLAGS+=	${DESTDIR:D-d ${DESTDIR}/usr/include}
 
 .if (${USE_SSP:Uno} != "no") && (${BINDIR:Ux} != "/usr/mdec")
+.if defined(__MINIX)
+# Also protect functions with variables whose address is taken.  USE_FORT
+# (_FORTIFY_SOURCE) is not supported.
+COPTS+=	-fstack-protector-strong
+.else # !defined(__MINIX)
 .if !defined(KERNSRCDIR) && !defined(KERN) # not for kernels nor kern modules
 CPPFLAGS+=	-D_FORTIFY_SOURCE=2
 .endif
@@ -164,6 +169,7 @@ COPTS+=	-Wno-error=stack-protector
 
 COPTS+=	${${ACTIVE_CC} == "clang":? --param ssp-buffer-size=1 :}
 COPTS+=	${${ACTIVE_CC} == "gcc":? --param ssp-buffer-size=1 :}
+.endif # defined(__MINIX)
 .endif
 
 .if ${MKSOFTFLOAT:Uno} != "no"
@@ -202,7 +208,13 @@ CPUFLAGS+=	-Wa,--fatal-warnings
 CFLAGS+=	${CPUFLAGS}
 AFLAGS+=	${CPUFLAGS}
 
-.if !defined(LDSTATIC) || ${LDSTATIC} != "-static"
+.if defined(__MINIX)
+# On MINIX, statically linked programs can be position independent as well:
+# bsd.prog.mk adds what the linker needs for these.
+PIE_CFLAGS?=        -fPIE
+PIE_LDFLAGS?=       -Wl,-pie -Wl,-z,text -Wl,-z,max-page-size=4096
+PIE_AFLAGS?=	    -fPIE
+.elif !defined(LDSTATIC) || ${LDSTATIC} != "-static"
 # Position Independent Executable flags
 PIE_CFLAGS?=        -fPIC
 PIE_LDFLAGS?=       -Wl,-pie ${${ACTIVE_CC} == "gcc":? -shared-libgcc :}

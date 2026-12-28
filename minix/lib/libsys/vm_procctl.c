@@ -25,9 +25,12 @@ static int vm_procctl(endpoint_t ep, int param,
     return(result);
 }
 
-int vm_procctl_clear(endpoint_t ep)
+/* Clear the address space.  From then on, mmap(2) without an address uses the
+ * highest free addresses below 'mmap_top'; 0 for VM's default.
+ */
+int vm_procctl_clear(endpoint_t ep, vir_bytes mmap_top)
 {
-	return vm_procctl(ep, VMPPARAM_CLEAR, 0, 0, 0);
+	return vm_procctl(ep, VMPPARAM_CLEAR, mmap_top, 0, 0);
 }
 
 int vm_procctl_handlemem(endpoint_t ep, vir_bytes m1, vir_bytes len,

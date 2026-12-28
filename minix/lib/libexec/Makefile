@@ -2,7 +2,7 @@
 
 LIB=	exec
 INCS=	libexec.h
-SRCS=	exec_elf.c exec_general.c
+SRCS=	exec_elf.c exec_general.c exec_layout.c
 
 INCSDIR= /usr/include
 

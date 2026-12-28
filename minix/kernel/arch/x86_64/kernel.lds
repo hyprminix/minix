@@ -22,12 +22,19 @@ SECTIONS
 
 	. += _kern_offset;
 
-	. = ALIGN(4096); usermapped_start = .;
+	/* The text shares no 2MB page with anything that the running kernel
+	 * writes to: it is mapped read-only, everything after it as
+	 * non-executable (pg_mapkernel()). */
+	.text ALIGN(4096) : AT(ADDR(.text) - _kern_offset) { *(.text*) }
+	. = ALIGN(0x200000);
+	__k_unpaged__kern_text_size = . - _kern_vir_base;
+	_kern_text_size = __k_unpaged__kern_text_size;
+
+	usermapped_start = .;
 	.usermapped_glo : AT(ADDR(.usermapped_glo) - _kern_offset) { *(.usermapped_glo) }
 	. = ALIGN(4096); usermapped_nonglo_start = .;
 	.usermapped : AT(ADDR(.usermapped) - _kern_offset) { *(.usermapped) }
 	. = ALIGN(4096); usermapped_end = .;
-	.text             : AT(ADDR(.text) - _kern_offset) { *(.text*) }
 	.data ALIGN(4096) : AT(ADDR(.data) - _kern_offset) { *(.data .rodata* ) }
 	. = ALIGN(4096);
 	.bss ALIGN(4096)  : AT(ADDR(.bss) - _kern_offset) { *(.bss* COMMON)

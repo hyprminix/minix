@@ -20,6 +20,9 @@ struct vmproc {
 	/* Regions in virtual address space. */
 	region_avl vm_regions_avl;
 	vir_bytes  vm_region_top;	/* highest vaddr last inserted */
+	vir_bytes  vm_mmap_top;		/* top for mmap without an address, or
+					 * 0 for VM_MMAPTOP */
+	vir_bytes  vm_brk_max;		/* highest end of the heap so far, or 0 */
 	int vm_acl;
 	int vm_slot;		/* process table slot */
 #if VMSTATS

@@ -26,6 +26,7 @@
 #define _CPUF_I386_SYSCALL	17	/* AMD SYSCALL instrs */
 
 #define _CPUF_I386_PAE		18	/* Page Address Extension */
+#define _CPUF_I386_NX		19	/* No-execute pages (amd64 only) */
 
 int _cpufeature(int featureno);
 

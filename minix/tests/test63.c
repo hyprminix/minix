@@ -15,12 +15,38 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <dlfcn.h>
+#include <string.h>
+#include <unistd.h>
 
 int max_error = 2;
 #include "common.h"
 
 
 #include "magic.h"
+
+/* No memory may be both writable and executable: not the text of the shared
+ * objects that ld.elf_so maps in particular.
+ */
+static void check_map(void)
+{
+  char line[256], path[64];
+  int text = 0;
+  FILE *fp;
+
+  snprintf(path, sizeof(path), "/proc/%d/map", (int) getpid());
+  if(!(fp = fopen(path, "r"))) { e(16); return; }
+  while(fgets(line, sizeof(line), fp)) {
+	if(strstr(line, "rwx")) {
+		fprintf(stderr, "writable text: %s", line);
+		e(17);
+	}
+	if(strstr(line, "r-x")) text++;
+  }
+  fclose(fp);
+
+  /* At least the program, ld.elf_so, libc and the module. */
+  if(text < 4) e(18);
+}
 
 int main (int argc, char *argv[])
 {
@@ -62,6 +88,8 @@ int main (int argc, char *argv[])
   if(!(modatexit = dlsym(dlhandle, "modatexit"))) e(10);
   if(modatexit(&exitflag) != 0) e(11);
   if(exitflag != 0) { fprintf(stderr, "atexit handler ran early\n"); e(12); }
+
+  check_map();
 
   dlclose(dlhandle);
 

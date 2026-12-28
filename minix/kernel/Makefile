@@ -2,6 +2,8 @@
 .include "smp.mk"
 .include <bsd.own.mk>
 
+MKPIE:=		no
+
 PROG=		kernel
 BINDIR=		/usr/sbin
 MAN=
@@ -13,8 +15,8 @@ DBG=-O0
 
 .include "arch/${MACHINE_ARCH}/Makefile.inc"
 
-SRCS+=	clock.c cpulocals.c interrupt.c main.c proc.c system.c \
-	table.c utility.c usermapped_data.c
+SRCS+=	clock.c cpulocals.c interrupt.c main.c proc.c random.c \
+	stack_protector.c system.c table.c utility.c usermapped_data.c
 
 LDADD+=	-ltimers -lsys -lexec 
 
@@ -25,7 +27,6 @@ CFLAGS+= -fno-common
 .endif
 LDFLAGS+= -T ${LINKERSCRIPT}
 LDFLAGS+= -nostdlib -L${DESTDIR}/usr/lib
-CFLAGS += -fno-stack-protector
 
 CPPFLAGS+= -D__kernel__ 
 

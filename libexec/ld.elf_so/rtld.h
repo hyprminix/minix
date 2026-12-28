@@ -59,6 +59,9 @@
 #define _PATH_LD_HINTS			"/etc/ld.so.conf"
 
 extern size_t _rtld_pagesz;
+#ifdef __minix
+extern Elf_Addr _rtld_piebase;
+#endif
 
 #define round_down(x)	((x) & ~(_rtld_pagesz - 1))
 #define round_up(x)	round_down((x) + _rtld_pagesz - 1)

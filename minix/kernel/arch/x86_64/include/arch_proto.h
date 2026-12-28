@@ -173,8 +173,9 @@ void pg_noidentity(kinfo_t *);
 void pg_clear(void);
 void pg_identity(kinfo_t *);
 phys_bytes pg_load(void);
-void pg_map(phys_bytes phys, vir_bytes vaddr, vir_bytes vaddr_end, kinfo_t *cbi);
-int pg_mapkernel(void);
+void pg_map(phys_bytes phys, vir_bytes vaddr, vir_bytes vaddr_end, int exec,
+	kinfo_t *cbi);
+int pg_mapkernel(int protect);
 void pg_mapproc(struct proc *p, struct boot_image *ip, kinfo_t *cbi);
 
 /* prototype of an interrupt vector table entry */

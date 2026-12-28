@@ -33,6 +33,25 @@
 #include "region.h"
 
 
+/*
+ * The region flags for a protection (PROT_*).  Writable and executable memory
+ * is also readable; without PROT_EXEC, memory can not be executed if the CPU
+ * has a way to refuse that.
+ */
+u32_t prot_to_vrflags(int prot)
+{
+	u32_t vrflags = 0;
+
+	if(!(prot & (PROT_READ|PROT_WRITE|PROT_EXEC)))
+		return VR_NOACCESS;
+	if(prot & PROT_WRITE)
+		vrflags |= VR_WRITABLE;
+	if(prot & PROT_EXEC)
+		vrflags |= VR_EXEC;
+
+	return vrflags;
+}
+
 static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 	u32_t vmm_flags, size_t len, u32_t vrflags,
 	mem_type_t *mt, int execpriv)
@@ -92,7 +111,7 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 	if (!vr && align > VM_PAGE_SIZE) {
 		/* MAP_ALIGNED(n): the start must be a multiple of 2^n. */
 		vir_bytes v = region_find_aligned_slot(vmp, VM_MMAPBASE,
-			VM_MMAPTOP, len, align);
+			VM_PROC_MMAPTOP(vmp), len, align);
 		if (v == SLOT_FAIL)
 			return NULL;
 		return map_page_region(vmp, v, 0, len, vrflags, mfflags, mt);
@@ -100,7 +119,7 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 
 	if (!vr) {
 		/* No address given or address already in use. */
-		vr = map_page_region(vmp, VM_MMAPBASE, VM_MMAPTOP, len,
+		vr = map_page_region(vmp, VM_MMAPBASE, VM_PROC_MMAPTOP(vmp), len,
 			vrflags, mfflags, mt);
 	}
 
@@ -110,7 +129,8 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 static int mmap_file(struct vmproc *vmp,
 	int vmfd, off_t file_offset, int flags,
 	ino_t ino, dev_t dev, u64_t filesize, vir_bytes addr, vir_bytes len,
-	vir_bytes *retaddr, u16_t clearend, int writable, int mayclosefd)
+	vir_bytes *retaddr, u16_t clearend, int writable, int exec,
+	int mayclosefd)
 {
 /* VFS has replied to a VMVFSREQ_FDLOOKUP request. */
 	struct vir_region *vr;
@@ -119,6 +139,7 @@ static int mmap_file(struct vmproc *vmp,
 	u32_t vrflags = 0;
 
 	if(writable) vrflags |= VR_WRITABLE;
+	if(exec) vrflags |= VR_EXEC;
 	if(flags & MAP_SHARED) vrflags |= VR_SHARED;
 
 	/* Do some page alignments. */
@@ -182,7 +203,7 @@ int do_vfs_mmap(message *m)
 		m->m_vm_vfs_mmap.ino, m->m_vm_vfs_mmap.dev,
 		(u64_t) LONG_MAX * VM_PAGE_SIZE,
 		m->m_vm_vfs_mmap.vaddr, m->m_vm_vfs_mmap.len, &v,
-		clearend, flags, 0);
+		clearend, flags & MVM_WRITABLE, flags & MVM_EXEC, 0);
 }
 
 /*===========================================================================*
@@ -216,6 +237,7 @@ static int mmap_phys_cont(struct vmproc *vmp, message *origmsg,
 	}
 
 	if(writable) vrflags |= VR_WRITABLE;
+	if(origmsg->m_mmap.prot & PROT_EXEC) vrflags |= VR_EXEC;
 
 	if(!(vr = mmap_region(vmp, (vir_bytes) origmsg->m_mmap.addr,
 		origmsg->m_mmap.flags, len, vrflags, &mem_type_directphys, 0)))
@@ -263,7 +285,8 @@ static void mmap_file_cont(struct vmproc *vmp, message *replymsg, void *cbarg,
 			replymsg->VMV_INO, replymsg->VMV_DEV,
 			(u64_t) replymsg->VMV_SIZE_PAGES*PAGE_SIZE,
 			(vir_bytes) origmsg->m_mmap.addr,
-			origmsg->m_mmap.len, &v, 0, writable, 1);
+			origmsg->m_mmap.len, &v, 0, writable,
+			origmsg->m_mmap.prot & PROT_EXEC, 1);
 		/* Without a mapping nothing refers to the fd VFS made. */
 		if(result != OK)
 			vfs_request(VMVFSREQ_FDCLOSE, replymsg->VMV_FD, vmp,
@@ -345,11 +368,8 @@ int do_mmap(message *m)
 		 * Memory that VFS and RS map for a new process image is
 		 * filled in afterwards, so it stays writable.
 		 */
-		vrflags = VR_ANON;
-		if(execpriv || (m->m_mmap.prot & PROT_WRITE))
-			vrflags |= VR_WRITABLE;
-		else if(!(m->m_mmap.prot & (PROT_READ|PROT_EXEC)))
-			vrflags |= VR_NOACCESS;
+		vrflags = VR_ANON | prot_to_vrflags(m->m_mmap.prot |
+			(execpriv ? PROT_WRITE : 0));
 
 		if(!(vr = mmap_region(vmp, addr, m->m_mmap.flags, len,
 			vrflags, mt, execpriv))) {
@@ -462,7 +482,7 @@ int do_map_phys(message *m)
 	if(len % VM_PAGE_SIZE)
 		len += VM_PAGE_SIZE - (len % VM_PAGE_SIZE);
 
-	if(!(vr = map_page_region(vmp, VM_MMAPBASE, VM_MMAPTOP, len,
+	if(!(vr = map_page_region(vmp, VM_MMAPBASE, VM_PROC_MMAPTOP(vmp), len,
 		VR_DIRECT | VR_WRITABLE, 0, &mem_type_directphys))) {
 		return ENOMEM;
 	}
@@ -533,7 +553,7 @@ int do_remap(message *m)
 		vr = map_page_region(dvmp, da, 0, size, flags, 0,
 			&mem_type_shared);
 	else
-		vr = map_page_region(dvmp, VM_MMAPBASE, VM_MMAPTOP, size,
+		vr = map_page_region(dvmp, VM_MMAPBASE, VM_PROC_MMAPTOP(dvmp), size,
 			flags, 0, &mem_type_shared);
 
 	if(!vr) {
@@ -629,9 +649,14 @@ int do_mprotect(message *m)
 	vir_bytes addr = (vir_bytes) m->m_mmap.addr;
 	vir_bytes len = (vir_bytes) m->m_mmap.len;
 	int prot = m->m_mmap.prot, n;
-	u32_t setflags;
 
-	if(vm_isokendpt(m->m_source, &n) != OK)
+	/* RS and VFS protect the text of a process they have loaded. */
+	if(m->m_mmap.flags & MAP_THIRDPARTY) {
+		if(m->m_source != VFS_PROC_NR && m->m_source != RS_PROC_NR)
+			return EPERM;
+		if(vm_isokendpt(m->m_mmap.forwhom, &n) != OK)
+			return ESRCH;
+	} else if(vm_isokendpt(m->m_source, &n) != OK)
 		panic("do_mprotect: message from strange source: %d",
 			m->m_source);
 
@@ -643,16 +668,7 @@ int do_mprotect(message *m)
 		return ENOMEM;	/* range wraps around */
 	len = roundup(len, VM_PAGE_SIZE);
 
-	/* No NX bit in use: PROT_EXEC needs nothing and readable memory is
-	 * executable; write implies read on x86. */
-	if(prot & PROT_WRITE)
-		setflags = VR_WRITABLE;
-	else if(prot & (PROT_READ|PROT_EXEC))
-		setflags = 0;
-	else
-		setflags = VR_NOACCESS;
-
-	return map_protect_range(&vmproc[n], addr, len, setflags);
+	return map_protect_range(&vmproc[n], addr, len, prot_to_vrflags(prot));
 }
 
 /*===========================================================================*

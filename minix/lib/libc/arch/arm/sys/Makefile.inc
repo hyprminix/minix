@@ -15,6 +15,7 @@ SRCS+=   \
 	_ipc.S \
 	brksize.S \
 	ipc_minix_kerninfo.S \
+	ipc_minix_random.S \
 	ucontext.S
 
 # <sys/types.h> needs <pthread_types.h>.  This is made by "make includes",

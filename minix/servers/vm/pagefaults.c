@@ -64,7 +64,8 @@ char *pf_errstr(u32_t err)
 	if(PFERR_NOPAGE(err)) strcat(buf, "nopage ");
 	if(PFERR_PROT(err)) strcat(buf, "protection ");
 	if(PFERR_WRITE(err)) strcat(buf, "write");
-	if(PFERR_READ(err)) strcat(buf, "read");
+	if(PFERR_EXEC(err)) strcat(buf, "execute");
+	else if(PFERR_READ(err)) strcat(buf, "read");
 
 	return buf;
 }
@@ -107,11 +108,14 @@ static void handle_pagefault(endpoint_t ep, vir_bytes addr, u32_t err, int retry
 	}
 
 	/* If process was writing, see if it's writable; mprotect(PROT_NONE)
-	 * memory may not be accessed at all. */
+	 * memory may not be accessed at all. An instruction fetch is only
+	 * reported as such if the CPU can refuse it. */
 	if((region->flags & VR_NOACCESS) ||
-	    (!(region->flags & VR_WRITABLE) && wr)) {
+	    (!(region->flags & VR_WRITABLE) && wr) ||
+	    (!(region->flags & VR_EXEC) && PFERR_EXEC(err))) {
 		printf("VM: pagefault: SIGSEGV %d %s map 0x%lx %s\n", ep,
-			(region->flags & VR_NOACCESS) ? "no-access" : "ro",
+			(region->flags & VR_NOACCESS) ? "no-access" :
+			PFERR_EXEC(err) ? "no-exec" : "ro",
 			addr, pf_errstr(err));
 		if((s=sys_kill(ep, SIGSEGV)) != OK)	/* the faulting thread */
 			panic("sys_kill failed: %d", s);

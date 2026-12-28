@@ -15,6 +15,12 @@
 struct proc;
 struct ipc_filter_s;
 
+/* random.c */
+u64_t random_value(void);
+
+/* stack_protector.c */
+extern unsigned long __stack_chk_guard;
+
 /* clock.c */
 void init_clock(void);
 clock_t get_realtime(void);

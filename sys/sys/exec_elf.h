@@ -785,6 +785,10 @@ typedef struct {
 	/* Executable's fully resolved name */
 #define AT_SUN_EXECNAME 2014
 
+#ifdef __minix
+#define AT_MINIX_PIEBASE 3000	/* suggested base of a PIE main program */
+#endif
+
 /*
  * The header for GNU-style hash sections.
  */

@@ -281,6 +281,8 @@ struct proc {
 #define MF_AGED		0x200000 /* starved service, in a higher queue for now */
 #define MF_ASYN_LAST	0x800000 /* last receive from ANY got an async message */
 #define MF_AGE_END	0x400000 /* its turn there is over at the next receive */
+#define MF_DROP_REPLY	0x1000000 /* the context that made the call is gone:
+				     do not deliver the reply to it */
 
 /* Magic process table addresses. */
 #define BEG_PROC_ADDR (&proc[0])

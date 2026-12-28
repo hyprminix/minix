@@ -38,6 +38,38 @@ application gates pass.
   behind the existing `pt_*` interface, using a direct map of physical
   memory that the kernel gives VM.  Physically contiguous memory
   (`alloc_contig`, for device DMA) is allocated below 4GB.
+* No-execute pages: a region is executable only with `VR_EXEC` (from
+  `PROT_EXEC`, or `PF_X` of an ELF segment); all other pages get the NX bit.
+  The kernel enables it on each CPU that has it, before loading a page table
+  that uses it (secondary CPUs: `trampoline.S`).  The kernel's text has 2MB
+  pages of its own (`kernel.lds`), mapped read-only; its data, the direct map
+  and the pages it shares with processes are not executable, apart from the
+  one with the IPC stubs.  libexec makes the text of services read-only once
+  it is copied (`protmem`).  `test124` checks what a process sees.
+* Stack protector: everything but the boot loader and the C startup code is
+  built with `-fstack-protector-strong` (`USE_SSP`, `share/mk/bsd.own.mk`).
+  The guard, `__stack_chk_guard`, is a plain variable: one in libc, one in
+  ld.elf_so, one in each static program and service, one in the kernel. The
+  code that sets it must not be protected itself (`lib/csu`, libc's
+  `initfini.c` and `stack_protector.c`, ld.elf_so's `mdreloc.c`). Its value
+  comes from the kernel's generator (`minix/kernel/random.c`) through the
+  `MINIX_RANDOM` trap, which works for every process from its first
+  instruction. test125 tests this.
+* Random addresses: programs are position independent (`MKPIE`,
+  `share/mk/bsd.own.mk`).  `libexec_random_layout()`
+  (`minix/lib/libexec/exec_layout.c`) picks three independent addresses for
+  each exec: for the program with its heap, for everything that is mapped,
+  and for the stack.  VFS adapts the pointers in the stack image that libc
+  made, and tells VM where mappings start (`VMPPARAM_CLEAR`) and ld.elf_so
+  where the program goes (`AT_MINIX_PIEBASE`).  A static program has no
+  interpreter; `__relocate_self()` in `lib/csu` relocates it, so nothing
+  before that may use a relocated pointer.  Services are not position
+  independent (`minix.service.mk`): RS restarts and updates them with the
+  state of the old instance, which holds pointers.  `init` is an ordinary
+  program, loaded by VM.  `no_aslr=1` in the boot options turns it off.
+  The heap follows the program: libc starts it at `_end`, or ld.elf_so sets
+  `_brksize` if the program does not export that symbol.
+  test126 tests this.
 * Userland is static by default as on i386; `ld.elf_so` works for the
   dynamically linked tests and processes `.init_array`/`.fini_array` on
   both x86 architectures.  test63 has an explicit shared-object constructor
@@ -378,7 +410,7 @@ has not been exercised on amd64 yet:
   services share the boot CPU. The kernel reads ACPI tables for
   power-off, processor discovery and interrupt routing. The userland ACPI driver
   remains disabled (`MKACPI=no`).
-* No `syscall`/`sysret` fast path or NX.
+* No `syscall`/`sysret` fast path.
 * Memory above 4GB: drivers that DMA from static buffers obtained with
   `sys_umap` rather than `alloc_contig` (dec21140A, fxp, audio) are not
   built for amd64 and would need care; ATAPI transfers to buffers above

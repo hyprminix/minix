@@ -85,6 +85,11 @@ int kernmappings = 0;
 
 static int multiprocessor;
 
+/* What to put in a page table entry for PTF_NOEXEC: X86_64_VM_NX, or nothing
+ * if the CPU does not have it. The kernel uses the same test to enable it.
+ */
+static u64_t nx_flag;
+
 /* VM processes one request at a time. Batch a synchronous walk (fork or
  * mprotect) into one shootdown. Never defer across a yield or frame free. */
 static pt_t *batch;
@@ -354,7 +359,7 @@ static const char *ptestr(u64_t pte)
 	if(pte & (constant)) { strcat(str, name); strcat(str, " "); }	\
 }
 
-	static char str[30];
+	static char str[40];
 	if(!(pte & ARCH_VM_PTE_PRESENT)) {
 		return "not present";
 	}
@@ -367,6 +372,7 @@ static const char *ptestr(u64_t pte)
 	FLAG(I386_VM_DIRTY, "DIRTY");
 	FLAG(I386_VM_PS, "PS");
 	FLAG(I386_VM_GLOBAL, "G");
+	FLAG(X86_64_VM_NX, "NX");
 
 	return str;
 }
@@ -546,7 +552,9 @@ int pt_writemap(struct vmproc * vmp,
 		}
 
 		/* Entry we will write. */
-		entry = (physaddr & ARCH_VM_ADDR_MASK) | flags;
+		entry = (physaddr & ARCH_VM_ADDR_MASK) | (flags & ~PTF_NOEXEC);
+		if(flags & PTF_NOEXEC)
+			entry |= nx_flag;
 
 		if(verify) {
 			u64_t maskedentry;
@@ -675,7 +683,8 @@ static u64_t pt_copytree(u64_t ent, int level)
 {
 /* Make a copy of the table that 'ent', an entry of a table of the given
  * level, points to, and of everything below it; return the entry for the
- * copy. Mappings of pages themselves are copied as they are.
+ * copy. Mappings of pages themselves are copied as they are, except that
+ * pages that can be executed (our text) become read-only.
  */
 	u64_t *src, *dst;
 	phys_bytes phys;
@@ -690,9 +699,11 @@ static u64_t pt_copytree(u64_t ent, int level)
 	for(i = 0; i < NR_ENTRIES; i++) {
 		if(!(src[i] & ARCH_VM_PDE_PRESENT))
 			continue;
-		if(level - 1 == LEVEL_PT)
+		if(level - 1 == LEVEL_PT) {
 			dst[i] = src[i];
-		else
+			if(nx_flag && !(src[i] & nx_flag))
+				dst[i] &= ~(u64_t) ARCH_VM_PTE_RW;
+		} else
 			dst[i] = pt_copytree(src[i], level - 1);
 	}
 
@@ -711,6 +722,8 @@ void pt_init(void)
 	phys_bytes addr, len;
 	vir_bytes vir;
 	int flags, i, pindex = 0;
+
+	nx_flag = _cpufeature(_CPUF_I386_NX) ? X86_64_VM_NX : 0;
 
 	/* Get our current page table, the one the kernel made to get us
 	 * going, so we can see it. It has the direct map, so we can.
@@ -762,6 +775,8 @@ void pt_init(void)
 			kern_mappings[pindex].flags |= ARCH_VM_PTE_RW;
 		if(flags & VMMF_GLO)
 			kern_mappings[pindex].flags |= I386_VM_GLOBAL;
+		if(!(flags & VMMF_EXEC))
+			kern_mappings[pindex].flags |= PTF_NOEXEC;
 		if(addr % VM_PAGE_SIZE)
 			panic("VM: addr unaligned: %lu", addr);
 		if(len % VM_PAGE_SIZE)

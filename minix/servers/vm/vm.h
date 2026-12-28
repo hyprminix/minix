@@ -79,6 +79,10 @@
 #define VM_MMAPBASE	VM_PAGE_SIZE
 #endif
 
+/* Where the search for a free range starts, for this process. */
+#define VM_PROC_MMAPTOP(vmp) \
+	((vmp)->vm_mmap_top ? (vmp)->vm_mmap_top : VM_MMAPTOP)
+
 extern char _end;
 #define VM_OWN_HEAPSTART ((vir_bytes) (&_end))
 #define VM_OWN_HEAPBASE   roundup(VM_OWN_HEAPSTART, VM_PAGE_SIZE)

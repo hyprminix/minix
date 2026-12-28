@@ -108,12 +108,14 @@ struct uds_fd {
  * right away, even if the connection is not immediately accepted through
  * accept(2).  In that case, a new limbo socket "B" is allocated as its
  * connection peer.  Limbo socket B is also in connected state, and either
- * returned from accept(2) later, or freed when socket A leaves the connected
- * state.  Socket A can leave the connected state either by being closed or
- * when the listening socket is closed.  If LOCAL_CONNWAIT is set, socket A
- * stays in the connecting state until it is accepted through accept(2).
- * Importantly, in both cases, it is socket A, and (in the first case) *not*
- * socket B, that is on the queue of the listening socket!
+ * returned from accept(2) later, or freed when the listening socket is closed.
+ * If LOCAL_CONNWAIT is set, socket A stays in the connecting state until it is
+ * accepted through accept(2).  Importantly, in both cases, it is socket A, and
+ * (in the first case) *not* socket B, that is on the queue of the listening
+ * socket!  There is one exception: if socket A is closed before the connection
+ * is accepted, limbo socket B enters the disconnected state and takes the place
+ * of socket A on the queue.  That way, the connection can still be accepted,
+ * and any data that was sent on it can still be received.
  *
  * Connected peers (uds_conn) are always symmetric: if one socket is connected
  * to another socket, that other socket is connected to it.  Any socket that is
@@ -123,7 +125,8 @@ struct uds_fd {
  * queue. From the above story it should now be clear that for connection-type
  * sockets, only listening sockets may have sockets on its queue, and while
  * connecting sockets are always on a listening socket's queue, connected
- * sockets may or may not be.  Sockets in other states never are.
+ * sockets may or may not be, and disconnected sockets are only while they are
+ * in limbo (see above).  Sockets in other states never are.
  *
  * UNIX domain sockets are generally reusable.  This means that the listening
  * state is the only final state; all other socket states allow the socket to

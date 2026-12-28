@@ -987,6 +987,9 @@ def fdata_sections : Flag <["-"], "fdata-sections">, Group<f_Group>,
  Flags<[CC1Option]>, HelpText<"Place each data in its own section (ELF Only)">;
 def fno_data_sections : Flag <["-"], "fno-data-sections">, Group<f_Group>,
   Flags<[CC1Option]>;
+def ffile_prefix_map_EQ : Joined<["-"], "ffile-prefix-map=">, Group<f_Group>,
+  Flags<[CC1Option, NoArgumentUnused]>, MetaVarName<"<old>=<new>">,
+  HelpText<"Replace the prefix <old> of file names by <new> in __FILE__, symbols and debug info">;
 def fdebug_types_section: Flag <["-"], "fdebug-types-section">, Group<f_Group>,
   Flags<[CC1Option]>, HelpText<"Place debug types in their own section (ELF Only)">;
 def fno_debug_types_section: Flag<["-"], "fno-debug-types-section">, Group<f_Group>,

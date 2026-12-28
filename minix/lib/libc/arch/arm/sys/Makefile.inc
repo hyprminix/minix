@@ -17,6 +17,8 @@ SRCS+=   \
 	ipc_minix_kerninfo.S \
 	ucontext.S
 
+# <sys/types.h> needs <pthread_types.h>.  This is made by "make includes",
+# before lib/libpthread installs that header into an empty DESTDIR.
 ucontextoffsets.h: ${CF} 
 ucontextoffsets.h: ${NETBSDSRCDIR}/sys/sys/ucontext.h
 ucontextoffsets.h: ${NETBSDSRCDIR}/minix/include/arch/${MACHINE_ARCH}/include/stackframe.h
@@ -24,6 +26,7 @@ ucontextoffsets.h:
 	${_MKTARGET_CREATE}
 	${TOOL_CAT} ${CF} | \
 		${TOOL_GENASSYM} -- ${CC} ${CFLAGS:N-Wa,*} \
-		${CPPFLAGS} ${PROF} ${GENASSYM_CPPFLAGS} >$TMP && \
+		${CPPFLAGS} ${PROF} ${GENASSYM_CPPFLAGS} \
+		-idirafter ${NETBSDSRCDIR}/lib/libpthread >$TMP && \
 	mv -f $TMP $@
 

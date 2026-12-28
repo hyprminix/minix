@@ -3230,6 +3230,8 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
     CmdArgs.push_back("-generate-arange-section");
   }
 
+  Args.AddAllArgs(CmdArgs, options::OPT_ffile_prefix_map_EQ);
+
   if (Args.hasFlag(options::OPT_fdebug_types_section,
                    options::OPT_fno_debug_types_section, false)) {
     CmdArgs.push_back("-backend-option");

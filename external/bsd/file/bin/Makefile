@@ -15,7 +15,7 @@ DPADD+=		${LIBMAGIC}
 PROGDPLIBS	+= ${DPLIBS}
 MAN=		file.1 magic.5
 
-CLEANFILES+=	magic.mgc
+CLEANFILES+=	magic.mgc magdir
 .if ${MKSHARE} != "no"
 realall:	file magic.mgc
 .endif
@@ -26,7 +26,9 @@ CPPFLAGS+=-I${LIBMAGIC}
 .if ${MKSHARE} != "no"
 magic.mgc: ${TOOL_MKMAGIC}
 	${_MKTARGET_CREATE}
-	${TOOL_MKMAGIC} -C -m ${DIST}/magic/magdir
+	# a relative name: the database holds the names of its sources
+	@rm -f magdir && ln -s ${DIST}/magic/magdir magdir
+	${TOOL_MKMAGIC} -C -m magdir
 	@mv magdir.mgc ${.TARGET}
 
 .else

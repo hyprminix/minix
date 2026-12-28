@@ -1,3 +1,26 @@
+20261228:
+	MINIX 4.0.6: OS_RELEASE is 4.0.6 and OS_REV 400000600.  mpkg uses the
+	4.0.6 repository from now on.
+
+20261227:
+	UNIX domain sockets: a connection that the client closes before the
+	server calls accept(2) is no longer dropped along with the data sent
+	on it; the server could wait forever.  accept(2) now returns it, with
+	an empty peer address, as on NetBSD.  Until then it counts for the
+	backlog of the listening socket.
+
+20261227:
+	Programs, libraries and the kernel no longer contain the directories
+	of the computer that built them, and with them the user's name:
+	__FILE__, file symbols and debug information name /usr/src and
+	/usr/obj instead.  This needs a clang that knows -ffile-prefix-map, as
+	the one in external/bsd/llvm does now: rebuild the tools
+	(build.sh tools), and on MINIX itself build and install clang before
+	the rest, with the old share/mk.  Objects made before keep the old
+	names: use an empty object directory once.  x86_hdimage.sh refuses to
+	make an image with such a path in it (ALLOW_BUILD_PATHS=yes: make it
+	anyway).
+
 20261227:
 	MINIX 4.0.5: OS_RELEASE is 4.0.5 and OS_REV 400000500.  mpkg uses the
 	4.0.5 repository from now on.

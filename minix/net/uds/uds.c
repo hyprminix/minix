@@ -373,6 +373,30 @@ uds_del_queue(struct udssock * uds, struct udssock * link)
 }
 
 /*
+ * Let the socket 'conn' take the place of the socket 'link' on the queue of
+ * the socket 'uds'.
+ */
+static void
+uds_replace_queue(struct udssock * uds, struct udssock * link,
+	struct udssock * conn)
+{
+
+	dprintf(("UDS: replace_queue(%d,%d,%d)\n",
+	    uds_get_id(uds), uds_get_id(link), uds_get_id(conn)));
+
+	assert(link->uds_link == uds);
+	assert(!uds_has_link(conn));
+
+	TAILQ_INSERT_AFTER(&uds->uds_queue, link, conn, uds_next);
+
+	uds->uds_queued++;
+
+	conn->uds_link = uds;
+
+	uds_del_queue(uds, link);
+}
+
+/*
  * Remove all sockets from the queue of the socket 'uds', with the exception of
  * 'except' if non-NULL.  Raise an ECONNRESET error on all removed sockets that
  * are not equal to 'uds'.
@@ -402,9 +426,23 @@ uds_clear_queue(struct udssock * uds, struct udssock * except)
 		dprintf(("UDS: clear_queue removes %d\n", uds_get_id(link)));
 
 		assert(uds_get_type(link) == SOCK_DGRAM ||
-		    uds_is_connecting(link) || uds_is_connected(link));
+		    uds_is_connecting(link) || uds_is_connected(link) ||
+		    uds_is_disconnected(link));
 
 		uds_del_queue(uds, link);
+
+		/*
+		 * A disconnected socket on the queue is a limbo socket of
+		 * which the connecting side has been closed already.  Nobody
+		 * else knows about it, so just dispose of it, along with any
+		 * data and file descriptors still pending on it.
+		 */
+		if (uds_get_type(link) != SOCK_DGRAM &&
+		    uds_is_disconnected(link)) {
+			sockevent_raise(&link->uds_sock, SEV_CLOSE);
+
+			continue;
+		}
 
 		/*
 		 * Generate an error only if the socket was not linked to
@@ -933,9 +971,11 @@ uds_accept(struct sock * sock, struct sockaddr * addr, socklen_t * addr_len,
 	 * Depending on the LOCAL_CONNWAIT setting at the time of connect(2),
 	 * the socket may be connecting or connected.  In the latter case, its
 	 * attached socket is the socket we will return now.  Otherwise we have
-	 * to attach a socket first.
+	 * to attach a socket first.  If the connecting side has been closed in
+	 * the meantime, the attached socket itself is on the queue instead.
 	 */
-	assert(uds_is_connecting(link) || uds_is_connected(link));
+	assert(uds_is_connecting(link) || uds_is_connected(link) ||
+	    uds_is_disconnected(link));
 
 	if (uds_is_connecting(link)) {
 		/*
@@ -956,10 +996,21 @@ uds_accept(struct sock * sock, struct sockaddr * addr, socklen_t * addr_len,
 
 	uds_del_queue(uds, link);
 
-	/* Return the peer socket's address to the caller. */
-	uds_make_addr(link->uds_path, link->uds_pathlen, addr, addr_len);
+	if (uds_is_connected(link)) {
+		/* Return the peer socket's address to the caller. */
+		uds_make_addr(link->uds_path, link->uds_pathlen, addr,
+		    addr_len);
 
-	conn = link->uds_conn;
+		conn = link->uds_conn;
+	} else {
+		/*
+		 * The peer socket is gone, and its address with it.  Return an
+		 * empty address, as for an unbound peer; NetBSD does the same.
+		 */
+		uds_make_addr(NULL, 0, addr, addr_len);
+
+		conn = link;
+	}
 
 	dprintf(("UDS: accept returns %d\n", uds_get_id(conn)));
 
@@ -1229,6 +1280,7 @@ static int
 uds_close(struct sock * sock, int force __unused)
 {
 	struct udssock *uds = (struct udssock *)sock;
+	struct udssock *link, *conn;
 
 	dprintf(("UDS: close(%d)\n", uds_get_id(uds)));
 
@@ -1250,15 +1302,24 @@ uds_close(struct sock * sock, int force __unused)
 		/*
 		 * This socket is connecting or connected while the other side
 		 * has not been accepted yet.  Remove the socket from the
-		 * listening socket's queue, and if it was connected, get rid
-		 * of its peer socket altogether.
+		 * listening socket's queue.  If it was connected, the
+		 * connection must still be accepted later, because the other
+		 * side has to be able to receive what was sent on it before
+		 * the close.  Therefore, let the (now disconnected) peer
+		 * socket take this socket's place on the queue.
 		 */
-		assert(uds_is_listening(uds->uds_link));
+		link = uds->uds_link;
 
-		uds_del_queue(uds->uds_link, uds);
+		assert(uds_is_listening(link));
 
-		if (uds_is_connected(uds))
-			uds_disconnect(uds, TRUE /*was_linked*/);
+		if (uds_is_connected(uds)) {
+			conn = uds->uds_conn;
+
+			uds_disconnect(uds, FALSE /*was_linked*/);
+
+			uds_replace_queue(link, uds, conn);
+		} else
+			uds_del_queue(link, uds);
 	} else if (uds_is_connected(uds)) {
 		/*
 		 * Decouple the peer socket from this socket, and possibly wake

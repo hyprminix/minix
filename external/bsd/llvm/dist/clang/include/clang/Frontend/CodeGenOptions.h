@@ -14,6 +14,7 @@
 #ifndef LLVM_CLANG_FRONTEND_CODEGENOPTIONS_H
 #define LLVM_CLANG_FRONTEND_CODEGENOPTIONS_H
 
+#include "clang/Basic/FilePrefixMap.h"
 #include "clang/Basic/Sanitizers.h"
 #include "llvm/Support/Regex.h"
 #include <memory>
@@ -110,6 +111,9 @@ public:
 
   /// The string to embed in debug information as the current working directory.
   std::string DebugCompilationDir;
+
+  /// The prefixes to replace in the names of source files and directories.
+  FilePrefixMap FilePrefixes;
 
   /// The string to embed in the debug information for the compile unit, if
   /// non-empty.

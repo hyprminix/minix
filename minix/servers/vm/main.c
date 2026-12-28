@@ -360,6 +360,7 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 	struct ps_strings *psp;
 
 	vir_bytes vsp = 0; /* (virtual) Stack pointer in new address space. */
+	vir_bytes down;
 	char *argv[] = { ip->proc_name, NULL };
 	char *envp[] = { NULL };
 	char *path = ip->proc_name;
@@ -399,10 +400,6 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 	execi->allocmem_ondemand = libexec_alloc_vm_ondemand;
 	execi->protmem = libexec_protmem_vm;
 
-	if (libexec_load_elf(execi) != OK)
-		panic("vm: boot process load of process %s (ep=%d) failed\n", 
-			execi->progname, vmp->vm_endpoint);
-
 	/* Setup a minimal stack. */
 	minix_stack_params(path, argv, envp, &frame_size, &overflow, &argc,
 		&envc);
@@ -415,6 +412,21 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 
 	minix_stack_fill(path, argc, argv, envc, envp, frame_size, frame, &vsp,
 		&psp);
+
+	/* Init is a program like all others, which can go anywhere. RS expects
+	 * to find services where it would load them itself.
+	 */
+	if (ip->proc_nr == INIT_PROC_NR) {
+		execi->frame_len = frame_size;
+		if (libexec_random_layout(execi, frame, vsp, &down))
+			vsp -= down;
+		vmp->vm_mmap_top = execi->mmap_top;
+	}
+	execi->load_offset = libexec_pie_offset(execi);
+
+	if (libexec_load_elf(execi) != OK)
+		panic("vm: boot process load of process %s (ep=%d) failed\n",
+			execi->progname, vmp->vm_endpoint);
 
 	if(handle_memory_once(vmp, vsp, frame_size, 1) != OK)
 		panic("vm: could not map stack for boot process %s (ep=%d)\n",

@@ -168,6 +168,70 @@ CSU_FINIFN(void)
 }
 #endif /* HAVE_INITFINI_ARRAY */
 
+#if defined(__minix) && defined(__x86_64__)
+__dso_hidden void __relocate_self(const Elf_Dyn *, Elf_Addr);
+
+/*
+ * Apply the relocations of a static PIE.  This runs before anything else, on
+ * a program that is not relocated yet: use no global data, call nothing.
+ */
+void
+__relocate_self(const Elf_Dyn *dyn, Elf_Addr base)
+{
+	const Elf_Rela *rela[2] = { NULL, NULL }, *r;
+	Elf_Addr size[2] = { 0, 0 }, value;
+	const Elf_Sym *symtab = NULL, *sym;
+	int i;
+
+	for (; dyn->d_tag != DT_NULL; dyn++) {
+		switch (dyn->d_tag) {
+		case DT_RELA:
+			rela[0] = (const Elf_Rela *)(base + dyn->d_un.d_ptr);
+			break;
+		case DT_RELASZ:
+			size[0] = dyn->d_un.d_val;
+			break;
+		case DT_JMPREL:
+			rela[1] = (const Elf_Rela *)(base + dyn->d_un.d_ptr);
+			break;
+		case DT_PLTRELSZ:
+			size[1] = dyn->d_un.d_val;
+			break;
+		case DT_SYMTAB:
+			symtab = (const Elf_Sym *)(base + dyn->d_un.d_ptr);
+			break;
+		}
+	}
+
+	for (i = 0; i < 2; i++) {
+		if (rela[i] == NULL)
+			continue;
+		for (r = rela[i]; (Elf_Addr)r < (Elf_Addr)rela[i] + size[i];
+		    r++) {
+			switch (ELF_R_TYPE(r->r_info)) {
+			case R_TYPE(NONE):
+				continue;
+			case R_TYPE(RELATIVE):
+				value = base + r->r_addend;
+				break;
+			case R_TYPE(64):
+			case R_TYPE(GLOB_DAT):
+			case R_TYPE(JUMP_SLOT):
+				/* Mostly weak symbols without a definition. */
+				sym = &symtab[ELF_R_SYM(r->r_info)];
+				value = r->r_addend;
+				if (sym->st_shndx != SHN_UNDEF)
+					value += base + sym->st_value;
+				break;
+			default:
+				__builtin_trap();
+			}
+			*(Elf_Addr *)(base + r->r_offset) = value;
+		}
+	}
+}
+#endif /* defined(__minix) && defined(__x86_64__) */
+
 void
 ___start(void (*cleanup)(void),			/* from shared loader */
     const Obj_Entry *obj,			/* from shared loader */
@@ -191,7 +255,12 @@ ___start(void (*cleanup)(void),			/* from shared loader */
 		__progname = empty_string;
 	}
 
+#ifdef __minix
+	/* A static PIE has a _DYNAMIC as well, but was not started by rtld. */
+	if (&rtld_DYNAMIC != NULL && obj != NULL) {
+#else
 	if (&rtld_DYNAMIC != NULL) {
+#endif
 		if (obj == NULL)
 			_FATAL("NULL Obj_Entry pointer in GOT\n");
 		if (obj->magic != RTLD_MAGIC)

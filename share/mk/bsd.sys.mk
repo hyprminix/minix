@@ -208,7 +208,13 @@ CPUFLAGS+=	-Wa,--fatal-warnings
 CFLAGS+=	${CPUFLAGS}
 AFLAGS+=	${CPUFLAGS}
 
-.if !defined(LDSTATIC) || ${LDSTATIC} != "-static"
+.if defined(__MINIX)
+# On MINIX, statically linked programs can be position independent as well:
+# bsd.prog.mk adds what the linker needs for these.
+PIE_CFLAGS?=        -fPIE
+PIE_LDFLAGS?=       -Wl,-pie -Wl,-z,text -Wl,-z,max-page-size=4096
+PIE_AFLAGS?=	    -fPIE
+.elif !defined(LDSTATIC) || ${LDSTATIC} != "-static"
 # Position Independent Executable flags
 PIE_CFLAGS?=        -fPIC
 PIE_LDFLAGS?=       -Wl,-pie ${${ACTIVE_CC} == "gcc":? -shared-libgcc :}

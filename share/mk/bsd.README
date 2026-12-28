@@ -350,6 +350,8 @@ MKPICLIB	If "no", don't build *_pic.a libraries, and build the
 MKPIE		If "no", create regular executables. Otherwise create
 		PIE (Position Independent Executables).
 		Default: no
+		MINIX: "yes" on amd64, also for static programs, but not
+		for system services; "no" elsewhere.
 
 MKPIGZGZIP	If "no", only install pigz as pigz, not gzip.
 		Default: no

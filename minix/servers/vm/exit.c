@@ -45,6 +45,7 @@ void free_proc(struct vmproc *vmp)
 	vmp->vm_bytecopies = 0;
 #endif
 	vmp->vm_region_top = 0;
+	vmp->vm_mmap_top = 0;
 	vmp->vm_brk_max = 0;
 	reset_vm_rusage(vmp);
 }
@@ -59,6 +60,7 @@ void clear_proc(struct vmproc *vmp)
 	vmp->vm_bytecopies = 0;
 #endif
 	vmp->vm_region_top = 0;
+	vmp->vm_mmap_top = 0;
 	vmp->vm_brk_max = 0;
 	reset_vm_rusage(vmp);
 }
@@ -160,6 +162,9 @@ int do_procctl(message *msg, int transid)
 			if(pt_new(&vmp->vm_pt) != OK)
 				panic("VMPPARAM_CLEAR: pt_new failed");
 			pt_bind(&vmp->vm_pt, vmp);
+			if(msg->VMPCTL_M1 % VM_PAGE_SIZE == 0 &&
+				msg->VMPCTL_M1 < VM_DATATOP)
+				vmp->vm_mmap_top = msg->VMPCTL_M1;
 			return OK;
 		case VMPPARAM_HANDLEMEM:
 		{

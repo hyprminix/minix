@@ -127,8 +127,8 @@ do_mapcache(message *msg)
 	 */
 	alloc_bytes += VM_PAGE_SIZE;
 #endif
-	if (!(vr = map_page_region(caller, VM_MMAPBASE, VM_MMAPTOP,
-	    alloc_bytes, VR_ANON | VR_WRITABLE, 0, &mem_type_cache))) {
+	if (!(vr = map_page_region(caller, VM_MMAPBASE,
+	    VM_PROC_MMAPTOP(caller), alloc_bytes, VR_ANON | VR_WRITABLE, 0, &mem_type_cache))) {
 		printf("VM: map_page_region failed\n");
 		return ENOMEM;
 	}

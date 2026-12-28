@@ -7,6 +7,21 @@
 	one of its libraries, with little room.  Update VM, libc and ld.elf_so.
 
 20261228:
+	amd64: programs are position independent (MKPIE=yes; -V MKPIE=no turns
+	it off), and each time one is started its text, heap, libraries and
+	stack are at new random addresses.  Static programs are too: the
+	startup code relocates them.  Services and the kernel stay where they
+	were.  The boot option no_aslr=1 turns the random addresses off.
+	Older programs still work; only their libraries and stack move.
+	/proc/<pid>/map and /proc/<pid>/environ, and the sysctl behind the
+	latter, are now only for the owner of the process and root.
+	The linker needs external/gpl3/binutils/patches/0013: remove
+	external/gpl3/binutils/dist, run fetch.sh there and rebuild the tools
+	(build.sh tools).  Then start from an empty object directory, as make(1)
+	does not see that the compiler's options changed.  The kernel, VM, VFS
+	and ld.elf_so have to be updated together with the programs.
+
+20261228:
 	amd64: the base system is built with -fstack-protector-strong
 	(USE_SSP=yes; -V USE_SSP=no turns it off).  A program whose stack is
 	overwritten is ended with SIGABRT and a message to syslog, a service is

@@ -111,7 +111,7 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 	if (!vr && align > VM_PAGE_SIZE) {
 		/* MAP_ALIGNED(n): the start must be a multiple of 2^n. */
 		vir_bytes v = region_find_aligned_slot(vmp, VM_MMAPBASE,
-			VM_MMAPTOP, len, align);
+			VM_PROC_MMAPTOP(vmp), len, align);
 		if (v == SLOT_FAIL)
 			return NULL;
 		return map_page_region(vmp, v, 0, len, vrflags, mfflags, mt);
@@ -119,7 +119,7 @@ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
 
 	if (!vr) {
 		/* No address given or address already in use. */
-		vr = map_page_region(vmp, VM_MMAPBASE, VM_MMAPTOP, len,
+		vr = map_page_region(vmp, VM_MMAPBASE, VM_PROC_MMAPTOP(vmp), len,
 			vrflags, mfflags, mt);
 	}
 
@@ -482,7 +482,7 @@ int do_map_phys(message *m)
 	if(len % VM_PAGE_SIZE)
 		len += VM_PAGE_SIZE - (len % VM_PAGE_SIZE);
 
-	if(!(vr = map_page_region(vmp, VM_MMAPBASE, VM_MMAPTOP, len,
+	if(!(vr = map_page_region(vmp, VM_MMAPBASE, VM_PROC_MMAPTOP(vmp), len,
 		VR_DIRECT | VR_WRITABLE, 0, &mem_type_directphys))) {
 		return ENOMEM;
 	}
@@ -553,7 +553,7 @@ int do_remap(message *m)
 		vr = map_page_region(dvmp, da, 0, size, flags, 0,
 			&mem_type_shared);
 	else
-		vr = map_page_region(dvmp, VM_MMAPBASE, VM_MMAPTOP, size,
+		vr = map_page_region(dvmp, VM_MMAPBASE, VM_PROC_MMAPTOP(dvmp), size,
 			flags, 0, &mem_type_shared);
 
 	if(!vr) {

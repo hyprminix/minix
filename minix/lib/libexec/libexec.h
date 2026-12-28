@@ -38,6 +38,8 @@ struct exec_info {
     int allow_setuid;                   /* Allow set{u,g}id execution? */
     vir_bytes stack_size;		/* Desired stack size */
     vir_bytes load_offset;		/* Desired load offset */
+    vir_bytes mmap_top;			/* Top for mmap, 0 for default */
+    vir_bytes pie_base;			/* Where to load a PIE, 0 for default */
     vir_bytes text_size;		/* Text segment size */
     vir_bytes data_size;		/* Data segment size */
     off_t filesize;			/* How big is the file */
@@ -68,6 +70,11 @@ int libexec_pm_newexec(endpoint_t proc_e, struct exec_info *execi);
 typedef int (*libexec_exec_loadfunc_t)(struct exec_info *execi);
 int libexec_load_elf(struct exec_info *execi);
 int libexec_check_elf(struct exec_info *execi);
+
+/* Address space randomization. */
+int libexec_random_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
+	vir_bytes *down);
+vir_bytes libexec_pie_offset(struct exec_info *execi);
 
 /* Default callbacks for kernel. */
 int libexec_copy_memcpy(struct exec_info *execi, off_t offset, vir_bytes vaddr, size_t len);

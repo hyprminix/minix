@@ -79,6 +79,9 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 	Elf_Off		 base_offset;
 #ifdef MAP_ALIGNED
 	Elf_Addr	 base_alignment;
+#if defined(__minix) && defined(RTLD_LOADER)
+	Elf_Addr	 base_alignment0;
+#endif
 #endif
 	Elf_Addr	 base_vaddr;
 	Elf_Addr	 base_vlimit;
@@ -249,6 +252,9 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 
 #ifdef MAP_ALIGNED
 	base_alignment = segs[0]->p_align;
+#if defined(__minix) && defined(RTLD_LOADER)
+	base_alignment0 = base_alignment;
+#endif
 #endif
 	base_offset = round_down(segs[0]->p_offset);
 	base_vaddr = round_down(segs[0]->p_vaddr);
@@ -332,6 +338,15 @@ _rtld_map_object(const char *path, int fd, const struct stat *sb)
 
 #ifdef RTLD_LOADER
 	base_addr = obj->isdynamic ? NULL : (caddr_t)base_vaddr;
+#ifdef __minix
+	/*
+	 * A position-independent main program: apart from everything else, as
+	 * its heap comes behind it.
+	 */
+	if (obj->isdynamic && sb == NULL && _rtld_piebase != 0)
+		base_addr = (caddr_t)roundup2(_rtld_piebase, MAX(base_alignment0,
+		    (Elf_Addr)_rtld_pagesz));
+#endif
 #else
 	base_addr = NULL;
 #endif

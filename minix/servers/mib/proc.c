@@ -929,6 +929,7 @@ mib_kern_proc_args(struct mib_call * call, struct mib_node * node __unused,
 	unsigned int copybudget;
 	pid_t pid;
 	int req, mslot, count, aborted, ended;
+	uid_t uid;
 	ssize_t r;
 
 	if (call->call_namelen != 2)
@@ -955,6 +956,16 @@ mib_kern_proc_args(struct mib_call * call, struct mib_node * node __unused,
 	mp = &mproc_tab[mslot];
 	if (mp->mp_flags & (TRACE_ZOMBIE | ZOMBIE))
 		return ESRCH;
+
+	/* The environment may contain secrets: only the user running the
+	 * process, and the superuser, may see it.
+	 */
+	if ((req == KERN_PROC_ENV || req == KERN_PROC_NENV) &&
+	    !mib_authed(call)) {
+		uid = getnuid(call->call_endpt);
+		if (uid != mp->mp_effuid || uid != mp->mp_realuid)
+			return EPERM;
+	}
 
 	/* We can return the count field size without copying in any data. */
 	if (oldp == NULL && (req == KERN_PROC_NARGV || req == KERN_PROC_NENV))

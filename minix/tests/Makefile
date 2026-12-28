@@ -45,6 +45,7 @@ LDADD.test115=	-lpthread
 LDADD.test118=	-lpthread
 LDADD.test124=	-lpthread
 LDADD.t125a=	-lpthread
+LDADD.t126a=	-lpthread
 LDADD.test76=	-lutil
 LDADD.test77=	-lutil
 
@@ -92,7 +93,7 @@ MINIX_TESTS= \
 41 42 43 44 45 46    48 49 50    52 53 54 55 56    58 59 60 \
 61       64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 \
 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 \
-103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125
+103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126
 
 FILES += t84_h_nonexec.sh
 
@@ -107,10 +108,12 @@ PROGS+= test${t}
 .endfor
   
 PROGS+=	t10a t11a t11b t11c t40a t40b t40c t40d t40e t40f t40g t60a t60b \
-	t67a t67b t68a t68b tvnd t84_h_spawn t84_h_spawnattr t125a t125b
+	t67a t67b t68a t68b tvnd t84_h_spawn t84_h_spawnattr t125a t125b \
+	t126a t126b
 
-# The same program, statically linked
+# The same programs, statically linked
 LDSTATIC.t125b=	-static
+LDSTATIC.t126b=	-static
 
 SCRIPTS+= run check-install testinterp.sh testsh1.sh testsh2.sh testmfs.sh \
 	  testisofs.sh testvnd.sh testkyua.sh testrelpol.sh testrmib.sh testtls.sh

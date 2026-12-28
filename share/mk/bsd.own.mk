@@ -34,8 +34,11 @@ MKCOVERAGE?=	no
 USE_FORT:=	no
 .if ${MACHINE_ARCH:Unone} == "x86_64"
 USE_SSP?=	yes
+# Position-independent programs, also static ones: see lib/csu.
+MKPIE?=		yes
 .else
 USE_SSP:=	no
+MKPIE:=		no
 .endif
 MKCOMPAT:=	no
 MKGDB:=		no

@@ -2,6 +2,7 @@
 
 .if defined(__MINIX)
 USE_SSP:=	no
+MKPIE:=		no
 .endif # defined(__MINIX)
 
 .include <bsd.own.mk>

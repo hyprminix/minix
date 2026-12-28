@@ -39,9 +39,32 @@ RCSID("$NetBSD: crt0.S,v 1.3 2011/07/01 02:59:05 joerg Exp $")
 
 STRONG_ALIAS(_start,__start)
 	.hidden ___start
+#ifdef __minix
+	.weak	_DYNAMIC
+#endif
 
 _ENTRY(__start)
 	andq    $~15,%rsp
+#ifdef __minix
+	/*
+	 * ld.elf_so passes its object in %rcx, and has relocated the program.
+	 * Exec leaves %rcx zero.  If the program has a dynamic section then,
+	 * it is a static PIE, which has to relocate itself.
+	 */
+	testq	%rcx,%rcx
+	jnz	1f
+	leaq	_DYNAMIC(%rip),%rdi	# weak, 0 if there is none
+	testq	%rdi,%rdi
+	jz	1f
+	leaq	_GLOBAL_OFFSET_TABLE_(%rip),%rax
+	movq	%rdi,%rsi
+	subq	(%rax),%rsi		# address - link address
+	.hidden	__relocate_self
+	call	__relocate_self		# keeps %rbx
+	xorl	%edx,%edx		# no cleanup function
+	xorl	%ecx,%ecx
+1:
+#endif
 	subq    $8,%rsp
 	movq	%rdx, %rdi
 	movq	%rcx, %rsi

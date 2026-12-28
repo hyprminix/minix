@@ -55,6 +55,21 @@ application gates pass.
   comes from the kernel's generator (`minix/kernel/random.c`) through the
   `MINIX_RANDOM` trap, which works for every process from its first
   instruction. test125 tests this.
+* Random addresses: programs are position independent (`MKPIE`,
+  `share/mk/bsd.own.mk`).  `libexec_random_layout()`
+  (`minix/lib/libexec/exec_layout.c`) picks three independent addresses for
+  each exec: for the program with its heap, for everything that is mapped,
+  and for the stack.  VFS adapts the pointers in the stack image that libc
+  made, and tells VM where mappings start (`VMPPARAM_CLEAR`) and ld.elf_so
+  where the program goes (`AT_MINIX_PIEBASE`).  A static program has no
+  interpreter; `__relocate_self()` in `lib/csu` relocates it, so nothing
+  before that may use a relocated pointer.  Services are not position
+  independent (`minix.service.mk`): RS restarts and updates them with the
+  state of the old instance, which holds pointers.  `init` is an ordinary
+  program, loaded by VM.  `no_aslr=1` in the boot options turns it off.
+  The heap follows the program: libc starts it at `_end`, or ld.elf_so sets
+  `_brksize` if the program does not export that symbol.
+  test126 tests this.
 * Userland is static by default as on i386; `ld.elf_so` works for the
   dynamically linked tests and processes `.init_array`/`.fini_array` on
   both x86 architectures.  test63 has an explicit shared-object constructor

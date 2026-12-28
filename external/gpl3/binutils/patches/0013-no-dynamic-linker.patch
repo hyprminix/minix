@@ -1,0 +1,76 @@
+--- dist.orig/bfd/elf64-x86-64.c
++++ dist/bfd/elf64-x86-64.c
+@@ -2632,7 +2632,7 @@
+   if (htab->elf.dynamic_sections_created)
+     {
+       /* Set the contents of the .interp section to the interpreter.  */
+-      if (info->executable)
++      if (info->executable && !info->nointerp)
+ 	{
+ 	  s = bfd_get_linker_section (dynobj, ".interp");
+ 	  if (s == NULL)
+--- dist.orig/bfd/elflink.c
++++ dist/bfd/elflink.c
+@@ -204,7 +204,7 @@
+ 
+   /* A dynamically linked executable has a .interp section, but a
+      shared library does not.  */
+-  if (info->executable)
++  if (info->executable && !info->nointerp)
+     {
+       s = bfd_make_section_anyway_with_flags (abfd, ".interp",
+ 					      flags | SEC_READONLY);
+@@ -5649,7 +5649,7 @@
+       bfd_boolean all_defined;
+ 
+       *sinterpptr = bfd_get_linker_section (dynobj, ".interp");
+-      BFD_ASSERT (*sinterpptr != NULL || !info->executable);
++      BFD_ASSERT (*sinterpptr != NULL || !info->executable || info->nointerp);
+ 
+       if (soname != NULL)
+ 	{
+--- dist.orig/include/bfdlink.h
++++ dist/include/bfdlink.h
+@@ -319,6 +319,10 @@
+   /* TRUE if shared objects should be linked directly, not shared.  */
+   unsigned int static_link: 1;
+ 
++  /* TRUE if an executable that needs dynamic relocations is to have no
++     .interp section: it relocates itself.  */
++  unsigned int nointerp: 1;
++
+   /* TRUE if symbols should be retained in memory, FALSE if they
+      should be freed and reread.  */
+   unsigned int keep_memory: 1;
+--- dist.orig/ld/ldlex.h
++++ dist/ld/ldlex.h
+@@ -34,6 +34,7 @@
+   OPTION_DEFSYM,
+   OPTION_DEMANGLE,
+   OPTION_DYNAMIC_LINKER,
++  OPTION_NO_DYNAMIC_LINKER,
+   OPTION_SYSROOT,
+   OPTION_EB,
+   OPTION_EL,
+--- dist.orig/ld/lexsup.c
++++ dist/ld/lexsup.c
+@@ -140,6 +140,9 @@
+   { {"dynamic-linker", required_argument, NULL, OPTION_DYNAMIC_LINKER},
+     'I', N_("PROGRAM"), N_("Set PROGRAM as the dynamic linker to use"),
+     TWO_DASHES },
++  { {"no-dynamic-linker", no_argument, NULL, OPTION_NO_DYNAMIC_LINKER},
++    '\0', NULL, N_("Produce an executable with no program interpreter header"),
++    TWO_DASHES },
+   { {"library", required_argument, NULL, 'l'},
+     'l', N_("LIBNAME"), N_("Search for library LIBNAME"), TWO_DASHES },
+   { {"library-path", required_argument, NULL, 'L'},
+@@ -739,6 +742,9 @@
+ 	case OPTION_DYNAMIC_LINKER:
+ 	  command_line.interpreter = optarg;
+ 	  break;
++	case OPTION_NO_DYNAMIC_LINKER:
++	  link_info.nointerp = TRUE;
++	  break;
+ 	case OPTION_SYSROOT:
+ 	  /* Already handled in ldmain.c.  */
+ 	  break;

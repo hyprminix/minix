@@ -2,6 +2,8 @@
 .include "smp.mk"
 .include <bsd.own.mk>
 
+MKPIE:=		no
+
 PROG=		kernel
 BINDIR=		/usr/sbin
 MAN=

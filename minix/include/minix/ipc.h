@@ -994,7 +994,8 @@ _ASSERT_MSG_SIZE(mess_lc_vfs_umount);
 
 typedef struct {
 	void		*addr;
-	uint8_t		padding[52];
+	void		*cur_addr;	/* where the heap ends now, or NULL */
+	uint8_t		padding[56 - 2 * sizeof(void *)];
 } mess_lc_vm_brk;
 _ASSERT_MSG_SIZE(mess_lc_vm_brk);
 

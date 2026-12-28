@@ -34,6 +34,7 @@
 #include "vm.h"
 #include "proto.h"
 #include "util.h"
+#include "region.h"
 
 #define DATA_CHANGED       1    /* flag value when data segment size changed */
 #define STACK_CHANGED      2    /* flag value when stack size changed */
@@ -46,14 +47,36 @@ int do_brk(message *msg)
 /* Perform the brk(addr) system call.
  * The parameter, 'addr' is the new virtual address in D space.
  */
-	int proc;
+	int proc, r;
+	struct vmproc *vmp;
+	struct vir_region *vr;
+	vir_bytes v = (vir_bytes) msg->m_lc_vm_brk.addr;
+	vir_bytes from = (vir_bytes) msg->m_lc_vm_brk.cur_addr;
 
 	if (vm_isokendpt(msg->m_source, &proc) != OK) {
 		printf("VM: bogus endpoint VM_BRK %d\n", msg->m_source);
 		return EINVAL;
 	}
 
-	return real_brk(&vmproc[proc], (vir_bytes) msg->m_lc_vm_brk.addr);
+	vmp = &vmproc[proc];
+	if (v > VM_DATATOP || from > VM_DATATOP)
+		return ENOMEM;
+
+	/* The heap must not grow over something else.  Memory up to the highest
+	 * end so far belongs to it: we do not free anything if it shrinks.
+	 * Before the first call only the process knows where the heap starts;
+	 * an old C library does not tell.
+	 */
+	from = MAX(roundup(from, VM_PAGE_SIZE), vmp->vm_brk_max);
+	if (from != 0 && v > from &&
+	    (vr = region_search(&vmp->vm_regions_avl, from,
+	    AVL_GREATER_EQUAL)) != NULL && vr->vaddr < v)
+		return ENOMEM;
+
+	if ((r = real_brk(vmp, v)) == OK)
+		vmp->vm_brk_max = MAX(vmp->vm_brk_max,
+		    roundup(v, VM_PAGE_SIZE));
+	return r;
 }
 
 /*===========================================================================*

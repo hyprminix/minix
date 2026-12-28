@@ -45,6 +45,7 @@ void free_proc(struct vmproc *vmp)
 	vmp->vm_bytecopies = 0;
 #endif
 	vmp->vm_region_top = 0;
+	vmp->vm_brk_max = 0;
 	reset_vm_rusage(vmp);
 }
 
@@ -58,6 +59,7 @@ void clear_proc(struct vmproc *vmp)
 	vmp->vm_bytecopies = 0;
 #endif
 	vmp->vm_region_top = 0;
+	vmp->vm_brk_max = 0;
 	reset_vm_rusage(vmp);
 }
 

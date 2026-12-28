@@ -1,4 +1,12 @@
 20261228:
+	brk(2) and sbrk(2), and with them malloc(3), no longer let the heap
+	grow over other mappings: they fail with ENOMEM.  VM used to say OK,
+	after which both used the same memory.  The heap of a dynamically
+	linked program that does not export the symbol _end, such as all that
+	the Go linker makes, now starts behind the program and no longer behind
+	one of its libraries, with little room.  Update VM, libc and ld.elf_so.
+
+20261228:
 	amd64: the base system is built with -fstack-protector-strong
 	(USE_SSP=yes; -V USE_SSP=no turns it off).  A program whose stack is
 	overwritten is ended with SIGABRT and a message to syslog, a service is

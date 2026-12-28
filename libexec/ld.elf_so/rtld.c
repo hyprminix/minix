@@ -419,6 +419,9 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	const char **real___progname;
 	const Obj_Entry **real___mainprog_obj;
 	char ***real_environ;
+#ifdef __minix
+	caddr_t *real_brksize;
+#endif
 	sigset_t        mask;
 #ifdef DEBUG
 	const char     *ld_debug;
@@ -726,6 +729,17 @@ _rtld(Elf_Addr *sp, Elf_Addr relocbase)
 	real_environ = _rtld_objmain_sym("environ");
 	if (real_environ)
 		*real_environ = environ;
+#ifdef __minix
+	/*
+	 * libc starts the heap at the symbol _end.  If the program does not
+	 * export its own (the Go linker does not), that is the end of a
+	 * library, with little room behind it.
+	 */
+	real_brksize = _rtld_objmain_sym("_brksize");
+	if (real_brksize != NULL && (*real_brksize < _rtld_objmain->mapbase ||
+	    *real_brksize > _rtld_objmain->mapbase + _rtld_objmain->mapsize))
+		*real_brksize = _rtld_objmain->mapbase + _rtld_objmain->mapsize;
+#endif
 	/*
 	 * Set __mainprog_obj for old binaries.
 	 */

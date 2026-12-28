@@ -1,4 +1,9 @@
 20261228:
+	MINIX 4.0.7: OS_RELEASE is 4.0.7 and OS_REV 400000700.  mpkg uses the
+	4.0.7 repository from now on; its programs are position independent
+	and do not work on older releases.
+
+20261228:
 	brk(2) and sbrk(2), and with them malloc(3), no longer let the heap
 	grow over other mappings: they fail with ENOMEM.  VM used to say OK,
 	after which both used the same memory.  The heap of a dynamically

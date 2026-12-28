@@ -11,6 +11,7 @@
 #define PTF_WRITE	ARM_VM_PTE_RW
 #define PTF_READ	ARM_VM_PTE_RO
 #define PTF_PRESENT	ARM_VM_PTE_PRESENT
+#define PTF_NOEXEC	0	/* not supported */
 #define PTF_SUPER	ARM_VM_PTE_SUPER
 #define PTF_USER	ARM_VM_PTE_USER
 #define PTF_NOCACHE	ARM_VM_PTE_DEVICE
@@ -41,6 +42,7 @@
 #define PFERR_NOPAGE(e) (!PFERR_PROT(e))
 #define PFERR_WRITE(e)	((e) & ARM_VM_PFE_W)
 #define PFERR_READ(e)	(!((e) & ARM_VM_PFE_W))
+#define PFERR_EXEC(e)	0
 
 #define VM_PAGE_SIZE    ARM_PAGE_SIZE
 

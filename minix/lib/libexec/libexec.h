@@ -11,8 +11,14 @@ typedef int (*libexec_loadfunc_t)(struct exec_info *execi,
 typedef int (*libexec_clearfunc_t)(struct exec_info *execi,
 	vir_bytes vaddr, size_t len);
 
+/* The memory has to be writable for the caller of libexec regardless of
+ * 'prot', the protection the process is to have in the end.
+ */
 typedef int (*libexec_allocfunc_t)(struct exec_info *execi,
-	vir_bytes vaddr, size_t len);
+	vir_bytes vaddr, size_t len, int prot);
+
+typedef int (*libexec_protfunc_t)(struct exec_info *execi,
+	vir_bytes vaddr, size_t len, int prot);
 
 typedef int (*libexec_procclearfunc_t)(struct exec_info *execi);
 
@@ -42,6 +48,7 @@ struct exec_info {
     libexec_allocfunc_t allocmem_prealloc_cleared; /* Alloc callback */
     libexec_allocfunc_t allocmem_prealloc_junk; /* Alloc callback */
     libexec_allocfunc_t allocmem_ondemand; /* Alloc callback */
+    libexec_protfunc_t protmem;		/* Protect copied segment, or NULL */
     libexec_procclearfunc_t clearproc;	/* Clear process callback */
     libexec_mmap_t memmap;		/* mmap callback */
     void *opaque;			/* Callback data */
@@ -67,9 +74,10 @@ int libexec_copy_memcpy(struct exec_info *execi, off_t offset, vir_bytes vaddr, 
 int libexec_clear_memset(struct exec_info *execi, vir_bytes vaddr, size_t len);
 
 /* Default callbacks. */
-int libexec_alloc_mmap_prealloc_cleared(struct exec_info *execi, vir_bytes vaddr, size_t len);
-int libexec_alloc_mmap_prealloc_junk(struct exec_info *execi, vir_bytes vaddr, size_t len);
-int libexec_alloc_mmap_ondemand(struct exec_info *execi, vir_bytes vaddr, size_t len);
+int libexec_alloc_mmap_prealloc_cleared(struct exec_info *execi, vir_bytes vaddr, size_t len, int prot);
+int libexec_alloc_mmap_prealloc_junk(struct exec_info *execi, vir_bytes vaddr, size_t len, int prot);
+int libexec_alloc_mmap_ondemand(struct exec_info *execi, vir_bytes vaddr, size_t len, int prot);
+int libexec_protmem_mprotect(struct exec_info *execi, vir_bytes vaddr, size_t len, int prot);
 int libexec_clearproc_vm_procctl(struct exec_info *execi);
 int libexec_clear_sys_memset(struct exec_info *execi, vir_bytes vaddr, size_t len);
 

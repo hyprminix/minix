@@ -38,6 +38,14 @@ application gates pass.
   behind the existing `pt_*` interface, using a direct map of physical
   memory that the kernel gives VM.  Physically contiguous memory
   (`alloc_contig`, for device DMA) is allocated below 4GB.
+* No-execute pages: a region is executable only with `VR_EXEC` (from
+  `PROT_EXEC`, or `PF_X` of an ELF segment); all other pages get the NX bit.
+  The kernel enables it on each CPU that has it, before loading a page table
+  that uses it (secondary CPUs: `trampoline.S`).  The kernel's text has 2MB
+  pages of its own (`kernel.lds`), mapped read-only; its data, the direct map
+  and the pages it shares with processes are not executable, apart from the
+  one with the IPC stubs.  libexec makes the text of services read-only once
+  it is copied (`protmem`).  `test124` checks what a process sees.
 * Userland is static by default as on i386; `ld.elf_so` works for the
   dynamically linked tests and processes `.init_array`/`.fini_array` on
   both x86 architectures.  test63 has an explicit shared-object constructor
@@ -378,7 +386,7 @@ has not been exercised on amd64 yet:
   services share the boot CPU. The kernel reads ACPI tables for
   power-off, processor discovery and interrupt routing. The userland ACPI driver
   remains disabled (`MKACPI=no`).
-* No `syscall`/`sysret` fast path or NX.
+* No `syscall`/`sysret` fast path.
 * Memory above 4GB: drivers that DMA from static buffers obtained with
   `sys_umap` rather than `alloc_contig` (dec21140A, fxp, audio) are not
   built for amd64 and would need care; ATAPI transfers to buffers above

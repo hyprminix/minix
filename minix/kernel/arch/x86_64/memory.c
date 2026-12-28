@@ -570,7 +570,7 @@ int arch_phys_map(const int index,
 	if(index == usermapped_glo_index) {
 		*addr = vir2phys(&usermapped_start);
 		*len = glo_len;
-		*flags = VMMF_USER | VMMF_GLO;
+		*flags = VMMF_USER | VMMF_GLO | VMMF_EXEC;
 		return OK;
 	}
 	else if(index == usermapped_index) {

@@ -13,6 +13,7 @@
 #include "arch_proto.h"
 
 #include <sys/exec.h>
+#include <sys/mman.h>
 #include <libexec.h>
 
 #define INT_GATE_TYPE	(INT_286_GATE | DESC_386_BIT)
@@ -272,7 +273,7 @@ void prot_init(void)
 
   pg_clear();
   pg_noidentity(&kinfo); /* No 1:1 mapping: the direct map replaces it. */
-  pg_mapkernel();
+  pg_mapkernel(1);
   pg_load();
 }
 
@@ -308,9 +309,11 @@ int libexec_clear_memset(struct exec_info *execi, vir_bytes vaddr, size_t len)
 	return OK;
 }
 
-static int libexec_pg_alloc(struct exec_info *execi, vir_bytes vaddr, size_t len)
+static int libexec_pg_alloc(struct exec_info *execi, vir_bytes vaddr, size_t len,
+	int prot)
 {
-        pg_map(PG_ALLOCATEME, vaddr, vaddr+len, &kinfo);
+	/* VM makes its text read-only itself (pt_init), once it is there. */
+        pg_map(PG_ALLOCATEME, vaddr, vaddr+len, prot & PROT_EXEC, &kinfo);
   	pg_load();
         memset((char *) vaddr, 0, len);
 	alloc_for_vm += len;

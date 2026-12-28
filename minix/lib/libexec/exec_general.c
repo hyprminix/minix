@@ -18,10 +18,11 @@
 #include <sys/mman.h>
 #include <machine/elf.h>
 
-int libexec_alloc_mmap_prealloc_junk(struct exec_info *execi, vir_bytes vaddr, size_t len)
+int libexec_alloc_mmap_prealloc_junk(struct exec_info *execi, vir_bytes vaddr, size_t len,
+	int prot)
 {
 	if(minix_mmap_for(execi->proc_e, (void *) vaddr, len,
-		PROT_READ|PROT_WRITE|PROT_EXEC,
+		prot,
 		MAP_ANON|MAP_PREALLOC|MAP_UNINITIALIZED|MAP_FIXED, -1, 0) == MAP_FAILED) {
 		return ENOMEM;
 	}
@@ -29,10 +30,11 @@ int libexec_alloc_mmap_prealloc_junk(struct exec_info *execi, vir_bytes vaddr, s
 	return OK;
 }
 
-int libexec_alloc_mmap_prealloc_cleared(struct exec_info *execi, vir_bytes vaddr, size_t len)
+int libexec_alloc_mmap_prealloc_cleared(struct exec_info *execi, vir_bytes vaddr, size_t len,
+	int prot)
 {
 	if(minix_mmap_for(execi->proc_e, (void *) vaddr, len,
-		PROT_READ|PROT_WRITE|PROT_EXEC,
+		prot,
 		MAP_ANON|MAP_PREALLOC|MAP_FIXED, -1, 0) == MAP_FAILED) {
 		return ENOMEM;
 	}
@@ -40,15 +42,22 @@ int libexec_alloc_mmap_prealloc_cleared(struct exec_info *execi, vir_bytes vaddr
 	return OK;
 }
 
-int libexec_alloc_mmap_ondemand(struct exec_info *execi, vir_bytes vaddr, size_t len)
+int libexec_alloc_mmap_ondemand(struct exec_info *execi, vir_bytes vaddr, size_t len,
+	int prot)
 {
 	if(minix_mmap_for(execi->proc_e, (void *) vaddr, len,
-		PROT_READ|PROT_WRITE|PROT_EXEC,
+		prot,
 		MAP_ANON|MAP_FIXED, -1, 0) == MAP_FAILED) {
 		return ENOMEM;
 	}
 
 	return OK;
+}
+
+int libexec_protmem_mprotect(struct exec_info *execi, vir_bytes vaddr, size_t len,
+	int prot)
+{
+	return minix_mprotect_for(execi->proc_e, (void *) vaddr, len, prot);
 }
 
 int libexec_clearproc_vm_procctl(struct exec_info *execi)

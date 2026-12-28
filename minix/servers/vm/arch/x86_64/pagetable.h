@@ -14,6 +14,7 @@
 #define PTF_USER	I386_VM_USER
 #define PTF_GLOBAL	I386_VM_GLOBAL
 #define PTF_NOCACHE	(I386_VM_PWT | I386_VM_PCD)
+#define PTF_NOEXEC	I386_VM_PTAVAIL3 /* pt_writemap(): X86_64_VM_NX */
 
 #define ARCH_VM_DIR_ENTRIES	I386_VM_DIR_ENTRIES
 #define ARCH_BIG_PAGE_SIZE	I386_BIG_PAGE_SIZE
@@ -31,12 +32,14 @@
 /* For arch-specific PT routines to check if no bits outside
  * the regular flags are set.
  */
-#define PTF_ALLFLAGS   (PTF_READ|PTF_WRITE|PTF_PRESENT|PTF_USER|PTF_GLOBAL|PTF_NOCACHE)
+#define PTF_ALLFLAGS   (PTF_READ|PTF_WRITE|PTF_PRESENT|PTF_USER|PTF_GLOBAL|PTF_NOCACHE| \
+			PTF_NOEXEC)
 
 #define PFERR_NOPAGE(e)	(!((e) & I386_VM_PFE_P))
 #define PFERR_PROT(e)	(((e) & I386_VM_PFE_P))
 #define PFERR_WRITE(e)	((e) & I386_VM_PFE_W)
 #define PFERR_READ(e)	(!((e) & I386_VM_PFE_W))
+#define PFERR_EXEC(e)	((e) & I386_VM_PFE_I)
 
 #define VM_PAGE_SIZE	I386_PAGE_SIZE
 

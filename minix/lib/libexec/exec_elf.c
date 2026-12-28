@@ -224,6 +224,9 @@ int libexec_load_elf(struct exec_info *execi)
 #endif
 		}
 
+		if(ph->p_flags & PF_X)
+			mmap_prot |= PROT_EXEC;
+
 		if (ph->p_type != PT_LOAD || ph->p_memsz == 0) continue;
 
 		if((ph->p_vaddr % PAGE_SIZE) != (ph->p_offset % PAGE_SIZE)) {
@@ -277,7 +280,7 @@ int libexec_load_elf(struct exec_info *execi)
 				int rem_mem = seg_membytes - fbytes;;
 				vir_bytes remstart = vaddr + fbytes;
 				if(execi->allocmem_ondemand(execi,
-					remstart, rem_mem) != OK) {
+					remstart, rem_mem, mmap_prot) != OK) {
 					printf("libexec: mmap extra mem failed\n");
 					return ENOMEM;
 				}
@@ -289,7 +292,8 @@ int libexec_load_elf(struct exec_info *execi)
 			}
 		} else {
 			/* make us some memory */
-			if(execi->allocmem_prealloc_junk(execi, vaddr, seg_membytes) != OK) {
+			if(execi->allocmem_prealloc_junk(execi, vaddr, seg_membytes,
+				mmap_prot) != OK) {
 				if(execi->clearproc) execi->clearproc(execi);
 				return ENOMEM;
 			}
@@ -323,11 +327,23 @@ int libexec_load_elf(struct exec_info *execi)
 #endif
 				execi->clearmem(execi, vfileend, chunk);
 			}
+
+			/* The segment is complete: no more writing to text. */
+			if(execi->protmem && !(mmap_prot & PROT_WRITE) &&
+				execi->protmem(execi, vaddr, seg_membytes,
+				mmap_prot) != OK) {
+				if(execi->clearproc) execi->clearproc(execi);
+				return ENOMEM;
+			}
 		}
 	}
 
-	/* Make it a stack */
-	if(execi->allocmem_ondemand(execi, stacklow, execi->stack_size) != OK) {
+	/* Make it a stack. It is never executable, whatever PT_GNU_STACK says:
+	 * objects made from assembler sources often lack the marker that says
+	 * they do not need it, so nearly every program asks for it.
+	 */
+	if(execi->allocmem_ondemand(execi, stacklow, execi->stack_size,
+		PROT_READ | PROT_WRITE) != OK) {
 		if(execi->clearproc) execi->clearproc(execi);
 		return ENOMEM;
 	}

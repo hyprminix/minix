@@ -169,6 +169,8 @@ static int vfs_memmap(struct exec_info *execi,
 
 	if(protflags & PROT_WRITE)
 		flags |= MVM_WRITABLE;
+	if(protflags & PROT_EXEC)
+		flags |= MVM_EXEC;
 
 	r = minix_vfs_mmap(execi->proc_e, foffset, len,
 	        vp->v_dev, vp->v_inode_nr, vi->vmfd, vaddr, clearend, flags);
@@ -358,6 +360,7 @@ int pm_exec(vir_bytes path, size_t path_len, vir_bytes frame, size_t frame_len,
   execi.args.allocmem_prealloc_cleared = libexec_alloc_mmap_prealloc_cleared;
   execi.args.allocmem_prealloc_junk = libexec_alloc_mmap_prealloc_junk;
   execi.args.allocmem_ondemand = libexec_alloc_mmap_ondemand;
+  execi.args.protmem = libexec_protmem_mprotect;
   execi.args.opaque = &execi;
 
   execi.args.proc_e = fp->fp_endpoint;

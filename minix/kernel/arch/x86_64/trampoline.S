@@ -24,7 +24,7 @@ ap_trampoline:
 	movl	%eax, %cr3
 	movl	$AMD_MSR_EFER, %ecx
 	rdmsr
-	orl	$AMD_EFER_LME, %eax
+	orl	(ap_params + 16 - ap_trampoline), %eax
 	wrmsr
 	movl	%cr0, %eax
 	/* Drop the reset cache-disable and not-write-through bits. */
@@ -65,4 +65,5 @@ ap_params:				/* struct ap_params */
 	.long	0			/* bootstrap CR3 */
 	.long	0			/* logical CPU */
 	.quad	0			/* kernel stack */
+	.long	0			/* EFER bits to set */
 ap_trampoline_end:

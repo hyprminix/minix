@@ -11,6 +11,7 @@
 #define PTF_WRITE	I386_VM_WRITE
 #define PTF_READ	I386_VM_READ
 #define PTF_PRESENT	I386_VM_PRESENT
+#define PTF_NOEXEC	0	/* not supported */
 #define PTF_USER	I386_VM_USER
 #define PTF_GLOBAL	I386_VM_GLOBAL
 #define PTF_NOCACHE	(I386_VM_PWT | I386_VM_PCD)
@@ -37,6 +38,7 @@
 #define PFERR_PROT(e)	(((e) & I386_VM_PFE_P))
 #define PFERR_WRITE(e)	((e) & I386_VM_PFE_W)
 #define PFERR_READ(e)	(!((e) & I386_VM_PFE_W))
+#define PFERR_EXEC(e)	0
 
 #define VM_PAGE_SIZE	I386_PAGE_SIZE
 

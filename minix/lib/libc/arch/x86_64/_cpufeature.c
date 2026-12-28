@@ -43,10 +43,9 @@ int _cpufeature(int cpufeature)
 		family += (eax >> 20) & 0xff;
 	}
 
-	if(is_amd) {
-		ef_eax = 0x80000001;
-		_cpuid(&ef_eax, &ef_ebx, &ef_ecx, &ef_edx);
-	}
+	/* Every CPU with long mode has this leaf. */
+	ef_eax = 0x80000001;
+	_cpuid(&ef_eax, &ef_ebx, &ef_ecx, &ef_edx);
 
 	switch(cpufeature) {
 		case _CPUF_I386_PSE:
@@ -94,6 +93,8 @@ int _cpufeature(int cpufeature)
 			if(!is_amd) return 0;
 			if(!(ef_edx & CPUID_EF_EDX_SYSENTER)) return 0;
 			return 1;
+		case _CPUF_I386_NX:
+			return ef_edx & CPUID_EF_EDX_NX;
 	}
 
 	return 0;

@@ -1,4 +1,14 @@
 20261228:
+	amd64: memory that is not mapped with PROT_EXEC can no longer be
+	executed (NX): data, heap, stacks, shared memory and mapped files,
+	of programs as well as system services, and all of the kernel but its
+	text, which is now read-only.  A program that generates code has to ask
+	for it with mmap(2) or mprotect(2) and PROT_EXEC; otherwise it gets
+	SIGSEGV.  The PT_GNU_STACK marker of programs is ignored: the stack is
+	never executable.  The kernel, VM, RS and VFS have to be updated
+	together (they are all in the boot image): make hdboot.
+
+20261228:
 	MINIX 4.0.6: OS_RELEASE is 4.0.6 and OS_REV 400000600.  mpkg uses the
 	4.0.6 repository from now on.
 

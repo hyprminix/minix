@@ -85,6 +85,7 @@ static int do_exec(int proc_e, char *exec, size_t exec_len, char *progname,
 	execi.allocmem_prealloc_cleared = libexec_alloc_mmap_prealloc_cleared;
 	execi.allocmem_prealloc_junk = libexec_alloc_mmap_prealloc_junk;
 	execi.allocmem_ondemand = libexec_alloc_mmap_ondemand;
+	execi.protmem = libexec_protmem_mprotect;
 
 	for(i = 0; exec_loaders[i].load_object != NULL; i++) {
 	    r = (*exec_loaders[i].load_object)(&execi);

@@ -152,6 +152,8 @@ static int map_sanitycheck_pt(struct vmproc *vmp,
 		rw = PTF_WRITE;
 	else
 		rw = PTF_READ;
+	if(!(vr->flags & VR_EXEC))
+		rw |= PTF_NOEXEC;
 
 	r = pt_writemap(vmp, &vmp->vm_pt, vr->vaddr + pr->offset,
 	  pb->phys, VM_PAGE_SIZE, PTF_PRESENT | PTF_USER | rw, WMF_VERIFY);
@@ -289,7 +291,8 @@ int map_ph_writept(struct vmproc *vmp, struct vir_region *vr,
 		flags |= PTF_WRITE;
 	else
 		flags |= PTF_READ;
-
+	if(!(vr->flags & VR_EXEC))
+		flags |= PTF_NOEXEC;
 
 	if(vr->def_memtype->pt_flags)
 		flags |= vr->def_memtype->pt_flags(vr);
@@ -1320,11 +1323,11 @@ static int split_region(struct vmproc *vmp, struct vir_region *vr,
 
 /*
  * mprotect(2): give the page-aligned range [start, start+length) the region
- * flags setflags (VR_WRITABLE, VR_NOACCESS or neither = read-only).  The
- * whole range must be mapped.  Regions that straddle an edge of the range
- * are split there.  Write access is only given back to shared and device
- * mappings that had it (VR_MAYWRITE): their file or device may have been
- * opened read-only.  Nothing changes unless all checks pass.
+ * flags setflags (see prot_to_vrflags()).  The whole range must be mapped.
+ * Regions that straddle an edge of the range are split there.  Write access is
+ * only given back to shared and device mappings that had it (VR_MAYWRITE):
+ * their file or device may have been opened read-only.  Nothing changes unless
+ * all checks pass.
  */
 int map_protect_range(struct vmproc *vmp, vir_bytes start, vir_bytes length,
 	u32_t setflags)
@@ -1367,7 +1370,7 @@ int map_protect_range(struct vmproc *vmp, vir_bytes start, vir_bytes length,
 		}
 		if(vr->flags & VR_WRITABLE)
 			vr->flags |= VR_MAYWRITE;
-		vr->flags &= ~(VR_WRITABLE | VR_NOACCESS);
+		vr->flags &= ~(VR_WRITABLE | VR_NOACCESS | VR_EXEC);
 		vr->flags |= setflags;
 		pt_batch_begin(&vmp->vm_pt);
 		r = OK;
@@ -1648,11 +1651,8 @@ int get_region_info(struct vmproc *vmp, struct vm_region_info *vri,
 			ph2 = ph;
 		}
 
-		if(!ph1 || !ph2) {
-			printf("skipping empty region 0x%lx-0x%lx\n",
-				vr->vaddr, vr->vaddr+vr->length);
+		if(!ph1 || !ph2)
 			continue;
-		}
 
 		/* Report start+length of region starting from lowest use. */
 		vri->vri_addr = vr->vaddr + ph1->offset;
@@ -1662,6 +1662,8 @@ int get_region_info(struct vmproc *vmp, struct vm_region_info *vri,
 		/* "AND" the provided protection with per-page protection. */
 		if (vr->flags & VR_WRITABLE)
 			vri->vri_prot |= PROT_WRITE;
+		if (vr->flags & VR_EXEC)
+			vri->vri_prot |= PROT_EXEC;
 		count++;
 		vri++;
 	}

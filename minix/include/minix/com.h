@@ -393,6 +393,7 @@
 #define VMMF_USER		(1L << 1)
 #define VMMF_WRITE		(1L << 2)
 #define VMMF_GLO		(1L << 3)
+#define VMMF_EXEC		(1L << 4)
 
 /* Values for SVMCTL_PARAM. */
 #define VMCTL_CLEAR_PAGEFAULT	12

@@ -77,6 +77,9 @@ typedef struct vir_region {
 				 * page table */
 #define VR_MAYWRITE	0x1000	/* Was VR_WRITABLE before mprotect took
 				 * write access away: may get it back */
+#define VR_EXEC		0x2000	/* Process may execute this. Without it the
+				 * pages are no-execute, on architectures that
+				 * can do that (PTF_NOEXEC) */
 
 /* Mapping type: */
 #define VR_ANON		0x100	/* Memory to be cleared and allocated */

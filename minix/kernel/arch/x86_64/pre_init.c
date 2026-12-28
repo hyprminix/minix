@@ -98,7 +98,7 @@ void get_parameters(u32_t ebx, kinfo_t *cbi)
 	int var_i,value_i, m, k;
 	char *p;
 	extern char _kern_phys_base, _kern_vir_base, _kern_size,
-		_kern_unpaged_start, _kern_unpaged_end;
+		_kern_unpaged_start;
 	phys_bytes kernbase = (phys_bytes) &_kern_phys_base,
 		kernsize = (phys_bytes) &_kern_size;
 #define BUF 1024
@@ -111,9 +111,12 @@ void get_parameters(u32_t ebx, kinfo_t *cbi)
 	cbi->mem_high_phys = 0;
 	cbi->user_sp = (vir_bytes) &_kern_vir_base;
 	cbi->vir_kern_start = (vir_bytes) &_kern_vir_base;
+	/* The bootstrap code and data are not freed after bootstrapping: they
+	 * are in the 2MB page with the kernel's text (see kernel.lds). What
+	 * a process puts in its memory must not be executable there.
+	 */
 	cbi->bootstrap_start = (vir_bytes) &_kern_unpaged_start;
-	cbi->bootstrap_len = (vir_bytes) &_kern_unpaged_end -
-		cbi->bootstrap_start;
+	cbi->bootstrap_len = 0;
 	cbi->kmess = &kmess;
 
 	/* set some configurable defaults */
@@ -156,14 +159,8 @@ void get_parameters(u32_t ebx, kinfo_t *cbi)
 	cbi->user_sp = USR_STACKTOP;
 	cbi->user_end = USR_DATATOP;
 
-	/* kernel bytes without bootstrap code/data that is currently
-	 * still needed but will be freed after bootstrapping.
-	 */
 	kinfo.kernel_allocated_bytes = (phys_bytes) &_kern_size;
-	kinfo.kernel_allocated_bytes -= cbi->bootstrap_len;
 
-	assert(!(cbi->bootstrap_start % I386_PAGE_SIZE));
-	cbi->bootstrap_len = rounddown(cbi->bootstrap_len, I386_PAGE_SIZE);
 	assert(mbi->mi_flags & MULTIBOOT_INFO_HAS_MODS);
 	assert(mbi->mi_mods_count < MULTIBOOT_MAX_MODS);
 	assert(mbi->mi_mods_count > 0);
@@ -230,7 +227,7 @@ kinfo_t *pre_init(u32_t magic, u32_t ebx)
 	 */
 	pg_clear();
 	pg_identity(&kinfo);
-	kinfo.freepde_start = pg_mapkernel();
+	kinfo.freepde_start = pg_mapkernel(0);
 	pg_load();
 	vm_enable_paging();
 

@@ -83,6 +83,7 @@ int unmap_memory(endpoint_t sour, endpoint_t dest, vir_bytes virt_s,
 int do_mmap(message *msg);
 int do_munmap(message *msg);
 int do_mprotect(message *msg);
+u32_t prot_to_vrflags(int prot);
 int do_map_phys(message *msg);
 int do_unmap_phys(message *msg);
 int do_remap(message *m);

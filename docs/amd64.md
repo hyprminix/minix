@@ -70,6 +70,18 @@ application gates pass.
   The heap follows the program: libc starts it at `_end`, or ld.elf_so sets
   `_brksize` if the program does not export that symbol.
   test126 tests this.
+* SMEP and SMAP: if the CPU has them, the kernel cannot execute user pages,
+  nor read or write them other than on purpose.  A bug that makes it follow a
+  pointer into a process is then a panic ("pagefault in kernel") and not a way
+  in.  It normally gets at processes through the direct map, which is not user
+  accessible for the kernel.  Only `copy_msg_from_user()`, `copy_msg_to_user()`
+  and the `phys_ins*()`/`phys_outs*()` of `sys_sdevio()` use user addresses,
+  between `STAC` and `CLAC` (`sconst.h`); new code should not.  Each entry to
+  the kernel has a `CLAC` too, as a process can set the AC flag itself.
+  `smap_init()` puts these instructions in place, for a CPU that has them;
+  `smap_enable()` sets the CR4 bits on each CPU.  `no_smap=1` turns both off.
+  QEMU's default CPU model has neither: use `-cpu host` (`x86_qemu.py --cpu
+  host`, or `QEMU_CPU=host` in the environment).  test128 tests the AC flag.
 * Userland is static by default as on i386; `ld.elf_so` works for the
   dynamically linked tests and processes `.init_array`/`.fini_array` on
   both x86 architectures.  test63 has an explicit shared-object constructor
@@ -159,6 +171,7 @@ turn parts of this off:
 | `no_apic=1` | 8259 PIC and PIT, boot CPU only |
 | `smp_sched=0` | starts the other CPUs but leaves them halted (for tests) |
 | `x2apic=0` | xAPIC mode, see below |
+| `no_smap=1` | no SMEP and SMAP |
 
 All testing so far was in QEMU. If a real machine does not boot, try
 `no_smp=1`, then `no_apic=1`: choose "Edit menu option" in the boot menu and

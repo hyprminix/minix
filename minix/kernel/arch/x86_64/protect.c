@@ -275,6 +275,7 @@ void prot_init(void)
   pg_noidentity(&kinfo); /* No 1:1 mapping: the direct map replaces it. */
   pg_mapkernel(1);
   pg_load();
+  smap_init();
 }
 
 static int alloc_for_vm = 0;

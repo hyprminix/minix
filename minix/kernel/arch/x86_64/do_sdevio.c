@@ -91,6 +91,13 @@ int do_sdevio(struct proc * caller, message *m_ptr)
      vir_buf = m_ptr->m_lsys_krn_sys_sdevio.vec_addr;
      destproc = proc_addr(proc_nr);
   }
+
+  /* The buffer has to be in the user part of the address space: the kernel
+   * accesses it directly.
+   */
+  if (count > X86_64_VM_USER_TOP || vir_buf > X86_64_VM_USER_TOP - count)
+	return EFAULT;
+
      /* current process must be target for phys_* to be OK */
 
   switch_address_space(destproc);

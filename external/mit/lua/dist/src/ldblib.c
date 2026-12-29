@@ -1,7 +1,5 @@
-/*	$NetBSD: ldblib.c,v 1.6 2015/10/08 12:40:05 mbalmer Exp $	*/
-
 /*
-** Id: ldblib.c,v 1.149 2015/02/19 17:06:21 roberto Exp 
+** $Id: ldblib.c,v 1.151.1.1 2017/04/19 17:20:42 roberto Exp $
 ** Interface from Lua to its debug API
 ** See Copyright Notice in lua.h
 */
@@ -12,11 +10,9 @@
 #include "lprefix.h"
 
 
-#ifndef _KERNEL
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#endif
 
 #include "lua.h"
 
@@ -32,8 +28,8 @@ static const int HOOKKEY = 0;
 
 
 /*
-** If L1 != L, L1 can be in any state, and therefore there is no
-** garanties about its stack space; any push in L1 must be
+** If L1 != L, L1 can be in any state, and therefore there are no
+** guarantees about its stack space; any push in L1 must be
 ** checked.
 */
 static void checkstack (lua_State *L, lua_State *L1, int n) {
@@ -403,7 +399,6 @@ static int db_gethook (lua_State *L) {
 }
 
 
-#ifndef _KERNEL
 static int db_debug (lua_State *L) {
   for (;;) {
     char buffer[250];
@@ -417,7 +412,6 @@ static int db_debug (lua_State *L) {
     lua_settop(L, 0);  /* remove eventual returns */
   }
 }
-#endif
 
 
 static int db_traceback (lua_State *L) {
@@ -435,9 +429,7 @@ static int db_traceback (lua_State *L) {
 
 
 static const luaL_Reg dblib[] = {
-#ifndef _KERNEL
   {"debug", db_debug},
-#endif
   {"getuservalue", db_getuservalue},
   {"gethook", db_gethook},
   {"getinfo", db_getinfo},

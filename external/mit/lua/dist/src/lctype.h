@@ -1,7 +1,5 @@
-/*	$NetBSD: lctype.h,v 1.2 2015/02/02 14:03:05 lneto Exp $	*/
-
 /*
-** Id: lctype.h,v 1.12 2011/07/15 12:50:29 roberto Exp 
+** $Id: lctype.h,v 1.12.1.1 2013/04/12 18:48:47 roberto Exp $
 ** 'ctype' functions for Lua
 ** See Copyright Notice in lua.h
 */
@@ -33,9 +31,7 @@
 
 #if !LUA_USE_CTYPE	/* { */
 
-#ifndef _KERNEL
 #include <limits.h>
-#endif
 
 #include "llimits.h"
 

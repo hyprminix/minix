@@ -1,7 +1,5 @@
-/*	$NetBSD: lmem.h,v 1.3 2015/02/02 14:03:05 lneto Exp $	*/
-
 /*
-** Id: lmem.h,v 1.43 2014/12/19 17:26:14 roberto Exp 
+** $Id: lmem.h,v 1.43.1.1 2017/04/19 17:20:42 roberto Exp $
 ** Interface to Memory Manager
 ** See Copyright Notice in lua.h
 */
@@ -10,9 +8,7 @@
 #define lmem_h
 
 
-#ifndef _KERNEL
 #include <stddef.h>
-#endif
 
 #include "llimits.h"
 #include "lua.h"

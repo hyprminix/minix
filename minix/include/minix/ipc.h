@@ -593,6 +593,16 @@ typedef struct {
 } mess_pm_lc_sigaltstack;
 _ASSERT_MSG_SIZE(mess_pm_lc_sigaltstack);
 
+/* PM_SANDBOX, VFS_SANDBOX: sandbox_enter(2); PM uses only the flags. */
+typedef struct {
+	vir_bytes rules;	/* array of struct sandbox_urule */
+	size_t nrules;
+	int flags;		/* SANDBOX_INET, SANDBOX_SYSCTL */
+
+	uint8_t padding[36];
+} mess_lc_sandbox;
+_ASSERT_MSG_SIZE(mess_lc_sandbox);
+
 typedef struct {
 	int how;
 	vir_bytes ctx;
@@ -2554,6 +2564,7 @@ typedef struct noxfer_message {
 		mess_lc_pm_time		m_lc_pm_time;
 		mess_lc_pm_wait4	m_lc_pm_wait4;
 		mess_lc_readclock_rtcdev m_lc_readclock_rtcdev;
+		mess_lc_sandbox		m_lc_sandbox;
 		mess_lc_svrctl		m_lc_svrctl;
 		mess_lc_vfs_chown	m_lc_vfs_chown;
 		mess_lc_vfs_close	m_lc_vfs_close;

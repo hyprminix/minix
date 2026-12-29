@@ -41,6 +41,7 @@ int map_service(struct rprocpub *rpub);
 
 int _pci_grant_access(int devind, endpoint_t proc);
 int _pci_reserve(int devind, endpoint_t proc, struct rs_pci *aclp);
+int _pci_is_owner(int devind, endpoint_t proc);
 void _pci_release(endpoint_t proc);
 
 int _pci_first_dev(struct rs_pci *aclp, int *devindp, u16_t *vidp,

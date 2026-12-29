@@ -267,8 +267,10 @@
 
 #  define SYS_PADCONF (KERNEL_CALL + 57)	/* sys_padconf() */
 
+#  define SYS_CLIENTCOPY (KERNEL_CALL + 58)	/* sys_clientcopy() */
+
 /* Total */
-#define NR_SYS_CALLS	58	/* number of kernel calls */
+#define NR_SYS_CALLS	59	/* number of kernel calls */
 
 #define SYS_CALL_MASK_SIZE BITMAP_CHUNKS(NR_SYS_CALLS)
 
@@ -352,6 +354,7 @@
 #define SYS_PRIV_UPDATE_SYS	9	/* Update a sys privilege structure. */
 #define SYS_PRIV_YIELD	       10	/* Allow process to run and suspend */
 #define SYS_PRIV_CLEAR_IPC_REFS 11	/* Clear pending IPC for the process */
+#define SYS_PRIV_SANDBOX	12	/* Limit a user process (PM only) */
 
 /* Constants for exec. FIXME: these do not belong here. */
 #define PMEF_AUXVECTORS	20

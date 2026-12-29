@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <string.h>
 #include <minix/endpoint.h>
+#include <minix/sandbox.h>
 
 #if USE_PRIVCTL
 
@@ -51,6 +52,35 @@ int do_privctl(struct proc * caller, message * m_ptr)
 	return(EINVAL);
   rp = proc_addr(proc_nr);
 
+  /* Drivers may add a resource, and VM asks about memory.  All else decides
+   * who may run and with which privileges: that is up to RS alone.
+   */
+  switch(m_ptr->m_lsys_krn_sys_privctl.request)
+  {
+  case SYS_PRIV_ADD_IO:
+  case SYS_PRIV_ADD_MEM:
+  case SYS_PRIV_ADD_IRQ:
+	/* User processes share one privilege structure: what one of them gets,
+	 * they all have.
+	 */
+	if (!(priv(rp)->s_flags & SYS_PROC)) return(EPERM);
+	break;
+  case SYS_PRIV_QUERY_MEM:
+	break;
+  case SYS_PRIV_SANDBOX:
+	/* This only takes rights away, for good, and from user processes. */
+	if (proc_nr(caller) != PM_PROC_NR) return(EPERM);
+	if (priv(rp)->s_flags & SYS_PROC) return(EPERM);
+	break;
+  default:
+	if (!(priv(caller)->s_flags & ROOT_SYS_PROC)) {
+		printf("do_privctl: request %d of %d denied\n",
+			m_ptr->m_lsys_krn_sys_privctl.request,
+			caller->p_endpoint);
+		return(EPERM);
+	}
+  }
+
   switch(m_ptr->m_lsys_krn_sys_privctl.request)
   {
   case SYS_PRIV_ALLOW:
@@ -70,6 +100,12 @@ int do_privctl(struct proc * caller, message * m_ptr)
 	}
 	RTS_SET(caller, RTS_NO_PRIV);
 	RTS_UNSET(rp, RTS_NO_PRIV);
+	return(OK);
+
+  case SYS_PRIV_SANDBOX:
+	rp->p_misc_flags |= MF_SANDBOX;
+	if (m_ptr->m_lsys_krn_sys_privctl.phys_start & SANDBOX_SYSCTL)
+		rp->p_misc_flags |= MF_SANDBOX_MIB;
 	return(OK);
 
   case SYS_PRIV_DISALLOW:

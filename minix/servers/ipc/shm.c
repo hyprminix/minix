@@ -342,7 +342,7 @@ do_shmctl(message * m)
 		/* Check whether the caller has read permission. */
 		if (!check_perm(&shm->shmid_ds.shm_perm, m->m_source, IPC_R))
 			return EACCES;
-		if ((r = sys_datacopy(SELF, (vir_bytes)&shm->shmid_ds,
+		if ((r = sys_clientcopy(SELF, (vir_bytes)&shm->shmid_ds,
 		    m->m_source, buf, sizeof(shm->shmid_ds))) != OK)
 			return r;
 		if (cmd == SHM_STAT)
@@ -354,7 +354,7 @@ do_shmctl(message * m)
 		if (uid != shm->shmid_ds.shm_perm.cuid &&
 		    uid != shm->shmid_ds.shm_perm.uid && uid != 0)
 			return EPERM;
-		if ((r = sys_datacopy(m->m_source, buf, SELF,
+		if ((r = sys_clientcopy(m->m_source, buf, SELF,
 		    (vir_bytes)&tmp_ds, sizeof(tmp_ds))) != OK)
 			return r;
 		shm->shmid_ds.shm_perm.uid = tmp_ds.shm_perm.uid;
@@ -375,7 +375,7 @@ do_shmctl(message * m)
 		break;
 	case IPC_INFO:
 		fill_shminfo(&sinfo);
-		if ((r = sys_datacopy(SELF, (vir_bytes)&sinfo, m->m_source,
+		if ((r = sys_clientcopy(SELF, (vir_bytes)&sinfo, m->m_source,
 		    buf, sizeof(sinfo))) != OK)
 			return r;
 		if (shm_list_nr > 0)
@@ -394,7 +394,7 @@ do_shmctl(message * m)
 		s_info.shm_swp = 0;
 		s_info.swap_attempts = 0;
 		s_info.swap_successes = 0;
-		if ((r = sys_datacopy(SELF, (vir_bytes)&s_info, m->m_source,
+		if ((r = sys_clientcopy(SELF, (vir_bytes)&s_info, m->m_source,
 		    buf, sizeof(s_info))) != OK)
 			return r;
 		if (shm_list_nr > 0)

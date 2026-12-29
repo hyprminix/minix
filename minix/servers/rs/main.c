@@ -271,6 +271,13 @@ static int sef_cb_init_fresh(int UNUSED(type), sef_init_info_t *UNUSED(info))
       rp->r_priv.s_trap_mask= SRV_OR_USR(rp, SRV_T, USR_T); /* traps */
       ipc_to = SRV_OR_USR(rp, SRV_M, USR_M);                /* targets */
       fill_send_mask(&rp->r_priv.s_ipc_to, ipc_to == ALL_M);
+      /* The mask is only good for the processes that exist now.  With this,
+       * add_backward_ipc() also adds the services that are started later, until
+       * the service gets its own list ("minix-service edit").  The file system
+       * of the ramdisk has to talk to the driver of the root disk.
+       */
+      if ((rp->r_priv.s_flags & SYS_PROC) && ipc_to == ALL_M)
+          strlcpy(rp->r_ipc_list, RSS_IPC_ALL_SYS, sizeof(rp->r_ipc_list));
       rp->r_priv.s_sig_mgr= SRV_OR_USR(rp, SRV_SM, USR_SM); /* sig mgr */
       rp->r_priv.s_bak_sig_mgr = NONE;                      /* backup sig mgr */
       

@@ -295,7 +295,9 @@ static void do_work(void)
   if (IS_VFS_CALL(job_call_nr)) {
 	/* An *at() call: the call proper, from another start directory. */
 	error = OK;
-	if (job_call_nr & VFS_AT) {
+	if (fp->fp_sandbox != NULL)
+		error = sandbox_check(job_call_nr & ~VFS_AT);
+	if (error == OK && (job_call_nr & VFS_AT)) {
 		job_call_nr &= ~VFS_AT;
 		error = at_begin(job_call_nr);
 	}
@@ -312,6 +314,7 @@ static void do_work(void)
 	} else
 		error = ENOSYS;
 	at_end();
+	fp->fp_sbneed = 0;
   } else
 	error = ENOSYS;
 

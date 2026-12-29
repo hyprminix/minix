@@ -283,6 +283,9 @@ struct proc {
 #define MF_AGE_END	0x400000 /* its turn there is over at the next receive */
 #define MF_DROP_REPLY	0x1000000 /* the context that made the call is gone:
 				     do not deliver the reply to it */
+#define MF_SANDBOX	0x2000000 /* sandbox_enter(2): the process may send to
+				     PM, VFS and VM only, */
+#define MF_SANDBOX_MIB	0x4000000 /* and with this flag to MIB */
 
 /* Magic process table addresses. */
 #define BEG_PROC_ADDR (&proc[0])

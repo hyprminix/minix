@@ -1013,7 +1013,9 @@
 ./usr/libdata/debug/usr/tests/minix-posix/mod.debug     minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/tlsmod.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/rmibtest      minix-debug
+./usr/libdata/debug/usr/tests/minix-posix/rightstest      minix-debug
 ./usr/libdata/debug/usr/tests/minix-posix/rmibtest/rmibtest.debug minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/rightstest/rightstest.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t10a.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t11a.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/t11b.debug    minix-debug     debug
@@ -1159,6 +1161,7 @@
 ./usr/libdata/debug/usr/tests/minix-posix/test124.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test125.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test126.debug minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/test127.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/testvm.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/tvnd.debug    minix-debug     debug
 ./usr/libdata/debug/usr/tests/usr.bin/id/h_id.debug     minix-debug     debug

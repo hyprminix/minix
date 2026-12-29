@@ -108,6 +108,10 @@ void sig_proc(struct mproc *rmp, int signo, int trace, int ksig);
 void sig_proc_exit(struct mproc *rmp, int signo);
 int do_sigaction(void);
 int do_sigaltstack(void);
+
+/* sandbox.c */
+int do_sandbox(void);
+int sandbox_refuses(int call_nr);
 int do_sigpending(void);
 int do_sigprocmask(void);
 int do_sigreturn(void);

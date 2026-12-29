@@ -419,15 +419,16 @@ static int map_perm_check(endpoint_t caller, endpoint_t target,
 {
 	int r;
 
-	/* TTY and memory are allowed to do anything.
-	 * They have to be special cases as they have to be able to do
-	 * anything; TTY even on behalf of anyone for the TIOCMAPMEM
-	 * ioctl. MEM just for itself.
+	/* MEM may map anything, for /dev/mem, and TTY the video memory, which
+	 * is in the first megabyte; both just for themselves.
 	 */
-	if(caller == TTY_PROC_NR)
+	if(caller == MEM_PROC_NR && target == caller)
 		return OK;
-	if(caller == MEM_PROC_NR)
+#if defined(__i386__) || defined(__x86_64__)
+	if(caller == TTY_PROC_NR && target == caller &&
+	    physaddr < 0x100000 && len <= 0x100000 - physaddr)
 		return OK;
+#endif
 
 	/* Anyone else needs explicit permission from the kernel (ultimately
 	 * set by PCI).
@@ -528,6 +529,15 @@ int do_remap(message *m)
 
 	dvmp = &vmproc[dn];
 	svmp = &vmproc[sn];
+
+	/* This is for the IPC server, which shares pages of its own with user
+	 * processes.  It has no business with the memory of others.
+	 */
+	if (svmp->vm_endpoint != m->m_source || !acl_is_user(dvmp)) {
+		printf("VM: do_remap: %d may not map from %d to %d\n",
+			m->m_source, svmp->vm_endpoint, dvmp->vm_endpoint);
+		return EPERM;
+	}
 
 	if (!(src_region = map_lookup(svmp, sa, NULL)))
 		return EINVAL;

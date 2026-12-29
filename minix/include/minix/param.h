@@ -44,6 +44,7 @@ typedef struct kinfo {
 	int vm_allocated_bytes; /* allocated by kernel to load vm */
 	int kernel_allocated_bytes;		/* used by kernel */
 	int kernel_allocated_bytes_dynamic;	/* used by kernel (runtime) */
+	multiboot_memory_map_t	rammap[MAXMEMMAP]; /* all RAM; memmap is what is free */
 } kinfo_t;
 #endif /* _MINIX_SYSTEM */
 

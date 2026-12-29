@@ -540,7 +540,7 @@ do_semctl(message * m)
 	switch (cmd) {
 	case IPC_STAT:
 	case SEM_STAT:
-		if ((r = sys_datacopy(SELF, (vir_bytes)&sem->semid_ds,
+		if ((r = sys_clientcopy(SELF, (vir_bytes)&sem->semid_ds,
 		    m->m_source, opt, sizeof(sem->semid_ds))) != OK)
 			return r;
 		if (cmd == SEM_STAT)
@@ -548,7 +548,7 @@ do_semctl(message * m)
 			    IXSEQ_TO_IPCID(id, sem->semid_ds.sem_perm);
 		break;
 	case IPC_SET:
-		if ((r = sys_datacopy(m->m_source, opt, SELF,
+		if ((r = sys_clientcopy(m->m_source, opt, SELF,
 		    (vir_bytes)&tmp_ds, sizeof(tmp_ds))) != OK)
 			return r;
 		sem->semid_ds.sem_perm.uid = tmp_ds.sem_perm.uid;
@@ -569,7 +569,7 @@ do_semctl(message * m)
 	case SEM_INFO:
 		fill_seminfo(&sinfo, cmd);
 
-		if ((r = sys_datacopy(SELF, (vir_bytes)&sinfo, m->m_source,
+		if ((r = sys_clientcopy(SELF, (vir_bytes)&sinfo, m->m_source,
 		    opt, sizeof(sinfo))) != OK)
 			return r;
 		/* Return the highest in-use slot number if any, or zero. */
@@ -582,7 +582,7 @@ do_semctl(message * m)
 		assert(sem->semid_ds.sem_nsems <= __arraycount(valbuf));
 		for (i = 0; i < sem->semid_ds.sem_nsems; i++)
 			valbuf[i] = sem->sems[i].semval;
-		r = sys_datacopy(SELF, (vir_bytes)valbuf, m->m_source,
+		r = sys_clientcopy(SELF, (vir_bytes)valbuf, m->m_source,
 		    opt, sizeof(unsigned short) * sem->semid_ds.sem_nsems);
 		if (r != OK)
 			return r;
@@ -609,7 +609,7 @@ do_semctl(message * m)
 		break;
 	case SETALL:
 		assert(sem->semid_ds.sem_nsems <= __arraycount(valbuf));
-		r = sys_datacopy(m->m_source, opt, SELF, (vir_bytes)valbuf,
+		r = sys_clientcopy(m->m_source, opt, SELF, (vir_bytes)valbuf,
 		    sizeof(unsigned short) * sem->semid_ds.sem_nsems);
 		if (r != OK)
 			return r;
@@ -676,7 +676,7 @@ do_semop(message * m)
 	sops = malloc(sizeof(sops[0]) * nsops);
 	if (sops == NULL)
 		return ENOMEM;
-	r = sys_datacopy(m->m_source, (vir_bytes)m->m_lc_ipc_semop.ops, SELF,
+	r = sys_clientcopy(m->m_source, (vir_bytes)m->m_lc_ipc_semop.ops, SELF,
 	    (vir_bytes)sops, sizeof(sops[0]) * nsops);
 	if (r != OK)
 		goto out_free;

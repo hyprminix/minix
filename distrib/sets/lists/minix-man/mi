@@ -576,6 +576,7 @@
 ./usr/man/man2/recvmsg.2                                minix-man
 ./usr/man/man2/rename.2                                 minix-man
 ./usr/man/man2/rmdir.2                                  minix-man
+./usr/man/man2/sandbox_enter.2                          minix-man
 ./usr/man/man2/select.2                                 minix-man
 ./usr/man/man2/send.2                                   minix-man
 ./usr/man/man2/sendmsg.2                                minix-man

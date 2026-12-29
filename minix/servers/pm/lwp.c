@@ -1272,6 +1272,7 @@ int lwp_call(int call_nr)
   case PM_SIGALTSTACK:		/* the thread's own stack */
   case PM_SIGACTION:		/* shared actions; lwp_sync_sigstate() */
   case PM_WAIT4:
+  case PM_SANDBOX:		/* for all threads */
   case PM_EXEC:			/* runs on the first thread's slot */
 	return (*call_vec[call_nr - PM_BASE])();
 

@@ -272,6 +272,17 @@ int req_utime(endpoint_t fs_e, ino_t inode_nr, struct timespec * actv,
 	struct timespec * modtv);
 int req_newdriver(endpoint_t fs_e, dev_t dev, char *label);
 
+/* sandbox.c */
+struct sandbox;
+int do_sandbox(void);
+int sandbox_check(int call);
+int sandbox_open_need(int oflags);
+struct vnode *sandbox_start(struct lookup *resolve, struct fproc *rfp);
+struct vnode *sandbox_start_at(struct lookup *resolve, struct fproc *rfp,
+	struct vnode *atdir);
+void sandbox_dup(struct sandbox *sb);
+void sandbox_free(struct fproc *rfp);
+
 /* sdev.c */
 int sdev_socket(int domain, int type, int protocol, dev_t *dev, int pair);
 int sdev_bind(dev_t dev, vir_bytes addr, unsigned int addr_len,

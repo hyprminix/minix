@@ -1,0 +1,127 @@
+.TH SANDBOX_ENTER 2 "December 29, 2026"
+.SH NAME
+sandbox_enter \- give up access to files and other processes, for good
+.SH SYNOPSIS
+.nf
+.ft B
+#include <minix/sandbox.h>
+
+int sandbox_enter(const struct sandbox_rule *\fIrules\fP, size_t \fInrules\fP, int \fIflags\fP);
+.ft R
+.fi
+.SH DESCRIPTION
+.B Sandbox_enter
+limits what the calling process can do, before it handles data that it does
+not trust.  The limits hold for all threads of the process, and cannot be
+changed or removed afterwards.  No special rights are needed.
+.PP
+File descriptors that are open stay open and can be used as before, and
+descriptors can still be received over a socket.
+.SS Files
+The process can only open the files for which there is a rule:
+.PP
+.nf
+struct sandbox_rule {
+	const char	*path;
+	int		 access;
+};
+.fi
+.PP
+The
+.I path
+is absolute.  If it is a directory, the rule is for all in it.  If there are
+several rules for a file, the one with the longest path counts.
+There can be at most SANDBOX_MAX_RULES (64) rules.
+.I Access
+is one or more of:
+.TP 20
+.B SANDBOX_READ
+Read files and list directories.
+.TP
+.B SANDBOX_WRITE
+Write, create, rename and remove files.
+.TP
+.B SANDBOX_CREATE
+Create files with
+.BR open (2)
+and both O_CREAT and O_EXCL, and remove files, but not open files that exist.
+This is for shared memory and temporary files in a directory that other
+programs use as well.
+.TP
+.B SANDBOX_OPTIONAL
+Ignore the rule if the file does not exist.  A rule with SANDBOX_WRITE for a
+file in a directory that exists never fails for this reason.
+.PP
+The usual permissions of files apply as well.  Paths are compared after ".."
+has been removed from them.  A symbolic link is followed only if there is a
+rule for what it refers to, or if it stays within the directory of its rule.
+For the directories above that of a rule only
+.BR stat (2),
+.BR lstat (2),
+.BR access (2)
+and
+.BR readlink (2)
+work.
+.PP
+Relative paths work only in calls such as
+.BR openat (2)
+with a descriptor of a directory, and only for reading.  They do not lead out
+of that directory.
+.SS Other calls
+The process cannot start programs or make new processes, send signals to
+others, change its user or its directory, mount file systems, make device
+files, change the owner of files, or connect to local sockets by their name.
+It can make threads and pipes, map memory, and use the sockets that it has.
+Of the
+.BR ioctl (2)
+calls for devices, only those that just return data work.  No core file is
+made if it crashes.
+.PP
+The kernel lets the process send messages to VFS, PM and VM only.
+.PP
+.I Flags
+is 0 or the sum of:
+.TP 20
+.B SANDBOX_INET
+Make sockets, and bind and connect them to network addresses.
+.TP
+.B SANDBOX_SYSCTL
+Use
+.BR sysctl (3).
+Functions such as
+.BR uname (3),
+.BR gethostname (3)
+and
+.BR sysconf (3)
+need it for some of their values.
+.SH "RETURN VALUE"
+.B Sandbox_enter
+returns 0 upon success.  Otherwise it returns \-1, sets
+.IR errno ,
+and the process has no limits: a program must not go on in that case.
+.SH ERRORS
+.TP 15
+.B EINVAL
+There are too many rules, a path is not absolute, or
+.I access
+or
+.I flags
+has an unknown value.
+.TP
+.B ENOENT
+A file does not exist, and its rule does not have SANDBOX_OPTIONAL.
+.TP
+.B EPERM
+The process is in a sandbox already, or it is a system service.
+.PP
+Afterwards, calls fail with ENOENT if there is no rule for a file, with EACCES
+if its rule does not allow the access, and with EPERM if the call is not
+allowed at all.
+.SH NOTES
+Programs use /dev/urandom for random numbers, and /dev/shm for
+.BR shm_open (3):
+most need rules for these, and for the directories of libraries that they
+load later.
+.SH "SEE ALSO"
+.BR chroot (2),
+.BR open (2).

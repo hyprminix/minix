@@ -34,6 +34,21 @@ endpoint_t endpoint;				/* caller endpoint */
 }
 
 /*===========================================================================*
+ *				caller_is_service			     *
+ *===========================================================================*/
+static int caller_is_service(endpoint)
+endpoint_t endpoint;				/* caller endpoint */
+{
+  struct rproc *rp;
+
+  for (rp = BEG_RPROC_ADDR; rp < END_RPROC_ADDR; rp++) {
+	if ((rp->r_flags & RS_IN_USE) && rp->r_pub->endpoint == endpoint)
+		return !!(rp->r_priv.s_flags & SYS_PROC);
+  }
+  return FALSE;
+}
+
+/*===========================================================================*
  *				caller_can_control			     *
  *===========================================================================*/
 static int caller_can_control(endpoint, target_rp)
@@ -87,8 +102,12 @@ struct rproc *rp;
   struct rprocpub *rpub;
   int call_allowed;
 
-  /* Caller should be either root or have control privileges. */
+  /* Caller should be either root or have control privileges.  A system service
+   * that runs as root is not an administrator: all it may do is ask for
+   * information (call 0), unless it has control.
+   */
   call_allowed = caller_is_root(caller);
+  if(call != 0 && caller_is_service(caller)) call_allowed = FALSE;
   if(rp) {
       call_allowed |= caller_can_control(caller, rp);
   }
@@ -2280,7 +2299,12 @@ struct priv *privp;
 		p = rrp->r_ipc_list;
 
 		while ((p = get_next_name(p, name, rrpub->label)) != NULL) {
-			if (!strcmp(proc_name, name)) {
+			/* User processes, for which init stands, are listed as
+			 * USER rather than by name.
+			 */
+			if (!strcmp(proc_name, name) ||
+			    (!(privp->s_flags & SYS_PROC) &&
+			    !strcmp(name, "USER"))) {
 #if PRIV_DEBUG
 				printf("  RS: add_backward_ipc: setting sendto"
 					" bit for %d...\n",

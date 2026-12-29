@@ -1,3 +1,35 @@
+20261229:
+	MINIX 4.0.8: OS_RELEASE is 4.0.8 and OS_REV 400000800.  mpkg uses the
+	4.0.8 repository from now on; its WPE WebKit needs sandbox_enter(2)
+	and does not work on older releases.
+
+20261229:
+	New call sandbox_enter(2): a process gives up all files but those that
+	it lists, and nearly all calls that affect other processes, for good.
+	Update the kernel, PM, VFS and libc together.  Programs that use it do
+	not work on older systems.
+
+20261228:
+	System services have fewer rights, see the comments at the top of
+	/etc/system.conf.  Most now have a list of the services they may talk
+	to, and fewer of them run as root or can use the kernel calls VIRCOPY
+	and PHYSCOPY.  In addition:
+	- the new kernel call CLIENTCOPY copies only from and to a process
+	  that waits for a reply of the caller; ds, ipc and readclock.drv use
+	  it instead of VIRCOPY;
+	- a service that runs as root can no longer start, stop or change
+	  services: it needs "control" for that;
+	- of PRIVCTL, all but adding I/O ports, interrupts and memory to a
+	  service is for RS only, and RAM cannot be added;
+	- with KILL a service can only signal user processes;
+	- the PCI driver gives a device only to a service that has it in its
+	  configuration, and only that one may change the device's registers;
+	- VM_REMAP maps only the caller's own memory, in user processes.
+	The rights of readclock.drv moved to /etc/system.conf.d.  Update the
+	boot image, the services and minix-service(8) together, and also
+	/etc/system.conf and /etc/system.conf.d: with the old files all works,
+	but the services keep their old rights.
+
 20261228:
 	MINIX 4.0.7: OS_RELEASE is 4.0.7 and OS_REV 400000700.  mpkg uses the
 	4.0.7 repository from now on; its programs are position independent

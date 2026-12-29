@@ -179,13 +179,13 @@ dec_to_bcd(int n)
 static int
 fetch_t(endpoint_t who_e, vir_bytes rtcdev_tm, struct tm *t)
 {
-	return sys_datacopy(who_e, rtcdev_tm, SELF, (vir_bytes) t,
+	return sys_clientcopy(who_e, rtcdev_tm, SELF, (vir_bytes) t,
 	    sizeof(struct tm));
 }
 
 static int
 store_t(endpoint_t who_e, vir_bytes rtcdev_tm, struct tm *t)
 {
-	return sys_datacopy(SELF, (vir_bytes) t, who_e, rtcdev_tm,
+	return sys_clientcopy(SELF, (vir_bytes) t, who_e, rtcdev_tm,
 	    sizeof(struct tm));
 }

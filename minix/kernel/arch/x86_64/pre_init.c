@@ -184,6 +184,9 @@ void get_parameters(u32_t ebx, kinfo_t *cbi)
 		add_memmap(cbi, 0x100000, mbi->mi_mem_upper*1024);
 	}
 
+	/* Remember what is RAM, before cutting pieces out of the free memory. */
+	memcpy(cbi->rammap, cbi->memmap, sizeof(cbi->rammap));
+
 	/* Sanity check: the kernel nor any of the modules may overlap
 	 * with each other. Pretend the kernel is an extra module for a
 	 * second.

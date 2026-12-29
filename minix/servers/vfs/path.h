@@ -8,6 +8,8 @@ struct lookup {
   tll_access_t l_vnode_lock;	/* Lock to obtain on vnode */
   struct vmnt **l_vmp;		/* vmnt object that was locked */
   struct vnode **l_vnode;	/* vnode object that was locked */
+  struct vnode *l_root;		/* process in a sandbox: the lookup does not
+				 * leave this directory (see sandbox.c) */
 };
 
 #endif

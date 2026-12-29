@@ -86,8 +86,11 @@
 ./usr/tests/minix-posix/mod                             minix-tests     pic
 ./usr/tests/minix-posix/tlsmod                          minix-tests     pic
 ./usr/tests/minix-posix/rmibtest                        minix-tests
+./usr/tests/minix-posix/rightstest                        minix-tests
 ./usr/tests/minix-posix/rmibtest/rmibtest               minix-tests
+./usr/tests/minix-posix/rightstest/rightstest               minix-tests
 ./usr/tests/minix-posix/rmibtest/rmibtest.conf          minix-tests
+./usr/tests/minix-posix/rightstest/rightstest.conf          minix-tests
 ./usr/tests/minix-posix/run                             minix-tests
 ./usr/tests/minix-posix/t10a                            minix-tests
 ./usr/tests/minix-posix/t11a                            minix-tests
@@ -236,12 +239,14 @@
 ./usr/tests/minix-posix/test124                         minix-tests
 ./usr/tests/minix-posix/test125                         minix-tests
 ./usr/tests/minix-posix/test126                         minix-tests
+./usr/tests/minix-posix/test127                         minix-tests
 ./usr/tests/minix-posix/testinterp                      minix-tests
 ./usr/tests/minix-posix/testisofs                       minix-tests
 ./usr/tests/minix-posix/testkyua                        minix-tests
 ./usr/tests/minix-posix/testmfs                         minix-tests
 ./usr/tests/minix-posix/testrelpol                      minix-tests
 ./usr/tests/minix-posix/testrmib                        minix-tests
+./usr/tests/minix-posix/testrights                        minix-tests
 ./usr/tests/minix-posix/testsh1                         minix-tests
 ./usr/tests/minix-posix/testsh2                         minix-tests
 ./usr/tests/minix-posix/testtls                         minix-tests

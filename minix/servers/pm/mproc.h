@@ -99,6 +99,8 @@ EXTERN struct mproc {
   endpoint_t mp_forker;		/* fork child: the slot to answer */
   message mp_lwp_msg;		/* a thread in exec: its call to PM */
 
+  int mp_sandbox;		/* on the leader: sandbox_enter(2) was called */
+
   int mp_magic;			/* sanity check, MP_MAGIC */
 } mproc[NR_PROCS];
 

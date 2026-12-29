@@ -31,6 +31,17 @@ do_ioctl(void)
 		return(err_code);
 	vp = f->filp_vno;		/* get vnode pointer */
 
+	/*
+	 * In a sandbox, devices only give information: no typing on the
+	 * terminal of the user (TIOCSTI), for example.
+	 */
+	if (fp->fp_sandbox != NULL &&
+	    (S_ISBLK(vp->v_mode) || S_ISCHR(vp->v_mode)) &&
+	    (!_MINIX_IOCTL_IOR(request) || _MINIX_IOCTL_IOW(request))) {
+		unlock_filp(f);
+		return EPERM;
+	}
+
 	switch (vp->v_mode & S_IFMT) {
 	case S_IFBLK:
 		f->filp_ioctl_fp = fp;

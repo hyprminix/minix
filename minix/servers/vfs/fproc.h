@@ -43,6 +43,8 @@ struct fproc_proc {
   mode_t fpp_umask;		/* mask set by umask system call */
 
   char fpp_name[PROC_NAME_LEN];	/* Last exec() */
+
+  struct sandbox *fpp_sandbox;	/* sandbox_enter(2): its limits, or NULL */
 };
 
 EXTERN struct fproc {
@@ -51,6 +53,9 @@ EXTERN struct fproc {
   endpoint_t fp_endpoint;	/* kernel endpoint number of this process */
   struct fproc *fp_grp;		/* the slot with the process's part */
   struct fproc_proc fp_p;	/* the process's part, if fp_grp is this */
+
+  int fp_sbneed;		/* in a sandbox: the access that the paths of
+				 * the current call need; 0 for no paths */
 
   int fp_blocked_on;		/* what is it blocked on */
   union ixfer_fp_u {		/* state per blocking type */
@@ -119,6 +124,7 @@ EXTERN struct fproc {
 #define fp_sgroups      fp_grp->fp_p.fpp_sgroups
 #define fp_umask        fp_grp->fp_p.fpp_umask
 #define fp_name         fp_grp->fp_p.fpp_name
+#define fp_sandbox      fp_grp->fp_p.fpp_sandbox
 #endif
 
 /* Is this slot a thread of a process (not its first)? */

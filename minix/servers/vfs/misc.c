@@ -694,6 +694,7 @@ void pm_fork(endpoint_t pproc, endpoint_t cproc, pid_t cpid)
    */
   cp->fp_grp = cp;
   cp->fp_p = grp->fp_p;
+  sandbox_dup(cp->fp_sandbox);
 
   /* Another thread may have ended the parent process while we waited (PM
    * ends its threads, the forking one included, first).  Its descriptors
@@ -797,6 +798,9 @@ static void free_proc(int flags)
   /* Release root and working directories. */
   if (fp->fp_rd) { put_vnode(fp->fp_rd); fp->fp_rd = NULL; }
   if (fp->fp_wd) { put_vnode(fp->fp_wd); fp->fp_wd = NULL; }
+
+  /* Without a root directory, no path can be looked up any more. */
+  sandbox_free(fp);
 
   /* The rest of these actions is only done when processes actually exit. */
   if (!(flags & FP_EXITING)) return;

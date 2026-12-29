@@ -75,8 +75,9 @@
 #define PM_LWP_GETNAME		(PM_BASE + 62)
 #define PM_SIGTIMEDWAIT		(PM_BASE + 63)
 #define PM_SIGALTSTACK		(PM_BASE + 64)
+#define PM_SANDBOX		(PM_BASE + 65)
 
-#define NR_PM_CALLS		65	/* highest number from base plus one */
+#define NR_PM_CALLS		66	/* highest number from base plus one */
 
 /*===========================================================================*
  *				Calls to VFS				     *
@@ -159,7 +160,8 @@
 #define VFS_GETSOCKNAME		(VFS_BASE + 61)
 #define VFS_GETPEERNAME		(VFS_BASE + 62)
 #define VFS_SHUTDOWN		(VFS_BASE + 63)
+#define VFS_SANDBOX		(VFS_BASE + 64)
 
-#define NR_VFS_CALLS		64	/* highest number from base plus one */
+#define NR_VFS_CALLS		65	/* highest number from base plus one */
 
 #endif /* !_MINIX_CALLNR_H */

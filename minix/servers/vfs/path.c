@@ -260,6 +260,25 @@ rel_start(struct fproc *rfp)
 }
 
 /*===========================================================================*
+ *				path_start				     *
+ *===========================================================================*/
+static struct vnode *
+path_start(struct lookup *resolve, struct fproc *rfp)
+{
+/* Where the path of a call of process 'rfp' starts.  For a process in a
+ * sandbox that may change the path, or fail, with the reason in 'err_code'.
+ */
+  if (resolve->l_path[0] == '/') {
+	if (rfp->fp_sandbox != NULL) return sandbox_start(resolve, rfp);
+	return rfp->fp_rd;
+  }
+  if (rfp->fp_sandbox != NULL)
+	return sandbox_start_at(resolve, rfp,
+	    (self != NULL && rfp == fp) ? job_atdir : NULL);
+  return rel_start(rfp);
+}
+
+/*===========================================================================*
  *				eat_path				     *
  *===========================================================================*/
 struct vnode *
@@ -268,7 +287,7 @@ eat_path(struct lookup *resolve, struct fproc *rfp)
 /* Resolve path to a vnode. advance does the actual work. */
   struct vnode *start_dir;
 
-  start_dir = (resolve->l_path[0] == '/' ? rfp->fp_rd : rel_start(rfp));
+  if ((start_dir = path_start(resolve, rfp)) == NULL) return(NULL);
   return advance(start_dir, resolve, rfp);
 }
 
@@ -317,20 +336,18 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 	 * accordingly. Use loop_start in case we're looping: relative symlinks
 	 * are relative to the directory they are in.
 	 */
-	if (resolve->l_path[0] == '/')
-		start_dir = rfp->fp_rd;
-	else if (loop_start != NULL)
-		start_dir = loop_start;
-	else
-		start_dir = rel_start(rfp);
-
-	len = strlen(resolve->l_path);
-
 	/* If path is empty, return ENOENT. */
-	if (len == 0)	{
+	if (resolve->l_path[0] == '\0') {
 		err_code = ENOENT;
 		break;
 	}
+
+	if (resolve->l_path[0] != '/' && loop_start != NULL)
+		start_dir = loop_start;	/* within the same l_root, if any */
+	else if ((start_dir = path_start(resolve, rfp)) == NULL)
+		break;
+
+	len = strlen(resolve->l_path);
 
 #if !DO_POSIX_PATHNAME_RES
 	/* Remove trailing slashes */
@@ -416,6 +433,7 @@ last_dir(struct lookup *resolve, struct fproc *rfp)
 		    resolve->l_flags|PATH_RET_SYMLINK, &sym_vmp, &sym_vp_l);
 	symlink.l_vmnt_lock = VMNT_READ;
 	symlink.l_vnode_lock = VNODE_READ;
+	symlink.l_root = resolve->l_root;
 	sym_vp = advance(res_vp, &symlink, rfp);
 
 	if (sym_vp == NULL) break;
@@ -510,7 +528,7 @@ lookup(struct vnode *start_node, struct lookup *resolve, node_details_t *result_
   ino_t dir_ino, root_ino;
   uid_t uid;
   gid_t gid;
-  struct vnode *dir_vp;
+  struct vnode *dir_vp, *root_vp;
   struct vmnt *vmp, *vmpres;
   struct lookup_res res;
   tll_access_t mnt_lock_type;
@@ -537,10 +555,21 @@ lookup(struct vnode *start_node, struct lookup *resolve, node_details_t *result_
 
   if (vmpres == NULL) return(EIO);	/* mountpoint vanished? */
 
+  /* The lookup does not go up from this directory: the root directory, or in
+   * a sandbox, what sandbox.c says.  If it says nothing: a caller looks up
+   * a name in a directory that it has already.
+   */
+  if (rfp->fp_sandbox == NULL)
+	root_vp = rfp->fp_rd;
+  else if (resolve->l_root != NULL)
+	root_vp = resolve->l_root;
+  else
+	root_vp = start_node;
+
   /* Is the process' root directory on the same partition?,
    * if so, set the chroot directory too. */
-  if (rfp->fp_rd->v_dev == start_node->v_dev)
-	root_ino = rfp->fp_rd->v_inode_nr;
+  if (root_vp->v_dev == start_node->v_dev)
+	root_ino = root_vp->v_inode_nr;
   else
 	root_ino = 0;
 
@@ -592,7 +621,16 @@ lookup(struct vnode *start_node, struct lookup *resolve, node_details_t *result_
 
 	/* Symlink encountered with absolute path */
 	if (r == ESYMLINK) {
-		dir_vp = rfp->fp_rd;
+		if (rfp->fp_sandbox != NULL) {
+			dir_vp = sandbox_start(resolve, rfp);
+			if (dir_vp == NULL) {
+				if (vmpres) unlock_vmnt(vmpres);
+				*(resolve->l_vmp) = NULL;
+				return(err_code);
+			}
+			root_vp = resolve->l_root;
+		} else
+			dir_vp = rfp->fp_rd;
 		vmp = NULL;
 	} else if (r == EENTERMOUNT) {
 		/* Entering a new partition */
@@ -644,8 +682,8 @@ lookup(struct vnode *start_node, struct lookup *resolve, node_details_t *result_
 
 	/* Is the process' root directory on the same partition?,
 	 * if so, set the chroot directory too. */
-	if (dir_vp->v_dev == rfp->fp_rd->v_dev)
-		root_ino = rfp->fp_rd->v_inode_nr;
+	if (dir_vp->v_dev == root_vp->v_dev)
+		root_ino = root_vp->v_inode_nr;
 	else
 		root_ino = 0;
 
@@ -703,6 +741,7 @@ lookup_init(struct lookup *resolve, char *path, int flags, struct vmnt **vmp, st
   resolve->l_vnode = vp;
   resolve->l_vmnt_lock = TLL_NONE;
   resolve->l_vnode_lock = TLL_NONE;
+  resolve->l_root = NULL;
   *vmp = NULL;	/* Initialize lookup result to NULL */
   *vp = NULL;
 }

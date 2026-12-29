@@ -87,6 +87,8 @@ main(void)
 		result = SUSPEND;		/* don't reply */
 	} else if (call_nr == PROC_EVENT_REPLY) {
 		result = do_proc_event_reply();
+	} else if (lwp_leader(mp)->mp_sandbox && sandbox_refuses(call_nr)) {
+		result = EPERM;
 	} else if (mp->mp_flags & LWP) {
 		/* A thread of a process (Phase 13): few calls so far. */
 		result = IS_PM_CALL(call_nr) ? lwp_call(call_nr) : ENOSYS;

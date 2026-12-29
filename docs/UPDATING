@@ -1,3 +1,9 @@
+20261229:
+	New call sandbox_enter(2): a process gives up all files but those that
+	it lists, and nearly all calls that affect other processes, for good.
+	Update the kernel, PM, VFS and libc together.  Programs that use it do
+	not work on older systems.
+
 20261228:
 	System services have fewer rights, see the comments at the top of
 	/etc/system.conf.  Most now have a list of the services they may talk

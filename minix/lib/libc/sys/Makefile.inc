@@ -46,6 +46,8 @@ SRCS+= sched_lwp.c sched.c
 SRCS+= at.c
 # clock_nanosleep(2) on nanosleep(); sigaltstack(2) in PM (Phase 14).
 SRCS+= clock_nanosleep.c sigaltstack.c
+# sandbox_enter(2), in VFS and PM.
+SRCS+= sandbox_enter.c
 	
 
 # C11 <uchar.h> char32_t conversions (wchar_t is Unicode in C/UTF-8).

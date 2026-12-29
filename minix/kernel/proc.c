@@ -608,6 +608,11 @@ static int do_sync_ipc(struct proc * caller_ptr, /* who made the call */
 #endif
 			return(ECALLDENIED);	/* call denied by ipc mask */
 		}
+		if ((caller_ptr->p_misc_flags & MF_SANDBOX) &&
+		    src_dst_p != PM_PROC_NR && src_dst_p != VFS_PROC_NR &&
+		    src_dst_p != VM_PROC_NR && !(src_dst_p == MIB_PROC_NR &&
+		    (caller_ptr->p_misc_flags & MF_SANDBOX_MIB)))
+			return(ECALLDENIED);
 	}
   }
 

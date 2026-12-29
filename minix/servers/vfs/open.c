@@ -49,6 +49,9 @@ int do_open(void)
   if (copy_path(fullpath, sizeof(fullpath)) != OK)
 	return(err_code);
 
+  if (fp->fp_sandbox != NULL)
+	fp->fp_sbneed = sandbox_open_need(open_flags);
+
   return common_open(fullpath, open_flags, 0 /*omode*/, FALSE /*for_exec*/);
 }
 
@@ -73,6 +76,9 @@ int do_creat(void)
 
   if (fetch_name(vname, vname_length, fullpath) != OK)
 	return(err_code);
+
+  if (fp->fp_sandbox != NULL)
+	fp->fp_sbneed = sandbox_open_need(open_flags);
 
   return common_open(fullpath, open_flags, create_mode, FALSE /*for_exec*/);
 }

@@ -75,5 +75,6 @@ int (* const call_vec[NR_PM_CALLS])(void) = {
 	CALL(PM_LWP_SETNAME)	= do_lwp_setname,	/* _lwp_setname(2) */
 	CALL(PM_LWP_GETNAME)	= do_lwp_getname,	/* _lwp_getname(2) */
 	CALL(PM_SIGTIMEDWAIT)	= do_sigtimedwait,	/* sigtimedwait(2) */
-	CALL(PM_SIGALTSTACK)	= do_sigaltstack	/* sigaltstack(2) */
+	CALL(PM_SIGALTSTACK)	= do_sigaltstack,	/* sigaltstack(2) */
+	CALL(PM_SANDBOX)	= do_sandbox		/* sandbox_enter(2) */
 };

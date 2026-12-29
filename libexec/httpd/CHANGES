@@ -1,4 +1,139 @@
-$eterna: CHANGES,v 1.78 2011/11/18 01:25:11 mrg Exp $
+$NetBSD: CHANGES,v 1.59 2026/11/22 23:01:56 mrg Exp $
+
+changes in bozohttpd 20260508:
+	o  fix a memory leak and potential double free.  from shm.
+
+changes in bozohttpd 20260503:
+	o  fix the default minimum TLS version to 1.1 from 1.3.  the
+	   manual already said 1.1 was the default.  fixes PR#58878.
+	o  log the correct port with TLS connections.  fixes PR#59644.
+	o  fix use-after-free, double-free, and bounds checking problems.
+	   from shm.
+	o  better lint support.
+	o  several updates for the manual.  from lukem.
+
+changes in bozohttpd 20240428:
+	o  make directory listings mobile friendly. from D. Bohdan.
+
+changes in bozohttpd 20240226:
+	o  use "viewport" tag for directory listings, making mobile look
+	   significantly better.  from <dbohdan@sdf.org> in PR#57962.
+
+changes in bozohttpd 20240126:
+	o  add some more default mime types.
+	o  fix memory leaks.  from shm.
+	o  fix reading 2 bytes beyond '%', possibly not mapped.  from shm.
+	o  support openssl 3.  from christos.
+	o  add -q option to not log.  from martin.
+	o  fix default return value of bozo_set_defaults(), PR#54785.
+
+changes in bozohttpd 20220104:
+	o  remove obsolete .bzdirect handling.
+
+changes in bozohttpd 20210824:
+	o  new "-m tlsversion" option to set the minimum TLS version
+	   available.  partially from <sunil@nimmagadda.net>.
+	o  extend the list of available ciphers to include most of the
+	   openssl "HIGH" with some additional disables.  retain the current
+	   list of bad options.  should deal with PR#51278.
+
+changes in bozohttpd 20210504:
+	o  don't assume host BUFSIZ is sufficient.  small BUFSIZ leads to
+	   always happens errors in the testsuite.  switch all these buffers
+	   to be 4KiB sized.  reported by embr <git@liclac.eu>
+
+changes in bozohttpd 20210403:
+	o  fix a denial of service attack against initial request contents,
+           now bounded at 16KiB.  reported by Justin Parrott in PR#56085
+
+changes in bozohttpd 20210227:
+	o  new support for content types: .tar.bz2, .tar.xz, .tar.lz,
+	   .tar.zst, .tbz2, .txz, .tlz, .zipx, .xz, .zst, .sz, .lz, .lzma,
+	   .lzo, .7z, .lzo, .cab, .dmg, .jar, and .rar.  should fix
+	   netbsd PR#56026:
+	   MIME type of .tar.xz file on ny{cdn,ftp}.NetBSD.org is invalid
+
+changes in bozohttpd 20210211:
+	o  fix various NULL derefs from malformed headers.  mostly from
+	   <emily@ingalls.rocks>.
+	o  fix memory leaks in library interface: add bozo_cleanup().
+
+changes in bozohttpd 20201014:
+	o  also set -D_GNU_SOURCE in Makefile.boot.  from
+	   hadrien.lacour@posteo.net.
+	o  fix array size botch (assertion, not exploitable.)  from
+	   martin@netbsd.org.
+	o  also match %2F as well as %2f.  from leah@vuxu.org.
+	o  many manual and help fixes.  clean ups for higher lint levels,
+	   consistency/style clean ups.  various option fixes including made
+	   -f imply -b.  from <henrik@gulbra.net> for freebsd.
+
+changes in bozohttpd 20200912:
+	o  add .m4a and .m4v file extensions.
+
+changes in bozohttpd 20200820:
+	o  make this work on sun2 by reducing mmap window there.
+	o  fix SSL shutdown sequence.  from spz@netbsd.org.
+	o  add readme support to directory indexing.  from jmcneill@netbsd.org
+	o  add blocklist(8) support.  from jruoho@netbsd.org.
+
+changes in bozohttpd 20190228:
+	o  extend timeout facility to ssl and stop servers hanging forever
+	   if the client never sends anything.  reported by Steffen in netbsd
+	   PR#50655.
+	o  don't display special files in the directory index.  they aren't
+	   served, but links to them are generated.
+	o  fix CGI '+' parameter handling, some error checking, and a double
+	   free.  from rajeev_v_pillai@yahoo.com
+	o  more directory indexing clean up.  from rajeev_v_pillai@yahoo.com
+
+changes in bozohttpd 20181215:
+	o  fix .htpasswd bypass for authenticated users.  reported by JP,
+	   from leot@netbsd.org
+	o  avoid possible null dereference when receiving a big request that
+	   timeout.  reported by maya@netbsd.org, from leot@netbsd.org
+	o  fix handling of -T option, from leot@netbsd.org
+	o  cleanups and portability improvements, from maya@netbsd.org
+	o  change directory indexing to use html tables, from
+	   rajeev_v_pillai@yahoo.com
+
+changes in bozohttpd 20181125:
+	o  fixes for option parsing introduced in bozohttpd 20181123
+
+changes in bozohttpd 20181121:
+	o  add url remap support via .bzremap file, from martin@netbsd.org
+	o  handle redirections for any protocol, not just http:
+	o  fix a denial of service attack against header contents, which
+	   is now bounded at 16KiB.  reported by JP
+	o  reduce default timeouts, and add expand timeouts to handle the
+	   initial line, each header, and the total time spent
+	o  add -T option to expose new timeout settings
+	o  minor RFC fixes related to timeout handling
+	o  fix special file (.htpasswd, .bz*) bypass.  reported by JP
+
+changes in bozohttpd 20170201:
+	o  fix an infinite loop in cgi processing
+	o  fixes and clean up for the testsuite
+	o  no longer sends encoding header for compressed formats
+
+changes in bozohttpd 20160517:
+	o  add a bozo_get_version() function which returns the version number
+
+changes in bozohttpd 20160415:
+	o  add search-word support for CGI
+	o  fix a security issue in CGI suffix handler support which would
+	   allow remote code execution, from shm@netbsd.org
+	o  -C option supports now CGI scripts only
+
+changes in bozohttpd 20151028:
+	o  add CGI support for ~user translation (-E switch)
+	o  add redirects to ~user translation
+	o  fix bugs around ~user translation
+	o  add schema detection for absolute redirects
+	o  fixed few memory leaks
+	o  bunch of minor tweaks
+	o  removed -r support
+	o  smarter redirects 
 
 changes in bozohttpd 20150320:
 	o  fix redirection handling
@@ -59,7 +194,7 @@ changes in bozohttpd 20100617:
 
 changes in bozohttpd 20100509:
 	o  major rework and clean up of internal interfaces.  move the main
-	   program into main.c, the remaining parts are useable as library.
+	   program into main.c, the remaining parts are useable as library
 	   add bindings for lua.  by Alistair G. Crooks <agc@netbsd.org>
 	o  fix http://bugs.debian.org/cgi-bin/bugreport.cgi?bug=566325
 
@@ -177,7 +312,7 @@ changes in bozohttpd 20030409:
 
 changes in bozohttpd 20030313:
 	o  deprecate -r flag; make this the default and silently ignore -r now
-	o  add support for file extentions to call CGI programs (from lukem)
+	o  add support for file extensions to call CGI programs (from lukem)
 	o  add dynamic support to add new content map entries, allowing both
 	   new file types and non /cgi-bin CGI programs to be run with the
 	   new -C "suffix cgihandler" and -M "suffix type encoding encoding11"
@@ -255,7 +390,7 @@ changes in bozohttpd 5.07 (20010610):
 	- add many new content-types, now support most common ones
 
 changes in bozohttpd 5.06 (20000825):
-	- add IPv6 suppor from itojun@iijlab.net
+	- add IPv6 support from itojun@iijlab.net
 	- man page fixes from jlam@netbsd.org
 
 changes in bozohttpd 5.05 (20000815):
@@ -268,7 +403,7 @@ changes in bozohttpd 5.03 (20000427):
 	- fix a bug with chdir() 
 
 changes in bozohttpd 5.02 (20000426):
-	- .pac spport from simonb
+	- .pac support from simonb
 
 changes in bozohttpd 5.01 (20000421):
 	- .swf support 

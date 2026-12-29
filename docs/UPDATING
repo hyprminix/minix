@@ -1,4 +1,9 @@
 20261229:
+	MINIX 4.0.8: OS_RELEASE is 4.0.8 and OS_REV 400000800.  mpkg uses the
+	4.0.8 repository from now on; its WPE WebKit needs sandbox_enter(2)
+	and does not work on older releases.
+
+20261229:
 	New call sandbox_enter(2): a process gives up all files but those that
 	it lists, and nearly all calls that affect other processes, for good.
 	Update the kernel, PM, VFS and libc together.  Programs that use it do

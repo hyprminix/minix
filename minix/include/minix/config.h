@@ -3,8 +3,8 @@
 
 /* Minix release and version numbers. */
 #define OS_NAME "Minix"
-#define OS_RELEASE "4.0.7"	/* M.m.p */
-#define OS_REV 400000700	/* see NetBSD sys/param.h: Mmm00pp00 */
+#define OS_RELEASE "4.0.8"	/* M.m.p */
+#define OS_REV 400000800	/* see NetBSD sys/param.h: Mmm00pp00 */
 #define OS_CONFIG "GENERIC"
 #define OS_VERSION OS_NAME " " OS_RELEASE " (" OS_CONFIG ")"
 

@@ -1,9 +1,6 @@
 # MINIX-specific servers/drivers options
 .include <bsd.own.mk>
 
-# RS expects a new instance of a service at the addresses of the old one.
-MKPIE:=		no
-
 # LSC: Our minimal c library has no putchar, which is called by the builtin
 #      functions of the compiler, so prevent using them.
 

@@ -1,4 +1,13 @@
 20261229:
+	amd64: system services are position independent and get random
+	addresses, like other programs since 4.0.7.  make does not notice
+	that the compiler flags changed (minix.service.mk): build the
+	services in an empty object directory.  Update the kernel and all
+	boot modules together: RS asks VM for the addresses of a service.
+	Services that were built before keep working, at a fixed address.
+	The boot option no_aslr=1 turns the random addresses off.
+
+20261229:
 	amd64: on CPUs with SMEP and SMAP the kernel can no longer run code in,
 	or by mistake access, the memory of processes.  The boot option
 	no_smap=1 turns this off.  QEMU offers them with -cpu host only.

@@ -4,6 +4,7 @@
  */
 
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <minix/cpufeature.h>
@@ -356,6 +357,13 @@ void arch_boot_proc(struct boot_image *ip, struct proc *rp)
 		execi.allocmem_prealloc_cleared = libexec_pg_alloc;
 		execi.allocmem_ondemand = libexec_pg_alloc;
 		execi.clearproc = NULL;
+
+		/* VM goes somewhere in the range for services. */
+		execi.pie_base = LIBEXEC_SERVICE_BASE;
+		if (env_get("no_aslr") == NULL || atoi(env_get("no_aslr")) == 0)
+			execi.pie_base += (random_value() * I386_PAGE_SIZE) &
+				(LIBEXEC_SERVICE_RANGE - 1);
+		execi.load_offset = libexec_pie_offset(&execi);
 
 		/* parse VM ELF binary and alloc/map it into bootstrap pagetable */
 		if(libexec_load_elf(&execi) != OK)

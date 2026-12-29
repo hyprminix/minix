@@ -74,7 +74,24 @@ int libexec_check_elf(struct exec_info *execi);
 /* Address space randomization. */
 int libexec_random_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
 	vir_bytes *down);
+int libexec_service_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
+	vir_bytes stack_top, vir_bytes *down);
 vir_bytes libexec_pie_offset(struct exec_info *execi);
+
+#if defined(__x86_64__)
+/* Position-independent programs, and their heaps, go somewhere in a range that
+ * starts here.  That of services is below the middle of the address space: VM
+ * expects their mappings above it (VM_MMAPBASE), and has the direct map there
+ * itself (X86_64_VM_DMAP_BASE).
+ */
+#define LIBEXEC_PIE_BASE	((vir_bytes) 0x555555554000)
+#define LIBEXEC_PIE_RANGE	((vir_bytes) 1 << 44)		/* 16TB */
+#define LIBEXEC_SERVICE_BASE	((vir_bytes) 1 << 44)
+#define LIBEXEC_SERVICE_RANGE	((vir_bytes) 1 << 44)
+#else
+/* The address space is too small; there are no PIE programs in the system. */
+#define LIBEXEC_PIE_BASE	((vir_bytes) 0x00400000)
+#endif
 
 /* Default callbacks for kernel. */
 int libexec_copy_memcpy(struct exec_info *execi, off_t offset, vir_bytes vaddr, size_t len);

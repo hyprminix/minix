@@ -63,13 +63,19 @@ application gates pass.
   made, and tells VM where mappings start (`VMPPARAM_CLEAR`) and ld.elf_so
   where the program goes (`AT_MINIX_PIEBASE`).  A static program has no
   interpreter; `__relocate_self()` in `lib/csu` relocates it, so nothing
-  before that may use a relocated pointer.  Services are not position
-  independent (`minix.service.mk`): RS restarts and updates them with the
-  state of the old instance, which holds pointers.  `init` is an ordinary
-  program, loaded by VM.  `no_aslr=1` in the boot options turns it off.
+  before that may use a relocated pointer.  Services are like static
+  programs, but in a range of their own, `LIBEXEC_SERVICE_BASE`.  The kernel
+  loads VM, VM the other boot modules (`libexec_service_layout()`), and RS
+  the rest.  A new instance that replaces another one may get the state of
+  that one, which holds pointers: RS asks VM where the old instance is
+  (`VM_RS_MEM_GET_LAYOUT`), and puts the new one there.  A service that is
+  started anew gets new addresses.  The kernel itself is at a fixed address.
+  `panic()` in a service prints the addresses that its program file has, for
+  `addr2line`; messages of the kernel and VM have the real ones.
+  `no_aslr=1` in the boot options turns it all off.
   The heap follows the program: libc starts it at `_end`, or ld.elf_so sets
   `_brksize` if the program does not export that symbol.
-  test126 tests this.
+  test126 tests this, and testsvcaddr the services.
 * SMEP and SMAP: if the CPU has them, the kernel cannot execute user pages,
   nor read or write them other than on purpose.  A bug that makes it follow a
   pointer into a process is then a panic ("pagefault in kernel") and not a way

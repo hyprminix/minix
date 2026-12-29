@@ -413,15 +413,15 @@ static void exec_bootproc(struct vmproc *vmp, struct boot_image *ip)
 	minix_stack_fill(path, argc, argv, envc, envp, frame_size, frame, &vsp,
 		&psp);
 
-	/* Init is a program like all others, which can go anywhere. RS expects
-	 * to find services where it would load them itself.
+	/* Init is a program like all others. For services, RS asks for the
+	 * layout when it makes another instance (do_rs_memctl).
 	 */
-	if (ip->proc_nr == INIT_PROC_NR) {
-		execi->frame_len = frame_size;
-		if (libexec_random_layout(execi, frame, vsp, &down))
-			vsp -= down;
-		vmp->vm_mmap_top = execi->mmap_top;
-	}
+	execi->frame_len = frame_size;
+	if (ip->proc_nr == INIT_PROC_NR ?
+	    libexec_random_layout(execi, frame, vsp, &down) :
+	    libexec_service_layout(execi, frame, vsp, 0, &down))
+		vsp -= down;
+	vmp->vm_mmap_top = execi->mmap_top;
 	execi->load_offset = libexec_pie_offset(execi);
 
 	if (libexec_load_elf(execi) != OK)

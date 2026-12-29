@@ -212,6 +212,7 @@ int map_get_ref(struct vmproc *vmp, vir_bytes addr, u32_t *cnt);
 unsigned int physregions(struct vir_region *vr);
 
 void get_usage_info(struct vmproc *vmp, struct vm_usage_info *vui);
+int get_layout(struct vmproc *vmp, int part, vir_bytes *addr);
 void get_usage_info_kernel(struct vm_usage_info *vui);
 int get_region_info(struct vmproc *vmp, struct vm_region_info *vri, int
 	count, vir_bytes *nextp);

@@ -222,6 +222,13 @@ static int rs_memctl_make_vm_instance(struct vmproc *new_vm_vmp)
 	int verify;
 	struct vmproc *this_vm_vmp;
 
+#if defined(__x86_64__)
+	/* The page tables that are to be allocated below, for the entire
+	 * address space, would take all memory and more.
+	 */
+	return ENOSYS;
+#endif
+
 	this_vm_vmp = &vmproc[VM_PROC_NR];
 
 	pt_assert(&this_vm_vmp->vm_pt);
@@ -383,6 +390,15 @@ int do_rs_memctl(message *m_ptr)
 	case VM_RS_MEM_GET_PREALLOC_MAP:
 		r = rs_memctl_get_prealloc_map(vmp, (vir_bytes*) &m_ptr->VM_RS_CTL_ADDR, (size_t*) &m_ptr->VM_RS_CTL_LEN);
 		return r;
+	case VM_RS_MEM_GET_LAYOUT:
+	{
+		vir_bytes addr;
+
+		r = get_layout(vmp, m_ptr->VM_RS_CTL_LEN, &addr);
+		if (r == OK)
+			m_ptr->VM_RS_CTL_ADDR = (void *) addr;
+		return r;
+	}
 	default:
 		printf("do_rs_memctl: bad request %d\n", req);
 		return EINVAL;

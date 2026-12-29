@@ -1,4 +1,20 @@
 20261229:
+	amd64: on CPUs with SMEP and SMAP the kernel can no longer run code in,
+	or by mistake access, the memory of processes.  The boot option
+	no_smap=1 turns this off.  QEMU offers them with -cpu host only.
+
+20261229:
+	TCP and UDP sockets get random local port numbers, and the C library
+	and the network service take their random numbers for DNS queries,
+	ports and the like from the kernel, not from the time.  A TCP
+	connection from the same port as one that was closed less than two
+	minutes ago now works.  Update the network service and libc; the
+	kernel has to be 4.0.7 or later.
+	/usr/adm/random.dat and /usr/adm/tcpisn.dat, which everyone could
+	read, are now for root only: update /usr/etc/rc.  It replaces an old
+	tcpisn.dat at the next start.
+
+20261229:
 	MINIX 4.0.8: OS_RELEASE is 4.0.8 and OS_REV 400000800.  mpkg uses the
 	4.0.8 repository from now on; its WPE WebKit needs sandbox_enter(2)
 	and does not work on older releases.

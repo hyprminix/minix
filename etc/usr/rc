@@ -234,6 +234,8 @@ start)
     then
     	cat < $RANDOM_FILE >/dev/random
     	# overwrite $RANDOM_FILE. We don't want to use this data again
+    	# Up to 4.0.8 everyone could read the file.
+    	chmod 600 $RANDOM_FILE 2>/dev/null
     	dd if=/dev/random of=$RANDOM_FILE bs=1024 count=1 2> /dev/null
     else
 	# We couldn't find the old state to restart from, so use a binary
@@ -270,11 +272,18 @@ start)
     # the same, so as to make it unlikely that incoming packets for connections
     # from before the crash are accepted on connections after the crash.
     TCPISN_LEN=$(sysctl -n net.inet.tcp.isn_secret | awk '{print length/2}')
+    # Only root may know the seed.  Up to 4.0.8 everyone could read the file:
+    # make a new one then.
+    case $(ls -l $TCPISN_FILE 2>/dev/null) in
+    -rw-------*) ;;
+    *)	rm -f $TCPISN_FILE 2>/dev/null ;;
+    esac
     if [ ! -f $TCPISN_FILE ]; then
 	# If the /usr file system is read-only, we cannot create the file.  In
 	# that case, we draw a temporary secret from the random service.
 	if grep ' \/usr .*rw.*' /etc/mtab >/dev/null; then
-	    dd if=/dev/random of=$TCPISN_FILE bs=$TCPISN_LEN count=1 2>/dev/null
+	    (umask 077; dd if=/dev/random of=$TCPISN_FILE bs=$TCPISN_LEN \
+		count=1 2>/dev/null)
 	else
 	    TCPISN_FILE=/dev/random
 	fi
@@ -468,7 +477,9 @@ stop)
     	# Save random data, if /usr is mounted rw.
 	elif grep ' \/usr .*rw.*' /etc/mtab >/dev/null
 	then
-	  if dd if=/dev/random of=$RANDOM_FILE.new bs=1024 count=1 2>/dev/null
+	  if (umask 077; rm -f $RANDOM_FILE.new
+		dd if=/dev/random of=$RANDOM_FILE.new bs=1024 \
+		count=1 2>/dev/null)
     	  then
     		mv $RANDOM_FILE.new $RANDOM_FILE
 	  else

@@ -300,6 +300,17 @@ tcp_input(struct pbuf *p, struct netif *inp)
            of the list since we are not very likely to receive that
            many segments for connections in TIME-WAIT. */
         LWIP_DEBUGF(TCP_INPUT_DEBUG, ("tcp_input: packed for TIME_WAITing connection.\n"));
+
+        /* RFC 1122 4.2.2.13: a new connection may replace the old one, if its
+           sequence number is larger than the last one of the old connection.
+           Not if the application still uses the PCB, though. */
+        if ((flags & (TCP_SYN | TCP_ACK | TCP_RST | TCP_FIN)) == TCP_SYN &&
+            TCP_SEQ_GT(seqno, pcb->rcv_nxt) && pcb->callback_arg == NULL) {
+          tcp_abort(pcb);
+          pcb = NULL;
+          break;
+        }
+
 #ifdef LWIP_HOOK_TCP_INPACKET_PCB
         if (LWIP_HOOK_TCP_INPACKET_PCB(pcb, tcphdr, tcphdr_optlen, tcphdr_opt1len,
                                        tcphdr_opt2, p) == ERR_OK)

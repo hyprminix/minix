@@ -834,6 +834,7 @@ struct
 	{ "KILL",		SYS_KILL },
 	{ "UMAP",		SYS_UMAP },
 	{ "VIRCOPY",		SYS_VIRCOPY },
+	{ "CLIENTCOPY",		SYS_CLIENTCOPY },
 	{ "PHYSCOPY",		SYS_PHYSCOPY },
 	{ "UMAP_REMOTE",	SYS_UMAP_REMOTE },
 	{ "VUMAP",		SYS_VUMAP },
@@ -848,6 +849,8 @@ struct
 	{ "VMCTL",		SYS_VMCTL },
 	{ "MEMSET",		SYS_MEMSET },
 	{ "PADCONF",		SYS_PADCONF },
+	{ "SCHEDULE",		SYS_SCHEDULE },
+	{ "SCHEDCTL",		SYS_SCHEDCTL },
 	{ NULL,		0 }
 };
 
@@ -910,6 +913,12 @@ static void do_system(config_t *cpe, struct rs_start *rs_start)
 		} else {
 			SET_BIT(rs_start->rss_system,
 				system_tab[i].call_nr - KERNEL_CALL);
+			/* VIRCOPY can do all that CLIENTCOPY can.  Files from
+			 * before the latter existed have only VIRCOPY.
+			 */
+			if (system_tab[i].call_nr == SYS_VIRCOPY)
+				SET_BIT(rs_start->rss_system,
+				    SYS_CLIENTCOPY - KERNEL_CALL);
 		}
 		first = FALSE;
 	}

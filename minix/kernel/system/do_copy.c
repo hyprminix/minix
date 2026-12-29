@@ -1,5 +1,5 @@
 /* The kernel call implemented in this file:
- *   m_type:	SYS_VIRCOPY, SYS_PHYSCOPY
+ *   m_type:	SYS_VIRCOPY, SYS_PHYSCOPY, SYS_CLIENTCOPY
  *
  * The parameters for this kernel call are:
  *   m_lsys_krn_sys_copy.src_addr		source offset within segment
@@ -87,5 +87,42 @@ int do_copy(struct proc * caller, message * m_ptr)
 	return( virtual_copy_vmcheck(caller, &vir_addr[_SRC_],
 			  	&vir_addr[_DST_], bytes) );
   }
+}
+
+/*===========================================================================*
+ *				do_clientcopy				     *
+ *===========================================================================*/
+int do_clientcopy(struct proc * caller, message * m_ptr)
+{
+/* Handle sys_clientcopy(): copy data between the caller and a process that is
+ * waiting for the caller's reply.  Other than with sys_vircopy(), the caller
+ * cannot get at the memory of any other process.
+ */
+  endpoint_t ep[2];
+  struct proc *rp;
+  int i, p, nr_self = 0;
+
+  ep[0] = m_ptr->m_lsys_krn_sys_copy.src_endpt;
+  ep[1] = m_ptr->m_lsys_krn_sys_copy.dst_endpt;
+
+  for (i = 0; i < 2; i++) {
+	if (ep[i] == SELF || ep[i] == caller->p_endpoint) {
+		nr_self++;
+		continue;
+	}
+	if (!isokendpt(ep[i], &p) || iskerneln(p)) return(EINVAL);
+	rp = proc_addr(p);
+	if (!(rp->p_misc_flags & MF_REPLY_PEND) ||
+	    !RTS_ISSET(rp, RTS_RECEIVING) || RTS_ISSET(rp, RTS_SENDING) ||
+	    rp->p_getfrom_e != caller->p_endpoint) {
+		printf("do_clientcopy: %d is not waiting for %d\n",
+			ep[i], caller->p_endpoint);
+		return(EPERM);
+	}
+  }
+  if (nr_self == 0) return(EPERM);
+
+  m_ptr->m_lsys_krn_sys_copy.flags = 0;
+  return do_copy(caller, m_ptr);
 }
 #endif /* (USE_VIRCOPY || USE_PHYSCOPY) */

@@ -415,6 +415,16 @@ do_attr_r32(message *mp)
 	}
 }
 
+/* Only the driver that reserved a device may change its configuration. */
+static int
+attr_w_check(endpoint_t endpt, int devind)
+{
+	if (_pci_is_owner(devind, endpt))
+		return OK;
+	printf("PCI: %d may not change device %d\n", endpt, devind);
+	return EPERM;
+}
+
 static void
 do_attr_w8(message *mp)
 {
@@ -425,8 +435,9 @@ do_attr_w8(message *mp)
 	port= mp->m2_i2;
 	v= mp->m2_l1;
 
-	_pci_attr_w8(devind, port, v);
-	mp->m_type= OK;
+	mp->m_type= attr_w_check(mp->m_source, devind);
+	if (mp->m_type == OK)
+		_pci_attr_w8(devind, port, v);
 	r= ipc_send(mp->m_source, mp);
 	if (r != 0)
 	{
@@ -445,8 +456,9 @@ do_attr_w16(message *mp)
 	port= mp->m2_i2;
 	v= mp->m2_l1;
 
-	_pci_attr_w16(devind, port, v);
-	mp->m_type= OK;
+	mp->m_type= attr_w_check(mp->m_source, devind);
+	if (mp->m_type == OK)
+		_pci_attr_w16(devind, port, v);
 	r= ipc_send(mp->m_source, mp);
 	if (r != 0)
 	{
@@ -465,8 +477,9 @@ do_attr_w32(message *mp)
 	port= mp->m2_i2;
 	v= mp->m2_l1;
 
-	_pci_attr_w32(devind, port, v);
-	mp->m_type= OK;
+	mp->m_type= attr_w_check(mp->m_source, devind);
+	if (mp->m_type == OK)
+		_pci_attr_w32(devind, port, v);
 	r= ipc_send(mp->m_source, mp);
 	if (r != 0)
 	{
@@ -508,8 +521,11 @@ do_rescan_bus(message *mp)
 
 	busnr= mp->m2_i1;
 
-	_pci_rescan_bus(busnr);
-	mp->m_type= OK;
+	mp->m_type= EPERM;
+	if (find_acl(mp->m_source) != NULL) {
+		_pci_rescan_bus(busnr);
+		mp->m_type= OK;
+	}
 	r= ipc_send(mp->m_source, mp);
 	if (r != 0)
 	{

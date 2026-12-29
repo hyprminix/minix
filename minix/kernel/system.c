@@ -223,6 +223,7 @@ void system_init(void)
   map(SYS_UMAP, do_umap);		/* map virtual to physical address */
   map(SYS_UMAP_REMOTE, do_umap_remote);	/* do_umap for non-caller process */
   map(SYS_VUMAP, do_vumap);		/* vectored virtual to physical map */
+  map(SYS_CLIENTCOPY, do_clientcopy);	/* copy from/to a waiting client */
   map(SYS_VIRCOPY, do_vircopy); 	/* use pure virtual addressing */
   map(SYS_PHYSCOPY, do_copy);	 	/* use physical addressing */
   map(SYS_SAFECOPYFROM, do_safecopy_from);/* copy with pre-granted permission */
@@ -980,6 +981,26 @@ int priv_add_mem(struct proc *rp, struct minix_mem_range *memr)
 {
         struct priv *priv = priv(rp);
         int i;
+
+	if (memr->mr_limit < memr->mr_base)
+		return EINVAL;
+
+	/* This is for the memory of devices, and tables of the firmware.  The
+	 * system's RAM is not to be had this way: it holds the memory of the
+	 * kernel and of all other processes.  The first megabyte has BIOS data.
+	 */
+	for (i = 0; i < MAXMEMMAP; i++) {
+		phys_bytes base = kinfo.rammap[i].mm_base_addr;
+		phys_bytes len = kinfo.rammap[i].mm_length;
+
+		if (len == 0 || base + len <= 0x100000)
+			continue;
+		if (memr->mr_base < base + len && memr->mr_limit >= base) {
+			printf("do_privctl: refusing %d the RAM at 0x%lx\n",
+				rp->p_endpoint, (unsigned long) memr->mr_base);
+			return EPERM;
+		}
+	}
 
 	priv->s_flags |= CHECK_MEM;	/* Check memory mappings */
 

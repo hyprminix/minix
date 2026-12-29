@@ -28,8 +28,17 @@ int do_kill(struct proc * caller, message * m_ptr)
   proc_nr_e = (proc_nr_t)m_ptr->m_sigcalls.endpt;
 
   if (!isokendpt(proc_nr_e, &proc_nr)) return(EINVAL);
-  if (sig_nr >= _NSIG) return(EINVAL);
+  if (sig_nr < 0 || sig_nr >= _NSIG) return(EINVAL);
   if (iskerneln(proc_nr)) return(EPERM);
+
+  /* Only the process managers may signal a system service. */
+  if ((priv(proc_addr(proc_nr))->s_flags & SYS_PROC) &&
+      !(priv(caller)->s_flags & (ROOT_SYS_PROC | VM_SYS_PROC)) &&
+      caller->p_endpoint != PM_PROC_NR) {
+	printf("do_kill: signal %d from %d to service %d denied\n",
+		sig_nr, caller->p_endpoint, proc_nr_e);
+	return(EPERM);
+  }
 
   /* VM kills a process whose page fault it cannot resolve: the signal comes
    * from that fault (see pagefault()).

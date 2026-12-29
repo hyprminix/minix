@@ -27,3 +27,24 @@ int flags;			/* copy flags */
 
   return(_kernel_call(SYS_VIRCOPY, &copy_mess));
 }
+
+int sys_clientcopy(endpoint_t src_proc, vir_bytes src_vir,
+	endpoint_t dst_proc, vir_bytes dst_vir, phys_bytes bytes)
+{
+/* Transfer a block of data between the caller (SELF) and a process that sent
+ * it a request with ipc_sendrec(), and is still waiting for the reply.  This
+ * is all that a service needs to handle requests with pointers in them.
+ */
+
+  message copy_mess;
+
+  if (bytes == 0L) return(OK);
+  memset(&copy_mess, 0, sizeof(copy_mess));
+  copy_mess.m_lsys_krn_sys_copy.src_endpt = src_proc;
+  copy_mess.m_lsys_krn_sys_copy.src_addr = src_vir;
+  copy_mess.m_lsys_krn_sys_copy.dst_endpt = dst_proc;
+  copy_mess.m_lsys_krn_sys_copy.dst_addr = dst_vir;
+  copy_mess.m_lsys_krn_sys_copy.nr_bytes = bytes;
+
+  return(_kernel_call(SYS_CLIENTCOPY, &copy_mess));
+}

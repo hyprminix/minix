@@ -69,8 +69,10 @@ int do_exit(struct proc * caller, message *m_ptr);
 
 int do_copy(struct proc * caller, message *m_ptr);
 #define do_vircopy 	do_copy
+int do_clientcopy(struct proc * caller, message *m_ptr);
 #if ! (USE_VIRCOPY || USE_PHYSCOPY)
 #define do_copy NULL
+#define do_clientcopy NULL
 #endif
 
 int do_umap(struct proc * caller, message *m_ptr);

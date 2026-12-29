@@ -2358,7 +2358,10 @@ _pci_reserve(int devind, endpoint_t proc, struct rs_pci *aclp)
 		printf("pci_reserve_a: bad devind: %d\n", devind);
 		return EINVAL;
 	}
-	if (!visible(aclp, devind))
+	/* All may see the devices (procfs does), but only a service with this
+	 * device in its configuration gets it.
+	 */
+	if (!aclp || !visible(aclp, devind))
 	{
 		printf("pci_reserve_a: %u is not allowed to reserve %d\n",
 			proc, devind);
@@ -2372,6 +2375,16 @@ _pci_reserve(int devind, endpoint_t proc, struct rs_pci *aclp)
 	pcidev[devind].pd_proc= proc;
 
 	return  _pci_grant_access(devind, proc);
+}
+
+/*===========================================================================*
+ *				_pci_is_owner				     *
+ *===========================================================================*/
+int
+_pci_is_owner(int devind, endpoint_t proc)
+{
+	return devind >= 0 && devind < nr_pcidev && pcidev[devind].pd_inuse &&
+	    pcidev[devind].pd_proc == proc;
 }
 
 /*===========================================================================*

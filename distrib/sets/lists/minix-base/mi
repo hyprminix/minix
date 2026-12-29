@@ -204,6 +204,7 @@
 ./etc/system.conf.d/ipc                                 minix-base
 ./etc/system.conf.d/lwip                                minix-base
 ./etc/system.conf.d/random                              minix-base
+./etc/system.conf.d/readclock.drv                       minix-base
 ./etc/system.conf.d/uds                                 minix-base
 ./etc/system.conf.d/usb_hub                             minix-base
 ./etc/system.conf.d/usb_storage                         minix-base
@@ -1091,6 +1092,7 @@
 ./usr/libdata/debug/usr/tests/minix-posix/blocktest     minix-base
 ./usr/libdata/debug/usr/tests/minix-posix/ddekit        minix-base
 ./usr/libdata/debug/usr/tests/minix-posix/rmibtest      minix-base
+./usr/libdata/debug/usr/tests/minix-posix/rightstest      minix-base
 ./usr/libexec                                           minix-base
 ./usr/libexec/atf-check                                 minix-base      atf
 ./usr/libexec/blacklistd-helper                         minix-base

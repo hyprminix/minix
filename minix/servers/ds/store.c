@@ -668,7 +668,7 @@ int do_getsysinfo(const message *m_ptr)
   if (length != m_ptr->m_lsys_getsysinfo.size)
 	return EINVAL;
 
-  if (OK != (s=sys_datacopy(SELF, src_addr,
+  if (OK != (s=sys_clientcopy(SELF, src_addr,
 		m_ptr->m_source, m_ptr->m_lsys_getsysinfo.where, length))) {
 	printf("DS: copy failed: %d\n", s);
 	return s;

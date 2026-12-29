@@ -31,12 +31,13 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     ninja-build pkg-config cmake python3-venv libexpat1-dev \
     gperf hwdata \
     ruby unifdef shared-mime-info \
+    libfontconfig1 \
  && rm -rf /var/lib/apt/lists/*
 
 # Ports (minix-ports: libdrm, wayland, wlroots, mesa, ...) need a recent
 # meson and mako (mesa); Debian 12's meson is too old for some of them.
 RUN python3 -m venv /opt/py \
- && /opt/py/bin/pip install --no-cache-dir meson==1.5.2 mako==1.3.5 \
+ && /opt/py/bin/pip install --no-cache-dir meson==1.12.1 mako==1.3.5 \
  && ln -s /opt/py/bin/meson /usr/local/bin/meson
 
 # Rust (Phase 14): a pinned nightly with rust-src, for -Z build-std of the

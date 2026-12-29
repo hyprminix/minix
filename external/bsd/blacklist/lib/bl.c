@@ -401,6 +401,7 @@ bl_recv(bl_t b)
 	} ub;
 	int got;
 	ssize_t rlen;
+	size_t rem;
 	bl_info_t *bi = &b->b_info;
 
 	got = 0;
@@ -416,7 +417,7 @@ bl_recv(bl_t b)
 	msg.msg_flags = 0;
 
 	msg.msg_control = ua.ctrl;
-	msg.msg_controllen = sizeof(ua.ctrl) + 100;
+	msg.msg_controllen = sizeof(ua.ctrl);
 
         rlen = recvmsg(b->b_fd, &msg, 0);
         if (rlen == -1) {
@@ -434,12 +435,22 @@ bl_recv(bl_t b)
 		switch (cmsg->cmsg_type) {
 		case SCM_RIGHTS:
 			if (cmsg->cmsg_len != CMSG_LEN(sizeof(int))) {
+				int *fds = (void *)CMSG_DATA(cmsg);
+				size_t i, n = 0;
+
 				bl_log(b->b_fun, LOG_ERR,
 				    "%s: unexpected cmsg_len %d != %zu",
 				    __func__, cmsg->cmsg_len,
-				    CMSG_LEN(2 * sizeof(int)));
+				    CMSG_LEN(sizeof(int)));
+				if (cmsg->cmsg_len > CMSG_LEN(0))
+					n = (cmsg->cmsg_len - CMSG_LEN(0)) /
+					    sizeof(int);
+				for (i = 0; i < n; i++)
+					(void)close(fds[i]);
 				continue;
 			}
+			if (got & GOT_FD)
+				(void)close(bi->bi_fd);
 			memcpy(&bi->bi_fd, CMSG_DATA(cmsg), sizeof(bi->bi_fd));
 			got |= GOT_FD;
 			break;
@@ -466,18 +477,19 @@ bl_recv(bl_t b)
 		    (got & GOT_CRED) == 0 ? "cred" :
 #endif
 		    "", (got & GOT_FD) == 0 ? "fd" : "");
-			
-		return NULL;
+		goto bad;
 	}
 
-	if ((size_t)rlen <= sizeof(ub.bl)) {
+	rem = (size_t)rlen;
+	if (rem < sizeof(ub.bl)) {
 		bl_log(b->b_fun, LOG_ERR, "message too short %zd", rlen);
-		return NULL;
+		goto bad;
 	}
+	rem -= sizeof(ub.bl);
 
 	if (ub.bl.bl_version != BL_VERSION) {
 		bl_log(b->b_fun, LOG_ERR, "bad version %d", ub.bl.bl_version);
-		return NULL;
+		goto bad;
 	}
 
 	bi->bi_type = ub.bl.bl_type;
@@ -487,7 +499,13 @@ bl_recv(bl_t b)
 	bi->bi_uid = -1;
 	bi->bi_gid = -1;
 #endif
-	strlcpy(bi->bi_msg, ub.bl.bl_data, MIN(sizeof(bi->bi_msg),
-	    ((size_t)rlen - sizeof(ub.bl) + 1)));
+	rem = MIN(sizeof(bi->bi_msg) - 1, rem);
+	memcpy(bi->bi_msg, ub.bl.bl_data, rem);
+	bi->bi_msg[rem] = '\0';
 	return bi;
+bad:
+	/* Do not keep the descriptor that came with a bad message. */
+	if (got & GOT_FD)
+		(void)close(bi->bi_fd);
+	return NULL;
 }

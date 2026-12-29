@@ -1,4 +1,16 @@
 20261229:
+	Reported security holes in older parts of the base system are closed.
+	Lua is 5.3.6 (same library version), bozohttpd is 20260508: it takes
+	TLS 1.1 or later only (option -m sets the version), see the manual page
+	for its new options.  ftpd(8) no longer answers MLST and MLSD before
+	the login.  link_ntoa(3), qsort(3), the iconv(3) modules for HZ, UTF-7,
+	VIQR and ZW, bzip2recover(1), telnetd(8) and blacklistd(8) are fixed;
+	HZ and VIQR now write `~' and `\' such that they can be read back.
+	lex(1) makes scanners that cannot read past their buffer: make does
+	not notice this, touch all *.l files or build in an empty object
+	directory.  The modules in /usr/lib/i18n belong to libc: update both.
+
+20261229:
 	amd64: system services are position independent and get random
 	addresses, like other programs since 4.0.7.  make does not notice
 	that the compiler flags changed (minix.service.mk): build the

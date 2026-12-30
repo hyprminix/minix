@@ -1,4 +1,9 @@
 20261229:
+	MINIX 4.0.9: OS_RELEASE is 4.0.9 and OS_REV 400000900.  mpkg uses the
+	4.0.9 repository from now on.  Its packages are built with GCC 13.5
+	and ICU 78: upgrade all of them together.
+
+20261229:
 	Reported security holes in older parts of the base system are closed.
 	Lua is 5.3.6 (same library version), bozohttpd is 20260508: it takes
 	TLS 1.1 or later only (option -m sets the version), see the manual page

@@ -1,6 +1,6 @@
 # MINIX 3 — Modern Desktop Support
 
-This fork of [MINIX 3](https://www.minix3.org) (release 4.0.8) gives MINIX
+This fork of [MINIX 3](https://www.minix3.org) (release 4.0.9) gives MINIX
 the system interfaces a modern desktop needs, the ones Linux provides,
 while keeping it a microkernel: drivers and servers stay isolated,
 restartable processes.
@@ -75,7 +75,7 @@ has. Status: ✅ done, 🟡 partial or emulated, ❌ missing.
 
 | Capability | Linux | MINIX (this fork) |
 |---|---|---|
-| Modern toolchains | gcc/clang, Rust, Go | ✅ gcc 13.3 + binutils 2.43 cross toolchain; Rust nightly with std; Go |
+| Modern toolchains | gcc/clang, Rust, Go | ✅ gcc 13.5 + binutils 2.43 cross toolchain; Rust nightly with std; Go |
 | Threads | 1:1 kernel threads | ✅ kernel threads behind `libpthread`, ELF TLS on amd64, one CPU per process |
 | `eventfd` / `timerfd` / `signalfd` | kernel | 🟡 libc emulation (socketpair, multiplexed itimer, pipe) |
 | `epoll` | kernel | 🟡 libc emulation over `poll()`; level-triggered only; epoll fds can be polled and nested |
@@ -201,7 +201,7 @@ The full list is in [`PLAN.md`](PLAN.md); upgrade notes are in
   PS/2 mouse wheel.
 - **Networking:** base `ftp` and libfetch work with GitHub's HTTPS
   downloads.
-- **Release:** 4.0.8; the image comes with `mpkg`; distributions brand
+- **Release:** 4.0.9; the image comes with `mpkg`; distributions brand
   images with `DISTRO_HOOK`.
 - **Tests:** new regression tests `test95` and up (shared mmap, event
   fds, device mmap, epoll, evdev, threads, …).

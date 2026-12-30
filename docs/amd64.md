@@ -5,7 +5,7 @@ Status as of 2026-12-01: a complete amd64 (x86_64, LP64) system builds with
 boot loader loads the amd64 kernel), under QEMU (KVM or TCG) to a multiuser
 login on the console or serial.  It passes the minix-posix suite at the i386
 baseline, networks with the drivers for QEMU's emulated cards, and runs
-with more than 4GB of memory (details below).  The out-of-tree GCC 13.3 /
+with more than 4GB of memory (details below).  The out-of-tree GCC 13.5 /
 binutils 2.43.1 toolchain, the foundational Wayland/libffi/pixman/
 xkbcommon ports, libdrm, and Mesa/softpipe build for amd64 and pass their
 in-guest gates, including DRM modesetting, PRIME, page flips, and EGL
@@ -320,7 +320,7 @@ interruptible idle. The guest then powers off.
 
 ### Modern out-of-tree toolchain
 
-`../minix-ports` can build its binutils 2.43.1 + GCC 13.3.0 toolchain for
+`../minix-ports` can build its binutils 2.43.1 + GCC 13.5.0 toolchain for
 amd64 without overwriting the i386 products.  Run these from this checkout:
 
 ```sh

@@ -99,6 +99,9 @@ __RCSID("$NetBSD: res_init.c,v 1.30 2015/02/24 17:56:20 christos Exp $");
 #include <unistd.h>
 #include <fcntl.h>
 #include <netdb.h>
+#if defined(__minix)
+#include <minix/ipc.h>
+#endif /* defined(__minix) */
 
 #define HAVE_MD5
 #include <md5.h>
@@ -784,6 +787,14 @@ res_nrandomid(res_state statp)
 	uint16_t u16;
 	MD5_CTX ctx;
 	u_char *rnd = statp->_rnd == NULL ? srnd : statp->_rnd;
+#ifdef __minix
+	unsigned long value;
+
+	/* The rest derives from the time only.  This needs no file, so it also
+	 * works in a chroot(2) and in a sandbox. */
+	if (ipc_minix_random(&value) == 0)
+		return ((u_int)(value & 0xffff));
+#endif /* __minix */
 
 	gettimeofday(&now, NULL);
 	u16 = (uint16_t) (now.tv_sec ^ now.tv_usec);

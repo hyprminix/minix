@@ -1,4 +1,46 @@
 20261229:
+	MINIX 4.0.9: OS_RELEASE is 4.0.9 and OS_REV 400000900.  mpkg uses the
+	4.0.9 repository from now on.  Its packages are built with GCC 13.5
+	and ICU 78: upgrade all of them together.
+
+20261229:
+	Reported security holes in older parts of the base system are closed.
+	Lua is 5.3.6 (same library version), bozohttpd is 20260508: it takes
+	TLS 1.1 or later only (option -m sets the version), see the manual page
+	for its new options.  ftpd(8) no longer answers MLST and MLSD before
+	the login.  link_ntoa(3), qsort(3), the iconv(3) modules for HZ, UTF-7,
+	VIQR and ZW, bzip2recover(1), telnetd(8) and blacklistd(8) are fixed;
+	HZ and VIQR now write `~' and `\' such that they can be read back.
+	lex(1) makes scanners that cannot read past their buffer: make does
+	not notice this, touch all *.l files or build in an empty object
+	directory.  The modules in /usr/lib/i18n belong to libc: update both.
+
+20261229:
+	amd64: system services are position independent and get random
+	addresses, like other programs since 4.0.7.  make does not notice
+	that the compiler flags changed (minix.service.mk): build the
+	services in an empty object directory.  Update the kernel and all
+	boot modules together: RS asks VM for the addresses of a service.
+	Services that were built before keep working, at a fixed address.
+	The boot option no_aslr=1 turns the random addresses off.
+
+20261229:
+	amd64: on CPUs with SMEP and SMAP the kernel can no longer run code in,
+	or by mistake access, the memory of processes.  The boot option
+	no_smap=1 turns this off.  QEMU offers them with -cpu host only.
+
+20261229:
+	TCP and UDP sockets get random local port numbers, and the C library
+	and the network service take their random numbers for DNS queries,
+	ports and the like from the kernel, not from the time.  A TCP
+	connection from the same port as one that was closed less than two
+	minutes ago now works.  Update the network service and libc; the
+	kernel has to be 4.0.7 or later.
+	/usr/adm/random.dat and /usr/adm/tcpisn.dat, which everyone could
+	read, are now for root only: update /usr/etc/rc.  It replaces an old
+	tcpisn.dat at the next start.
+
+20261229:
 	MINIX 4.0.8: OS_RELEASE is 4.0.8 and OS_REV 400000800.  mpkg uses the
 	4.0.8 repository from now on; its WPE WebKit needs sandbox_enter(2)
 	and does not work on older releases.

@@ -21,6 +21,22 @@
 #define TRAP_SS			32
 
 /*
+ * With SMAP the kernel can access user pages only while the AC flag is set.
+ * STAC sets it, around the few places that have to; CLAC clears it, also at
+ * each entry to the kernel: user processes can set the flag, and the CPU
+ * does not clear it.  CPUs without SMAP do not know these instructions.  So
+ * they are assembled as a NOP of the same length, and smap_init() replaces
+ * them; .smap_stac and .smap_clac have their addresses.
+ */
+#define SMAP_SITE(sect)				 \
+771:	.byte	0x0f, 0x1f, 0x00		;\
+	.pushsection sect, "a"			;\
+	.quad	771b				;\
+	.popsection				;
+#define STAC	SMAP_SITE(.smap_stac)
+#define CLAC	SMAP_SITE(.smap_clac)
+
+/*
  * tests whether the interrupt was triggered in kernel. If so, jump to the
  * label. Displacement tells the macro how far the frame pushed by the CPU
  * is from the current %rsp. The privilege level of the interrupted code is
@@ -103,6 +119,7 @@
 								\
 	ENTER_KERNEL_GS					;\
 	cld /* set the direction flag to a known state */	;\
+	CLAC						;\
 								\
 	push	%rbp					;\
 							;\

@@ -34,7 +34,9 @@ ENTRY(phys_insw)
 	movl	%edi, %edx	/* port to read from */
 	movq	%rsi, %rdi	/* destination addr */
 	shrq	$1, %rcx	/* word count */
+	STAC
 	rep insw	/* input many words */
+	CLAC
 	ret
 
 
@@ -51,7 +53,9 @@ ENTRY(phys_insb)
 	movq	%rdx, %rcx	/* byte count */
 	movl	%edi, %edx	/* port to read from */
 	movq	%rsi, %rdi	/* destination addr */
+	STAC
 	rep insb	/* input many bytes */
+	CLAC
 	ret
 
 
@@ -69,7 +73,9 @@ ENTRY(phys_outsw)
 	movl	%edi, %edx	/* port to write to */
 	/* source addr is in %rsi already */
 	shrq	$1, %rcx	/* word count */
+	STAC
 	rep outsw	/* output many words */
+	CLAC
 	ret
 
 
@@ -86,7 +92,9 @@ ENTRY(phys_outsb)
 	movq	%rdx, %rcx	/* byte count */
 	movl	%edi, %edx	/* port to write to */
 	/* source addr is in %rsi already */
+	STAC
 	rep outsb	/* output many bytes */
+	CLAC
 	ret
 
 
@@ -152,8 +160,10 @@ ENTRY(copy_msg_from_user)
 	addq	$4, %rsi	/* skip m_source */
 	addq	$4, %rdi
 	movl	$(MESSAGE_SIZE - 4), %ecx
+	STAC
 	rep	movsb
 LABEL(__copy_msg_from_user_end)
+	CLAC
 	xorl	%eax, %eax
 	ret
 
@@ -174,8 +184,10 @@ ENTRY(copy_msg_to_user)
 	cld
 	xchgq	%rdi, %rsi	/* %rsi = kernel buffer, %rdi = user buffer */
 	movl	$(MESSAGE_SIZE / 8), %ecx
+	STAC
 	rep	movsq
 LABEL(__copy_msg_to_user_end)
+	CLAC
 	xorl	%eax, %eax
 	ret
 
@@ -187,6 +199,7 @@ LABEL(__copy_msg_to_user_end)
  * here to continue, clean up and report the error
  */
 ENTRY(__user_copy_msg_pointer_failure)
+	CLAC
 	movl	$-1, %eax
 	ret
 

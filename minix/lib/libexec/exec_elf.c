@@ -359,3 +359,30 @@ int libexec_load_elf(struct exec_info *execi)
 	return OK;
 }
 
+/*===========================================================================*
+ *				libexec_pie_offset			     *
+ *===========================================================================*/
+vir_bytes libexec_pie_offset(struct exec_info *execi)
+{
+/* Return the load offset for a program without an ELF interpreter: zero, unless
+ * it can be loaded anywhere (ET_DYN).
+ */
+  const Elf_Ehdr *ehdr = (Elf_Ehdr *) execi->hdr;
+  const Elf_Phdr *phdr;
+  vir_bytes base, align = PAGE_SIZE;
+  int i;
+
+  if (libexec_check_elf(execi) != OK || ehdr->e_type != ET_DYN)
+	return 0;
+
+  base = execi->pie_base != 0 ? execi->pie_base : LIBEXEC_PIE_BASE;
+
+  phdr = (const Elf_Phdr *) (execi->hdr + ehdr->e_phoff);
+  for (i = 0; i < ehdr->e_phnum; i++) {
+	if (phdr[i].p_type == PT_LOAD && phdr[i].p_align > align &&
+	    powerof2(phdr[i].p_align) && phdr[i].p_align <= base)
+		align = phdr[i].p_align;
+  }
+
+  return rounddown(base, align);
+}

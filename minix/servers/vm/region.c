@@ -11,6 +11,7 @@
 #include <minix/hash.h>
 #include <machine/multiboot.h>
 
+#include <sys/exec.h>
 #include <sys/mman.h>
 
 #include <limits.h>
@@ -861,8 +862,16 @@ int map_pin_memory(struct vmproc *vmp)
 	/* Scan all memory regions. */
 	pt_assert(&vmp->vm_pt);
 	while((vr = region_get_iter(&iter))) {
-		/* Make sure region is mapped to physical memory and writable.*/
-		r = map_handle_memory(vmp, vr, 0, vr->length, 1, NULL, 0, 0);
+		/* Nothing to pin if the process cannot access it. */
+		if(vr->flags & VR_NOACCESS) {
+			region_incr_iter(&iter);
+			continue;
+		}
+		/* Make sure region is mapped to physical memory, and writable
+		 * unless it is read-only.
+		 */
+		r = map_handle_memory(vmp, vr, 0, vr->length,
+			!!(vr->flags & VR_WRITABLE), NULL, 0, 0);
 		if(r != OK) {
 		    panic("map_pin_memory: map_handle_memory failed: %d", r);
 		}
@@ -1563,6 +1572,55 @@ is_stack_region(struct vir_region * vr)
 	return (vr->length == DEFAULT_STACK_LIMIT &&
 	    (vr->parent->vm_mmap_top ? vr->vaddr >= vr->parent->vm_mmap_top :
 	    vr->vaddr == VM_STACKTOP - DEFAULT_STACK_LIMIT));
+}
+
+/*========================================================================*
+ *				get_layout				  *
+ *========================================================================*/
+int get_layout(struct vmproc *vmp, int part, vir_bytes *addr)
+{
+/* Find out where a part of a service was put when it was loaded, for a new
+ * instance that is to take over its state.
+ */
+	extern const char __ehdr_start[] __dso_hidden;
+	extern struct ps_strings *__ps_strings;
+	struct vir_region *vr;
+	region_iter iter;
+
+	switch (part) {
+	case VM_LAYOUT_PROGRAM:
+		/* The program is below everything else. The kernel loaded us,
+		 * and we have no regions.
+		 */
+		if (vmp->vm_endpoint == VM_PROC_NR) {
+			*addr = (vir_bytes) __ehdr_start;
+			return OK;
+		}
+		region_start_iter_least(&vmp->vm_regions_avl, &iter);
+		if ((vr = region_get_iter(&iter)) == NULL)
+			return EINVAL;
+		*addr = vr->vaddr;
+		return OK;
+	case VM_LAYOUT_MMAP_TOP:
+		*addr = vmp->vm_mmap_top;	/* 0 for the default */
+		return OK;
+	case VM_LAYOUT_STACK_TOP:
+		if (vmp->vm_endpoint == VM_PROC_NR) {
+			*addr = (vir_bytes) (__ps_strings + 1);
+			return OK;
+		}
+		region_start_iter_least(&vmp->vm_regions_avl, &iter);
+		while ((vr = region_get_iter(&iter)) != NULL) {
+			if (is_stack_region(vr)) {
+				*addr = vr->vaddr + vr->length;
+				return OK;
+			}
+			region_incr_iter(&iter);
+		}
+		return EINVAL;
+	default:
+		return EINVAL;
+	}
 }
 
 /*========================================================================*

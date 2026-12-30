@@ -306,6 +306,9 @@ void cpu_identify(void)
 	cpu_info[cpu].stepping = eax & 0xf;
 	cpu_info[cpu].flags[0] = ecx;
 	cpu_info[cpu].flags[1] = edx;
+
+	/* The boot code no longer needs to write to user pages. */
+	smap_enable();
 }
 
 void arch_init(void)

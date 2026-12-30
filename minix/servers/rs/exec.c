@@ -5,7 +5,8 @@
 #include <machine/vmparam.h>
 
 static int do_exec(int proc_e, char *exec, size_t exec_len, char *progname,
-	char *frame, int frame_len, vir_bytes ps_str);
+	char *frame, int frame_len, vir_bytes vsp, vir_bytes ps_str,
+	endpoint_t old_e);
 static int exec_restart(int proc_e, int result, vir_bytes pc, vir_bytes ps_str);
 static int read_seg(struct exec_info *execi, off_t off,
         vir_bytes seg_addr, size_t seg_bytes);
@@ -18,9 +19,27 @@ static struct exec_loaders {
 	{ NULL }
 };
 
-int srv_execve(int proc_e, char *exec, size_t exec_len, char *progname,
-	char **argv, char **envp)
+/*===========================================================================*
+ *				get_old_layout				     *
+ *===========================================================================*/
+static vir_bytes get_old_layout(endpoint_t old_e, size_t part)
 {
+/* Ask VM where a part of another instance is.  Zero means anywhere. */
+	void *addr = NULL;
+
+	if (old_e == NONE ||
+	    vm_memctl(old_e, VM_RS_MEM_GET_LAYOUT, &addr, &part) != OK)
+		return 0;
+
+	return (vir_bytes) addr;
+}
+
+int srv_execve(int proc_e, char *exec, size_t exec_len, char *progname,
+	char **argv, char **envp, endpoint_t old_e)
+{
+/* Load a service.  If it is to replace the instance 'old_e', which may be NONE,
+ * it goes to the same addresses, as it may get the state of that one.
+ */
 	size_t frame_size = 0;	/* Size of the new initial stack. */
 	int argc = 0;		/* Argument count. */
 	int envc = 0;		/* Environment count */
@@ -50,7 +69,7 @@ int srv_execve(int proc_e, char *exec, size_t exec_len, char *progname,
 		&vsp, &psp);
 
 	r = do_exec(proc_e, exec, exec_len, progname, frame, frame_size,
-		vsp + ((char *)psp - frame));
+		vsp, vsp + ((char *)psp - frame), old_e);
 
 	/* Failure, return the memory used for the frame and exit. */
 	(void) sbrk(-frame_size);
@@ -60,10 +79,11 @@ int srv_execve(int proc_e, char *exec, size_t exec_len, char *progname,
 
 
 static int do_exec(int proc_e, char *exec, size_t exec_len, char *progname,
-	char *frame, int frame_len, vir_bytes ps_str)
+	char *frame, int frame_len, vir_bytes vsp, vir_bytes ps_str,
+	endpoint_t old_e)
 {
 	int r;
-	vir_bytes vsp;
+	vir_bytes down;
 	struct exec_info execi;
 	int i;
 
@@ -87,6 +107,16 @@ static int do_exec(int proc_e, char *exec, size_t exec_len, char *progname,
 	execi.allocmem_ondemand = libexec_alloc_mmap_ondemand;
 	execi.protmem = libexec_protmem_mprotect;
 
+	/* Choose where everything goes. */
+	execi.pie_base = get_old_layout(old_e, VM_LAYOUT_PROGRAM);
+	execi.mmap_top = get_old_layout(old_e, VM_LAYOUT_MMAP_TOP);
+	if (libexec_service_layout(&execi, frame, vsp,
+	    get_old_layout(old_e, VM_LAYOUT_STACK_TOP), &down)) {
+		vsp -= down;
+		ps_str -= down;
+	}
+	execi.load_offset = libexec_pie_offset(&execi);
+
 	for(i = 0; exec_loaders[i].load_object != NULL; i++) {
 	    r = (*exec_loaders[i].load_object)(&execi);
 	    /* Loaded successfully, so no need to try other loaders */
@@ -104,7 +134,6 @@ static int do_exec(int proc_e, char *exec, size_t exec_len, char *progname,
 		return r;
 
 	/* Patch up stack and copy it from RS to new core image. */
-	vsp = execi.stack_high - frame_len;
 	r = sys_datacopy(SELF, (vir_bytes) frame,
 		proc_e, (vir_bytes) vsp, (phys_bytes)frame_len);
 	if (r != OK) {

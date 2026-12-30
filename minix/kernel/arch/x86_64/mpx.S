@@ -262,6 +262,7 @@ exception_entry_nested:
 	/* 7 quadwords on an aligned stack, plus these 15: aligned again */
 	PUSH_ALL_REGS
 	cld
+	CLAC		/* it may have been copying from or to user pages */
 	movl	$1, %edi			/* it's a nested exception */
 	leaq	ALL_REGS_SIZE(%rsp), %rsi
 	call	_C_LABEL(exception_handler)

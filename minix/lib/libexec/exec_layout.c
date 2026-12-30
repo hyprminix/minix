@@ -21,17 +21,13 @@
  *    address, libraries among them, start in the 16TB that end 2TB from the
  *    top;
  *  - position-independent programs, with their heap behind them, start in the
- *    16TB from PIE_BASE.
+ *    16TB from LIBEXEC_PIE_BASE.
+ * Services have the range from LIBEXEC_SERVICE_BASE instead, see libexec.h.
  */
 #define TB		((vir_bytes) 1 << 40)
 #define STACK_RANGE	(1 * TB)
 #define MMAP_GAP	(2 * TB)
 #define MMAP_RANGE	(16 * TB)
-#define PIE_BASE	((vir_bytes) 0x555555554000)
-#define PIE_RANGE	(16 * TB)
-#else
-/* The address space is too small; there are no PIE programs in the system. */
-#define PIE_BASE	((vir_bytes) 0x00400000)
 #endif
 
 #define PTRSIZE	sizeof(char *)
@@ -120,12 +116,40 @@ int libexec_random_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
  * lower, and return TRUE.
  */
 #if defined(__x86_64__)
+  execi->pie_base = LIBEXEC_PIE_BASE + random_offset(LIBEXEC_PIE_RANGE);
+  execi->mmap_top = 0;
+
+  return libexec_service_layout(execi, frame, vsp, 0, down);
+#else
+  return FALSE;
+#endif
+}
+
+/*===========================================================================*
+ *				libexec_service_layout			     *
+ *===========================================================================*/
+int libexec_service_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
+	vir_bytes stack_top, vir_bytes *down)
+{
+/* As libexec_random_layout(), for a system service.  An instance that takes
+ * over from another one gets its state, with pointers in it, so it must have
+ * the same layout: do not change execi->pie_base and execi->mmap_top if they
+ * are set, and let the stack end at 'stack_top' if that is not zero.
+ */
+#if defined(__x86_64__)
   vir_bytes top = rounddown(execi->stack_high, PAGE_SIZE);
 
-  execi->pie_base = PIE_BASE + random_offset(PIE_RANGE);
-  execi->mmap_top = top - MMAP_GAP - random_offset(MMAP_RANGE);
+  if (execi->pie_base == 0)
+	execi->pie_base = LIBEXEC_SERVICE_BASE +
+	    random_offset(LIBEXEC_SERVICE_RANGE);
+  if (execi->mmap_top == 0)
+	execi->mmap_top = top - MMAP_GAP - random_offset(MMAP_RANGE);
 
-  *down = random_offset(STACK_RANGE);
+  if (stack_top != 0)
+	*down = stack_top < top ? top - stack_top : 0;
+  else
+	*down = random_offset(STACK_RANGE);
+
   if (*down != 0 && relocate_frame(frame, execi->frame_len, vsp, *down)) {
 	execi->stack_high -= *down;
 	return TRUE;
@@ -133,32 +157,4 @@ int libexec_random_layout(struct exec_info *execi, char *frame, vir_bytes vsp,
 #endif
 
   return FALSE;
-}
-
-/*===========================================================================*
- *				libexec_pie_offset			     *
- *===========================================================================*/
-vir_bytes libexec_pie_offset(struct exec_info *execi)
-{
-/* Return the load offset for a program without an ELF interpreter: zero, unless
- * it can be loaded anywhere (ET_DYN).
- */
-  const Elf_Ehdr *ehdr = (Elf_Ehdr *) execi->hdr;
-  const Elf_Phdr *phdr;
-  vir_bytes base, align = PAGE_SIZE;
-  int i;
-
-  if (libexec_check_elf(execi) != OK || ehdr->e_type != ET_DYN)
-	return 0;
-
-  base = execi->pie_base != 0 ? execi->pie_base : PIE_BASE;
-
-  phdr = (const Elf_Phdr *) (execi->hdr + ehdr->e_phoff);
-  for (i = 0; i < ehdr->e_phnum; i++) {
-	if (phdr[i].p_type == PT_LOAD && phdr[i].p_align > align &&
-	    powerof2(phdr[i].p_align) && phdr[i].p_align <= base)
-		align = phdr[i].p_align;
-  }
-
-  return rounddown(base, align);
 }

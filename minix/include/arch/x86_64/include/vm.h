@@ -97,6 +97,8 @@ page size (2MB).
 #define I386_CR4_PGE		0x00000080	/* Global page flag enable */
 #define I386_CR4_OSFXSR		0x00000200	/* FXSAVE/FXRSTOR, SSE enable */
 #define I386_CR4_OSXMMEXCPT	0x00000400	/* SSE exceptions enable */
+#define X86_64_CR4_SMEP		0x00100000	/* no execution of user pages */
+#define X86_64_CR4_SMAP		0x00200000	/* no access to user pages */
 
 /* EFER model specific register */
 #define AMD_MSR_EFER		0xC0000080
@@ -140,6 +142,9 @@ page size (2MB).
 #define CPUID1_ECX_SSSE3	(1L << 9)
 #define CPUID1_ECX_SSE4_1	(1L << 19)
 #define CPUID1_ECX_SSE4_2	(1L << 20)
+
+#define CPUID7_EBX_SMEP		(1L << 7)	/* CR4.SMEP */
+#define CPUID7_EBX_SMAP		(1L << 20)	/* CR4.SMAP, STAC, CLAC */
 
 #define CPUID_EF_EDX_SYSENTER	(1L << 11)	/* Intel SYSENTER */
 #define CPUID_EF_EDX_NX		(1L << 20)	/* No-execute page protection */

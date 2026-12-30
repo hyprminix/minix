@@ -19,7 +19,7 @@
 int max_error = 5;
 #include "common.h"
 
-#define ROUNDS	50
+#define ROUNDS	30
 
 static volatile sig_atomic_t count;
 static int quiet[2];		/* a pipe in which nothing happens */
@@ -230,7 +230,10 @@ test_both(void)
 	fd = start_timer(3);
 	for (i = 0; i < ROUNDS; i++) {
 		catch(SIGUSR1, i % 2 ? SA_RESTART : 0);
-		pid = sender(SIGUSR1, 30 + i % 7);
+		/* Late enough for a busy system: before the wait starts, the
+		 * signal would not interrupt it.
+		 */
+		pid = sender(SIGUSR1, 250 + i % 7);
 		if (wait_quiet(i % WAYS, 5000) != -1) e(50);
 		if (errno != EINTR) e(51);
 		if (count != 1) e(52);

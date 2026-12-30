@@ -766,6 +766,10 @@
 #		define VM_RS_MEM_HEAP_PREALLOC 2 /* preallocate heap regions */
 #		define VM_RS_MEM_MAP_PREALLOC  3 /* preallocate mmaped regions */
 #		define VM_RS_MEM_GET_PREALLOC_MAP  4 /* get preallocated mmaped regions */
+#		define VM_RS_MEM_GET_LAYOUT 5	/* get the address of a part */
+#			define VM_LAYOUT_PROGRAM  0 /* values for VM_RS_CTL_LEN */
+#			define VM_LAYOUT_MMAP_TOP 1
+#			define VM_LAYOUT_STACK_TOP 2
 #	define VM_RS_CTL_ADDR		m2_p1
 #	define VM_RS_CTL_LEN		m2_i3
 

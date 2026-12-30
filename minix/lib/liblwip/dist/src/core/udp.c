@@ -102,10 +102,20 @@ udp_new_port(void)
   u16_t n = 0;
   struct udp_pcb *pcb;
 
+#ifdef LWIP_RAND
+  /* Start anywhere, so that others cannot guess the port, and take the first
+     one that is free from there. */
+  udp_port = UDP_ENSURE_LOCAL_PORT_RANGE(LWIP_RAND());
+  goto check;
+#endif /* LWIP_RAND */
+
 again:
   if (udp_port++ == UDP_LOCAL_PORT_RANGE_END) {
     udp_port = UDP_LOCAL_PORT_RANGE_START;
   }
+#ifdef LWIP_RAND
+check:
+#endif /* LWIP_RAND */
   /* Check all PCBs. */
   for (pcb = udp_pcbs; pcb != NULL; pcb = pcb->next) {
     if (pcb->local_port == udp_port) {

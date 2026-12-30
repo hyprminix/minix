@@ -1,9 +1,9 @@
-/*	$NetBSD: ssl-bozo.c,v 1.18 2014/07/17 06:27:52 mrg Exp $	*/
+/*	$NetBSD: ssl-bozo.c,v 1.37 2026/05/03 21:49:10 mrg Exp $	*/
 
 /*	$eterna: ssl-bozo.c,v 1.15 2011/11/18 09:21:15 mrg Exp $	*/
 
 /*
- * Copyright (c) 1997-2014 Matthew R. Green
+ * Copyright (c) 1997-2026 Matthew R. Green
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -34,18 +34,36 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 #include <syslog.h>
 #include <unistd.h>
 
 #include "bozohttpd.h"
+
+#ifndef USE_ARG
+#define USE_ARG(x)	/*LINTED*/(void)&(x)
+#endif
 
 #ifndef NO_SSL_SUPPORT
 
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 
-#ifndef USE_ARG
-#define USE_ARG(x)	/*LINTED*/(void)&(x)
+#ifndef BOZO_SSL_CIPHERS
+#define BOZO_SSL_CIPHERS 					\
+	"HIGH:"							\
+	"-SHA:-ADH:"						\
+	"-PSK-AES128-CCM:-PSK-AES256-CCM:"			\
+	"-DHE-PSK-AES128-CCM8:-DHE-PSK-AES256-CCM8:"		\
+	"-AES128-CCM8:-AES256-CCM8:"				\
+	"-DHE-RSA-AES128-CCM8:-DHE-RSA-AES256-CCM8:"		\
+	"-PSK-AES128-CCM8:-PSK-AES256-CCM8:"			\
+	"-CAMELLIA128:-CAMELLIA256:"				\
+	"-RSA-PSK-CHACHA20-POLY1305:"				\
+	"!aNULL:!eNULL:"					\
+	"!EXPORT:!DES:!RC4:!MD5:!PSK:!aECDH:"			\
+	"!EDH-DSS-DES-CBC3-SHA:!EDH-RSA-DES-CBC3-SHA:"		\
+	"!KRB5-DES-CBC3-SHA"
 #endif
 
 /* this structure encapsulates the ssl info */
@@ -55,7 +73,42 @@ typedef struct sslinfo_t {
 	SSL			*bozossl;
 	char			*certificate_file;
 	char			*privatekey_file;
+	char			*ciphers;
 } sslinfo_t;
+
+/* Default to TLS 1.3. */
+struct {
+	unsigned	proto;
+	const char	*name;
+} protos[] = {
+	{ TLS1_3_VERSION, "TLSv1.3" },
+	{ TLS1_2_VERSION, "TLSv1.2" },
+	{ TLS1_1_VERSION, "TLSv1.1" },
+	{ 0, NULL },
+};
+
+static int
+bozo_ssl_proto(const char *name)
+{
+	unsigned i;
+
+	if (name)
+		for (i = 0; protos[i].proto != 0; i++)
+			if (strcasecmp(name, protos[i].name) == 0)
+				return protos[i].proto;
+	return TLS1_1_VERSION;
+}
+
+static const char *
+bozo_ssl_name(unsigned version)
+{
+	unsigned i;
+
+	for (i = 0; protos[i].proto != 0; i++)
+		if (version == protos[i].proto)
+			return protos[i].name;
+	return protos[0].name;
+}
 
 /*
  * bozo_clear_ssl_queue:  print the contents of the SSL error queue
@@ -66,22 +119,28 @@ bozo_clear_ssl_queue(bozohttpd_t *httpd)
 	unsigned long sslcode = ERR_get_error();
 
 	do {
-		static const char sslfmt[] = "SSL Error: %s:%s";
+		static const char sslfmt[] = "SSL Error: %s:%s:%s";
+
+		if (httpd->nolog)
+			continue;
 
 		if (httpd->logstderr || isatty(STDERR_FILENO)) {
 			fprintf(stderr, sslfmt,
 			    ERR_lib_error_string(sslcode),
+			    ERR_func_error_string(sslcode),
 			    ERR_reason_error_string(sslcode));
+			fputs("\n", stderr);
 		} else {
 			syslog(LOG_ERR, sslfmt,
 			    ERR_lib_error_string(sslcode),
+			    ERR_func_error_string(sslcode),
 			    ERR_reason_error_string(sslcode));
 		}
 	} while (0 != (sslcode = ERR_get_error()));
 }
 
 /*
- * bozo_ssl_warn works just like bozo_warn, plus the SSL error queue
+ * bozo_ssl_warn works just like bozowarn, plus the SSL error queue
  */
 BOZO_PRINTFLIKE(2, 3) static void
 bozo_ssl_warn(bozohttpd_t *httpd, const char *fmt, ...)
@@ -89,11 +148,13 @@ bozo_ssl_warn(bozohttpd_t *httpd, const char *fmt, ...)
 	va_list ap;
 
 	va_start(ap, fmt);
-	if (httpd->logstderr || isatty(STDERR_FILENO)) {
-		vfprintf(stderr, fmt, ap);
-		fputs("\n", stderr);
-	} else
-		vsyslog(LOG_ERR, fmt, ap);
+	if (!httpd->nolog) {
+		if (httpd->logstderr || isatty(STDERR_FILENO)) {
+			vfprintf(stderr, fmt, ap);
+			fputs("\n", stderr);
+		} else
+			vsyslog(LOG_ERR, fmt, ap);
+	}
 	va_end(ap);
 
 	bozo_clear_ssl_queue(httpd);
@@ -101,7 +162,7 @@ bozo_ssl_warn(bozohttpd_t *httpd, const char *fmt, ...)
 
 
 /*
- * bozo_ssl_err works just like bozo_err, plus the SSL error queue
+ * bozo_ssl_err works just like bozoerr, plus the SSL error queue
  */
 BOZO_PRINTFLIKE(3, 4) BOZO_DEAD static void
 bozo_ssl_err(bozohttpd_t *httpd, int code, const char *fmt, ...)
@@ -109,11 +170,13 @@ bozo_ssl_err(bozohttpd_t *httpd, int code, const char *fmt, ...)
 	va_list ap;
 
 	va_start(ap, fmt);
-	if (httpd->logstderr || isatty(STDERR_FILENO)) {
-		vfprintf(stderr, fmt, ap);
-		fputs("\n", stderr);
-	} else
-		vsyslog(LOG_ERR, fmt, ap);
+	if (!httpd->nolog) {
+		if (httpd->logstderr || isatty(STDERR_FILENO)) {
+			vfprintf(stderr, fmt, ap);
+			fputs("\n", stderr);
+		} else
+			vsyslog(LOG_ERR, fmt, ap);
+	}
 	va_end(ap);
 
 	bozo_clear_ssl_queue(httpd);
@@ -185,18 +248,31 @@ void
 bozo_ssl_init(bozohttpd_t *httpd)
 {
 	sslinfo_t *sslinfo = httpd->sslinfo;
+	int proto;
 
 	if (sslinfo == NULL || !sslinfo->certificate_file)
 		return;
 	SSL_library_init();
 	SSL_load_error_strings();
 
-	sslinfo->ssl_method = TLS_server_method();
+	sslinfo->ssl_method = SSLv23_server_method();
 	sslinfo->ssl_context = SSL_CTX_new(sslinfo->ssl_method);
 
 	if (NULL == sslinfo->ssl_context)
 		bozo_ssl_err(httpd, EXIT_FAILURE,
 		    "SSL context creation failed");
+
+	proto = bozo_ssl_proto(httpd->ssl_min_proto);
+
+	if (!SSL_CTX_set_min_proto_version(sslinfo->ssl_context, proto))
+		bozo_ssl_err(httpd, EXIT_FAILURE,
+		    "Error setting minimum protocol version '%s'",
+		    bozo_ssl_name(proto));
+
+	if (!SSL_CTX_set_cipher_list(sslinfo->ssl_context,
+	    sslinfo->ciphers ? sslinfo->ciphers : BOZO_SSL_CIPHERS))
+		bozo_ssl_err(httpd, EXIT_FAILURE,
+		    "Error setting cipher list '%s'", sslinfo->ciphers);
 
 	if (1 != SSL_CTX_use_certificate_chain_file(sslinfo->ssl_context,
 	    sslinfo->certificate_file))
@@ -227,9 +303,11 @@ bozo_ssl_accept(bozohttpd_t *httpd)
 	if (sslinfo == NULL || !sslinfo->ssl_context)
 		return 0;
 
+	alarm(httpd->ssl_timeout);
+
 	sslinfo->bozossl = SSL_new(sslinfo->ssl_context);
 	if (sslinfo->bozossl == NULL)
-		bozo_err(httpd, 1, "SSL_new failed");
+		bozoerr(httpd, 1, "SSL_new failed");
 
 	SSL_set_rfd(sslinfo->bozossl, 0);
 	SSL_set_wfd(sslinfo->bozossl, 1);
@@ -237,7 +315,24 @@ bozo_ssl_accept(bozohttpd_t *httpd)
 	const int ret = SSL_accept(sslinfo->bozossl);
 	bozo_check_error_queue(httpd, "accept", ret);
 
+	alarm(0);
+
+	if (bozo_timeout_hit) {
+		SSL_free(sslinfo->bozossl);
+		sslinfo->bozossl = NULL;
+		return 1;
+	}
+
 	return ret != 1;
+}
+
+void
+bozo_ssl_shutdown(bozohttpd_t *httpd)
+{
+	const sslinfo_t *sslinfo = httpd->sslinfo;
+
+	if (sslinfo && sslinfo->bozossl)
+		SSL_shutdown(sslinfo->bozossl);
 }
 
 void
@@ -249,33 +344,54 @@ bozo_ssl_destroy(bozohttpd_t *httpd)
 		SSL_free(sslinfo->bozossl);
 }
 
+static sslinfo_t *
+bozo_get_sslinfo(bozohttpd_t *httpd)
+{
+	sslinfo_t *sslinfo;
+	if (httpd->sslinfo)
+		return httpd->sslinfo;
+	sslinfo = bozomalloc(httpd, sizeof(*sslinfo));
+	if (sslinfo == NULL)
+		bozoerr(httpd, 1, "sslinfo allocation failed");
+	memset(sslinfo, 0, sizeof(*sslinfo));
+	return httpd->sslinfo = sslinfo;
+}
+
 void
 bozo_ssl_set_opts(bozohttpd_t *httpd, const char *cert, const char *priv)
 {
-	sslinfo_t *sslinfo = httpd->sslinfo;
+	sslinfo_t *sslinfo = bozo_get_sslinfo(httpd);
 
-	if (sslinfo == NULL) {
-		sslinfo = bozomalloc(httpd, sizeof(*sslinfo));
-		if (sslinfo == NULL)
-			bozo_err(httpd, 1, "sslinfo allocation failed");
-		httpd->sslinfo = sslinfo;
-	}
-	sslinfo->certificate_file = strdup(cert);
-	sslinfo->privatekey_file = strdup(priv);
+	sslinfo->certificate_file = bozostrdup(httpd, NULL, cert);
+	sslinfo->privatekey_file = bozostrdup(httpd, NULL, priv);
 	debug((httpd, DEBUG_NORMAL, "using cert/priv files: %s & %s",
-		sslinfo->certificate_file,
-		sslinfo->privatekey_file));
-	if (!httpd->bindport)
-		httpd->bindport = strdup("https");
+	    sslinfo->certificate_file,
+	    sslinfo->privatekey_file));
+	httpd->defbindport = BOZO_HTTPS_PORT;
+}
+
+void
+bozo_ssl_set_ciphers(bozohttpd_t *httpd, const char *ciphers)
+{
+	sslinfo_t *sslinfo = bozo_get_sslinfo(httpd);
+
+	sslinfo->ciphers = bozostrdup(httpd, NULL, ciphers);
+	debug((httpd, DEBUG_NORMAL, "using ciphers: %s", sslinfo->ciphers));
 }
 
 #endif /* NO_SSL_SUPPORT */
 
+/*
+ * These functions are always present, so that caller code can simply
+ * use bozo_*() for IO, regardless of SSL.
+ */
 int
 bozo_printf(bozohttpd_t *httpd, const char *fmt, ...)
 {
 	va_list	args;
 	int	cc;
+
+	USE_ARG(httpd);
 
 	va_start(args, fmt);
 #ifndef NO_SSL_SUPPORT
@@ -295,6 +411,7 @@ bozo_read(bozohttpd_t *httpd, int fd, void *buf, size_t len)
 	if (httpd->sslinfo)
 		return bozo_ssl_read(httpd, fd, buf, len);
 #endif
+	USE_ARG(httpd);
 	return read(fd, buf, len);
 }
 
@@ -305,6 +422,7 @@ bozo_write(bozohttpd_t *httpd, int fd, const void *buf, size_t len)
 	if (httpd->sslinfo)
 		return bozo_ssl_write(httpd, fd, buf, len);
 #endif
+	USE_ARG(httpd);
 	return write(fd, buf, len);
 }
 
@@ -315,5 +433,6 @@ bozo_flush(bozohttpd_t *httpd, FILE *fp)
 	if (httpd->sslinfo)
 		return 0;
 #endif
+	USE_ARG(httpd);
 	return fflush(fp);
 }

@@ -47,23 +47,31 @@ static int tcpisn_set;
 void
 tcpisn_init(void)
 {
+	unsigned long value;
 	time_t boottime;
+	size_t i;
 
 	/*
 	 * Part of the input to the hash function is kept as is between calls
 	 * to the TCP ISN hook.  In particular, we zero the entire input here,
-	 * so that the padding is zero.  We also zero the area where the secret
-	 * will be stored, but we put in the system boot time as a last effort
-	 * to try to create at least some minimal amount of unpredictability.
-	 * The boot time is by no means sufficient though, so issue a warning
-	 * if a TCP ISN is requested before an actual secret is set.  Note that
-	 * an actual secret will overwrite the boot time based pseudo-secret.
+	 * so that the padding is zero.  Until userland sets the real secret,
+	 * use random numbers.  These differ after each start of the service,
+	 * so they lack the protection against old packets that a stable secret
+	 * offers; that is why we issue a warning if an ISN is requested before
+	 * it is set.  Kernels that have no random numbers for us leave us with
+	 * the system boot time, which is by no means sufficient.
 	 */
 	memset(tcpisn_input, 0, sizeof(tcpisn_input));
 
 	(void)getuptime(NULL, NULL, &boottime);
 	memcpy(&tcpisn_input[TCPISN_TUPLE_LENGTH], &boottime,
 	    sizeof(boottime));
+
+	for (i = 0; i + sizeof(value) <= TCPISN_SECRET_LENGTH;
+	    i += sizeof(value))
+		if (ipc_minix_random(&value) == OK)
+			memcpy(&tcpisn_input[TCPISN_TUPLE_LENGTH + i], &value,
+			    sizeof(value));
 
 	tcpisn_set = FALSE;
 }

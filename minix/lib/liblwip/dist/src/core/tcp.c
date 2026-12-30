@@ -1018,15 +1018,32 @@ tcp_new_port(void)
   u16_t n = 0;
   struct tcp_pcb *pcb;
 
+#ifdef LWIP_RAND
+  /* Start anywhere, so that others cannot guess the port, and take the first
+     one that is free from there. */
+  tcp_port = TCP_ENSURE_LOCAL_PORT_RANGE(LWIP_RAND());
+  if (tcp_port == TCP_LOCAL_PORT_RANGE_END) {
+    tcp_port = TCP_LOCAL_PORT_RANGE_START;
+  }
+  goto check;
+#endif /* LWIP_RAND */
+
 again:
   tcp_port++;
   if (tcp_port == TCP_LOCAL_PORT_RANGE_END) {
     tcp_port = TCP_LOCAL_PORT_RANGE_START;
   }
+#ifdef LWIP_RAND
+check:
+#endif /* LWIP_RAND */
   /* Check all PCB lists. */
   for (i = 0; i < NUM_TCP_PCB_LISTS; i++) {
     for (pcb = *tcp_pcb_lists[i]; pcb != NULL; pcb = pcb->next) {
-      if (pcb->local_port == tcp_port) {
+      /* Leave out ports that a connection from this host itself used until a
+         moment ago, too.  Its other end may be in TIME-WAIT.  The PCBs on the
+         first two lists are not connected. */
+      if (pcb->local_port == tcp_port ||
+          (i >= 2 && pcb->remote_port == tcp_port)) {
         n++;
         if (n > (TCP_LOCAL_PORT_RANGE_END - TCP_LOCAL_PORT_RANGE_START)) {
           return 0;

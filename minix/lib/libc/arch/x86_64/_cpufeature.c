@@ -9,6 +9,8 @@ int _cpufeature(int cpufeature)
 {
 	u32_t eax, ebx, ecx, edx;
 	u32_t ef_eax = 0, ef_ebx = 0, ef_ecx = 0, ef_edx = 0;
+	u32_t e7_eax = 0, e7_ebx = 0, e7_ecx = 0, e7_edx = 0;
+	u32_t max_leaf;
 	unsigned int family, model, stepping;
 	int is_intel = 0, is_amd = 0;
 
@@ -17,6 +19,7 @@ int _cpufeature(int cpufeature)
 	/* We assume >= pentium for cpuid */
 	eax = 0;
 	_cpuid(&eax, &ebx, &ecx, &edx);
+	max_leaf = eax;
 	if(eax > 0) {
 		char vendor[12];
 		memcpy(vendor,   &ebx, sizeof(ebx));
@@ -46,6 +49,12 @@ int _cpufeature(int cpufeature)
 	/* Every CPU with long mode has this leaf. */
 	ef_eax = 0x80000001;
 	_cpuid(&ef_eax, &ef_ebx, &ef_ecx, &ef_edx);
+
+	/* A leaf that does not exist returns the data of another one. */
+	if (max_leaf >= 7) {
+		e7_eax = 7;
+		_cpuid(&e7_eax, &e7_ebx, &e7_ecx, &e7_edx);
+	}
 
 	switch(cpufeature) {
 		case _CPUF_I386_PSE:
@@ -95,6 +104,10 @@ int _cpufeature(int cpufeature)
 			return 1;
 		case _CPUF_I386_NX:
 			return ef_edx & CPUID_EF_EDX_NX;
+		case _CPUF_I386_SMEP:
+			return e7_ebx & CPUID7_EBX_SMEP;
+		case _CPUF_I386_SMAP:
+			return e7_ebx & CPUID7_EBX_SMAP;
 	}
 
 	return 0;

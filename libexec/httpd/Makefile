@@ -1,4 +1,4 @@
-#	$NetBSD: Makefile,v 1.24 2015/08/05 06:50:44 mrg Exp $
+#	$NetBSD: Makefile,v 1.37 2025/10/19 00:59:59 riastradh Exp $
 #
 #	$eterna: Makefile,v 1.30 2010/07/11 00:34:27 mrg Exp $
 #
@@ -14,6 +14,7 @@
 #	NO_SSL_SUPPORT		/* don't support ssl (https) */
 #	DO_HTPASSWD		/* support .htpasswd files */
 #	NO_LUA_SUPPORT		/* don't support Lua for dynamic content */
+#	NO_BLOCKLIST_SUPPORT	/* don't support blocklist */
 #
 # other system specific defines:
 #	HAVE_NBUTIL_H		/* netbsd compat is in <nbutil.h>
@@ -32,10 +33,20 @@ SRCS=	bozohttpd.c ssl-bozo.c auth-bozo.c cgi-bozo.c daemon-bozo.c \
 	tilde-luzah-bozo.c dir-index-bozo.c content-bozo.c lua-bozo.c
 SRCS+=	main.c
 
+COPTS.ssl-bozo.c+=-Wno-error=deprecated-declarations
+
+.if defined(__MINIX)
+# There is no packet filter that blocklistd could use.
+COPTS+=	-DNO_BLOCKLIST_SUPPORT
 LDADD=	-lcrypt -llua -lm
 DPADD=	${LIBCRYPT} ${LIBLUA} ${LIBM}
+.else
+LDADD=	-lblocklist -lcrypt -llua -lm
+DPADD=	${LIBBLOCKLIST} ${LIBCRYPT} ${LIBLUA} ${LIBM}
+.endif
 
 WARNS?=	4
+LINTFLAGS+=	-X 193	# statement not reached
 
 .if defined(.OS.MAKE)
 OPSYS=	${.OS.MAKE}
@@ -48,26 +59,8 @@ CPPFLAGS+=	-DHAVE_NBUTIL_H
 LDADD+=		-lnbutil
 .endif
 
-.include <bsd.own.mk>
-
-.if defined(__MINIX)
-.if !empty(DBG:M-Og) || !empty(CFLAGS:M-Og) || \
-	!empty(DBG:M-g) || !empty(CFLAGS:M-g)
-#LSC: -Wno-maybe-uninitialized while compiling with -DNDEBUG -Og
-CWARNFLAGS.gcc+=	-Wno-maybe-uninitialized
-.endif
-.endif # defined(__MINIX)
-
-.if ${MKCRYPTO} != "no"
-
 LDADD+=	-lssl -lcrypto
 DPADD+=	${LIBSSL} ${LIBCRYPTO}
-
-.else
-
-COPTS+=	-DNO_SSL_SUPPORT
-
-.endif
 
 #
 # Build release things.
@@ -94,6 +87,15 @@ bozohttpd.8.txt: bozohttpd.8
 	$(NROFF) -mdoc -Tascii $> | $(TXTFROB) > $@
 
 CLEANFILES+=	bozohttpd.8.html bozohttpd.8.txt
+
+check:
+	cd ${.CURDIR}/testsuite && ${MAKE} check
+
+.if empty(BOZOVER)
+BOZOVER!=	sed -n \
+		    -e s/\"$$// -e \
+		    's/\#define[ 	]*SERVER_SOFTWARE[ 	]*\"bozohttpd\///p'  ${.PARSEDIR}/bozohttpd.c
+.endif
 
 # Create a distfile: uses /tmp
 BASE=bozohttpd-${BOZOVER}

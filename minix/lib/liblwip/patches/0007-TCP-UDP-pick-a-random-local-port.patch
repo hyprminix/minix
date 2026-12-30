@@ -1,0 +1,58 @@
+TCP, UDP: pick a random local port each time
+
+Only the first port after a start was random, the ones after it were in
+sequence.  Someone who sees one of them, or who can have a connection made to a
+machine of their own, then knows which port the next DNS query will come from.
+Start each search for a free port at a random number instead (RFC 6056,
+algorithm 1).
+---
+--- a/src/core/tcp.c
++++ b/src/core/tcp.c
+@@ -1018,11 +1018,24 @@ tcp_new_port(void)
+   u16_t n = 0;
+   struct tcp_pcb *pcb;
+ 
++#ifdef LWIP_RAND
++  /* Start anywhere, so that others cannot guess the port, and take the first
++     one that is free from there. */
++  tcp_port = TCP_ENSURE_LOCAL_PORT_RANGE(LWIP_RAND());
++  if (tcp_port == TCP_LOCAL_PORT_RANGE_END) {
++    tcp_port = TCP_LOCAL_PORT_RANGE_START;
++  }
++  goto check;
++#endif /* LWIP_RAND */
++
+ again:
+   tcp_port++;
+   if (tcp_port == TCP_LOCAL_PORT_RANGE_END) {
+     tcp_port = TCP_LOCAL_PORT_RANGE_START;
+   }
++#ifdef LWIP_RAND
++check:
++#endif /* LWIP_RAND */
+   /* Check all PCB lists. */
+   for (i = 0; i < NUM_TCP_PCB_LISTS; i++) {
+     for (pcb = *tcp_pcb_lists[i]; pcb != NULL; pcb = pcb->next) {
+--- a/src/core/udp.c
++++ b/src/core/udp.c
+@@ -102,10 +102,20 @@ udp_new_port(void)
+   u16_t n = 0;
+   struct udp_pcb *pcb;
+ 
++#ifdef LWIP_RAND
++  /* Start anywhere, so that others cannot guess the port, and take the first
++     one that is free from there. */
++  udp_port = UDP_ENSURE_LOCAL_PORT_RANGE(LWIP_RAND());
++  goto check;
++#endif /* LWIP_RAND */
++
+ again:
+   if (udp_port++ == UDP_LOCAL_PORT_RANGE_END) {
+     udp_port = UDP_LOCAL_PORT_RANGE_START;
+   }
++#ifdef LWIP_RAND
++check:
++#endif /* LWIP_RAND */
+   /* Check all PCBs. */
+   for (pcb = udp_pcbs; pcb != NULL; pcb = pcb->next) {
+     if (pcb->local_port == udp_port) {

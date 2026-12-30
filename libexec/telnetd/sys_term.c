@@ -691,8 +691,11 @@ addarg(char **argv, const char *val)
 		 * 10 entries, a leading length, and a null
 		 */
 		argv = malloc(sizeof(*argv) * 12);
-		if (argv == NULL)
-			return(NULL);
+		if (argv == NULL) {
+			/* The next call would start again, without this one. */
+			fatal(net, "not enough memory");
+			/*NOTREACHED*/
+		}
 		*argv++ = (char *)10;
 		*argv = (char *)0;
 	}

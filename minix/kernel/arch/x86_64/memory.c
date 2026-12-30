@@ -40,6 +40,58 @@ void mem_clear_mapcache(void)
 {
 }
 
+/* The CR4 bits that keep the kernel from using user pages: SMEP for running
+ * code in them, SMAP for reading and writing. Without these, a bug that makes
+ * the kernel follow a bad pointer lets a process supply what it finds there.
+ * The boot option no_smap=1 leaves both off.
+ */
+static u64_t smap_cr4;
+
+extern vir_bytes smap_stac_start[], smap_stac_end[];
+extern vir_bytes smap_clac_start[], smap_clac_end[];
+
+/*===========================================================================*
+ *				smap_init				     *
+ *===========================================================================*/
+void smap_init(void)
+{
+/* Find out what the CPU supports, and put the STAC and CLAC instructions in
+ * place (see sconst.h). The kernel's text is read-only by now, so use the
+ * direct map. This runs before the other CPUs start.
+ */
+	static const u8_t stac[3] = { 0x0f, 0x01, 0xcb };
+	static const u8_t clac[3] = { 0x0f, 0x01, 0xca };
+	const char *value;
+	vir_bytes *site;
+
+	if ((value = env_get("no_smap")) != NULL && atoi(value) != 0)
+		return;
+
+	if (_cpufeature(_CPUF_I386_SMEP))
+		smap_cr4 |= X86_64_CR4_SMEP;
+
+	if (_cpufeature(_CPUF_I386_SMAP)) {
+		for (site = smap_stac_start; site < smap_stac_end; site++)
+			memcpy(PHYS_TO_DMAP(vir2phys((void *) *site)), stac,
+			    sizeof(stac));
+		for (site = smap_clac_start; site < smap_clac_end; site++)
+			memcpy(PHYS_TO_DMAP(vir2phys((void *) *site)), clac,
+			    sizeof(clac));
+		smap_cr4 |= X86_64_CR4_SMAP;
+	}
+}
+
+/*===========================================================================*
+ *				smap_enable				     *
+ *===========================================================================*/
+void smap_enable(void)
+{
+/* Each CPU does this once it no longer uses boot time mappings. Writing CR4
+ * also makes it forget instructions that it read before smap_init().
+ */
+	write_cr4(read_cr4() | smap_cr4);
+}
+
 /* Result of a page table walk on behalf of a copy. */
 #define WALK_OK		0
 #define WALK_FAULT	1	/* not mapped, or not with the needed access */

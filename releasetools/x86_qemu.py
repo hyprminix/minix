@@ -176,6 +176,8 @@ class QemuMinix:
         extra = []
         if a.smp > 1:
             extra += ["-smp", str(a.smp)]
+        if a.cpu:
+            extra += ["-cpu", a.cpu]
         if testdisk:
             # ramdisk rc defaults to treating a found virtio disk as the
             # root device; we boot from IDE and attach the virtio test disk
@@ -826,6 +828,10 @@ def main():
     ap.add_argument("--hang-dump", action="store_true",
                     help="if the guest does not power off, log the IS "
                          "debug dumps (process tables, stack traces)")
+    ap.add_argument("--cpu", default=os.environ.get("QEMU_CPU"),
+                    metavar="MODEL",
+                    help="QEMU CPU model, e.g. host or max; QEMU's default "
+                         "has no SMEP and SMAP (default: $QEMU_CPU)")
     ap.add_argument("--smp", type=int, default=1,
                     help="number of virtual CPUs (default 1)")
     checks = ap.add_mutually_exclusive_group()

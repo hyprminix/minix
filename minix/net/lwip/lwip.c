@@ -127,18 +127,19 @@ uint32_t
 lwip_hook_rand(void)
 {
 
+	unsigned long value;
+
 	/*
-	 * The current known uses of this hook are for selection of initial
-	 * TCP/UDP port numbers and for multicast-related timer randomness.
-	 * The former case exists only to avoid picking the same starting port
-	 * numbers after a reboot.  After that, simple sequential iteration of
-	 * the port numbers is used.  The latter case varies the response time
-	 * for sending multicast messages.  Thus, none of the current uses of
-	 * this function require proper randomness, and so we use the simplest
-	 * approach, with time-based initialization to cover the reboot case.
-	 * The sequential port number selection could be improved upon, but
-	 * such an extension would probably bypass this hook anyway.
+	 * lwIP uses this for local port numbers, which must be hard to guess:
+	 * together with the query identifier, they are all that protects DNS
+	 * lookups against forged replies.  It also uses it for the timing of
+	 * multicast messages.  The kernel's generator is always seeded, unlike
+	 * the random driver, and is cheap enough for one call per socket.
 	 */
+	if (ipc_minix_random(&value) == OK)
+		return (uint32_t)value;
+
+	/* Only for kernels without the call. */
 	return lrand48();
 }
 
@@ -197,8 +198,8 @@ init(int type __unused, sef_init_info_t * init __unused)
 {
 
 	/*
-	 * Initialize the random number seed.  See the lwip_hook_rand() comment
-	 * on why this weak random number source is currently sufficient.
+	 * Initialize the seed of the random numbers that lwip_hook_rand() uses
+	 * if the kernel has none for it.
 	 */
 	srand48(clock_time(NULL));
 

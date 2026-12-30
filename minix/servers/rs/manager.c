@@ -556,6 +556,7 @@ struct rproc *rp;
   int s, use_copy, has_replica;
   extern char **environ;
   struct rprocpub *rpub;
+  struct rproc *old_rp;
 
   rpub = rp->r_pub;
   use_copy= (rpub->sys_flags & SF_USE_COPY);
@@ -650,8 +651,9 @@ struct rproc *rp;
   }
   if(rs_verbose)
         printf("RS: execing child with srv_execve()...\n");
+  old_rp = rp->r_old_rp ? rp->r_old_rp : rp->r_prev_rp;
   s = srv_execve(child_proc_nr_e, rp->r_exec, rp->r_exec_len, rpub->proc_name,
-        rp->r_argv, environ);
+        rp->r_argv, environ, old_rp ? old_rp->r_pub->endpoint : NONE);
   vm_memctl(RS_PROC_NR, VM_RS_MEM_PIN, 0, 0);
   if (s != OK) {
         printf("RS: srv_execve failed: %d\n", s);

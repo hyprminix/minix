@@ -1,7 +1,5 @@
-/*	$NetBSD: llex.h,v 1.3 2015/02/02 14:03:05 lneto Exp $	*/
-
 /*
-** Id: llex.h,v 1.78 2014/10/29 15:38:24 roberto Exp 
+** $Id: llex.h,v 1.79.1.1 2017/04/19 17:20:42 roberto Exp $
 ** Lexical Analyzer
 ** See Copyright Notice in lua.h
 */
@@ -35,11 +33,7 @@ enum RESERVED {
   TK_IDIV, TK_CONCAT, TK_DOTS, TK_EQ, TK_GE, TK_LE, TK_NE,
   TK_SHL, TK_SHR,
   TK_DBCOLON, TK_EOS,
-#ifndef _KERNEL
   TK_FLT, TK_INT, TK_NAME, TK_STRING
-#else /* _KERNEL */
-  TK_INT, TK_NAME, TK_STRING
-#endif
 };
 
 /* number of reserved words */
@@ -75,7 +69,6 @@ typedef struct LexState {
   struct Dyndata *dyd;  /* dynamic structures used by the parser */
   TString *source;  /* current source name */
   TString *envn;  /* environment variable name */
-  char decpoint;  /* locale decimal point */
 } LexState;
 
 

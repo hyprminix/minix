@@ -1,7 +1,5 @@
-/*	$NetBSD: lctype.c,v 1.2 2015/02/02 14:03:05 lneto Exp $	*/
-
 /*
-** Id: lctype.c,v 1.12 2014/11/02 19:19:04 roberto Exp 
+** $Id: lctype.c,v 1.12.1.1 2017/04/19 17:20:42 roberto Exp $
 ** 'ctype' functions for Lua
 ** See Copyright Notice in lua.h
 */
@@ -16,9 +14,7 @@
 
 #if !LUA_USE_CTYPE	/* { */
 
-#ifndef _KERNEL
 #include <limits.h>
-#endif
 
 LUAI_DDEF const lu_byte luai_ctype_[UCHAR_MAX + 2] = {
   0x00,  /* EOZ */

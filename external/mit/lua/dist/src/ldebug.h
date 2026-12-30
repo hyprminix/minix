@@ -1,7 +1,5 @@
-/*	$NetBSD: ldebug.h,v 1.4 2015/10/08 13:21:00 mbalmer Exp $	*/
-
 /*
-** Id: ldebug.h,v 2.14 2015/05/22 17:45:56 roberto Exp 
+** $Id: ldebug.h,v 2.14.1.1 2017/04/19 17:20:42 roberto Exp $
 ** Auxiliary functions from Debug Interface module
 ** See Copyright Notice in lua.h
 */

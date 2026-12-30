@@ -1,10 +1,10 @@
-/*	$NetBSD: main.c,v 1.8 2014/07/16 07:41:43 mrg Exp $	*/
+/*	$NetBSD: main.c,v 1.31 2023/06/07 20:12:31 mrg Exp $	*/
 
 /*	$eterna: main.c,v 1.6 2011/11/18 09:21:15 mrg Exp $	*/
 /* from: eterna: bozohttpd.c,v 1.159 2009/05/23 02:14:30 mrg Exp 	*/
 
 /*
- * Copyright (c) 1997-2014 Matthew R. Green
+ * Copyright (c) 1997-2023 Matthew R. Green
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -58,65 +58,85 @@
 BOZO_DEAD static void
 usage(bozohttpd_t *httpd, char *progname)
 {
-	bozo_warn(httpd, "usage: %s [options] slashdir [virtualhostname]",
+	bozowarn(httpd, "usage: %s [options] slashdir [virtualhostname]",
 			progname);
-	bozo_warn(httpd, "options:");
-#ifndef NO_DEBUG
-	bozo_warn(httpd, "   -d\t\t\tenable debug support");
-#endif
-	bozo_warn(httpd, "   -s\t\t\talways log to stderr");
-#ifndef NO_USER_SUPPORT
-	bozo_warn(httpd, "   -u\t\t\tenable ~user/public_html support");
-	bozo_warn(httpd, "   -p dir\t\tchange `public_html' directory name]");
-#endif
-#ifndef NO_DYNAMIC_CONTENT
-	bozo_warn(httpd, "   -M arg t c c11\tadd this mime extenstion");
-#endif
-#ifndef NO_CGIBIN_SUPPORT
-#ifndef NO_DYNAMIC_CONTENT
-	bozo_warn(httpd, "   -C arg prog\t\tadd this CGI handler");
-#endif
-	bozo_warn(httpd,
-		"   -c cgibin\t\tenable cgi-bin support in this directory");
-#endif
-#ifndef NO_LUA_SUPPORT
-	bozo_warn(httpd, "   -L arg script\tadd this Lua script");
-#endif
-	bozo_warn(httpd, "   -I port\t\tbind or use on this port");
-#ifndef NO_DAEMON_MODE
-	bozo_warn(httpd, "   -b\t\t\tbackground and go into daemon mode");
-	bozo_warn(httpd, "   -f\t\t\tkeep daemon mode in the foreground");
-	bozo_warn(httpd,
-		"   -i address\t\tbind on this address (daemon mode only)");
-	bozo_warn(httpd, "   -P pidfile\t\tpath to the pid file to create");
-#endif
-	bozo_warn(httpd, "   -S version\t\tset server version string");
-	bozo_warn(httpd, "   -t dir\t\tchroot to `dir'");
-	bozo_warn(httpd, "   -U username\t\tchange user to `user'");
-	bozo_warn(httpd,
-		"   -e\t\t\tdon't clean the environment (-t and -U only)");
-	bozo_warn(httpd,
-		"   -v virtualroot\tenable virtual host support "
-		"in this directory");
-	bozo_warn(httpd,
-		"   -r\t\t\tmake sure sub-pages come from "
-		"this host via referrer");
-#ifndef NO_DIRINDEX_SUPPORT
-	bozo_warn(httpd,
-		"   -X\t\t\tenable automatic directory index support");
-	bozo_warn(httpd,
-		"   -H\t\t\thide files starting with a period (.)"
-		" in index mode");
-#endif
-	bozo_warn(httpd,
-		"   -x index\t\tchange default `index.html' file name");
-#ifndef NO_SSL_SUPPORT
-	bozo_warn(httpd,
-		"   -Z cert privkey\tspecify path to server certificate"
-			" and private key file\n"
-		"\t\t\tin pem format and enable bozohttpd in SSL mode");
-#endif /* NO_SSL_SUPPORT */
-	bozo_err(httpd, 1, "%s failed to start", progname);
+	bozowarn(httpd, "options:");
+
+	if (have_daemon_mode)
+		bozowarn(httpd, "   -b\t\t\tbackground in daemon mode");
+	if (have_cgibin &&
+	    have_dynamic_content)
+		bozowarn(httpd, "   -C suffix handler\tadd this CGI handler "
+				"for paths ending with `suffix'");
+	if (have_cgibin)
+		bozowarn(httpd, "   -c cgibin\t\tenable cgi-bin support in "
+				"this directory");
+	if (have_debug)
+		bozowarn(httpd, "   -d\t\t\tenable debug support");
+	if (have_user &&
+	    have_cgibin)
+		bozowarn(httpd, "   -E\t\t\tenable CGI support for user dirs");
+	if (have_core)
+		bozowarn(httpd, "   -e\t\t\tdon't clean the environment "
+				"(-t and -U only)");
+	if (have_daemon_mode)
+		bozowarn(httpd, "   -f\t\t\tforeground in daemon mode");
+	if (have_core)
+		bozowarn(httpd, "   -G\t\t\tprint version number and exit");
+	if (have_dirindex)
+		bozowarn(httpd, "   -H\t\t\thide files starting with a period "
+				"(.) in index mode");
+	if (have_core)
+		bozowarn(httpd, "   -I port\t\tbind or use on this port");
+	if (have_daemon_mode)
+		bozowarn(httpd, "   -i address\t\tbind on this address "
+				"(daemon mode only)");
+	if (have_lua)
+		bozowarn(httpd, "   -L prefix script\tadd this Lua script for "
+				"paths starting with `prefix'");
+	if (have_dynamic_content)
+		bozowarn(httpd, "   -M suffix t c c11\tadd this mime entry");
+	if (have_core)
+		bozowarn(httpd, "   -n\t\t\tdon't resolve host names");
+	if (have_daemon_mode)
+		bozowarn(httpd, "   -P pidfile\t\tpid file path");
+	if (have_user)
+		bozowarn(httpd, "   -p dir\t\t\"public_html\" directory name");
+	if (have_core)
+		bozowarn(httpd, "   -q\t\tquiet mode, no logging");
+	if (have_dirindex)
+		bozowarn(httpd, "   -R readme\t\tput readme file in footer "
+				"of directory index");
+	if (have_core) {
+		bozowarn(httpd, "   -S version\t\tset server version string");
+		bozowarn(httpd, "   -s\t\t\talways log to stderr");
+		bozowarn(httpd, "   -T type timeout\t"
+				"set <ssl|initial|header|request> timeout");
+		bozowarn(httpd, "   -t dir\t\tchroot to `dir'");
+		bozowarn(httpd, "   -U user\t\tchange user to `user'");
+	}
+	if (have_user)
+		bozowarn(httpd, "   -u\t\t\tenable ~user/public_html support");
+	if (have_core) {
+		bozowarn(httpd, "   -V\t\t\tUnknown virtual hosts go to "
+				"`slashdir'");
+		bozowarn(httpd, "   -v virtualroot\tenable virtual host "
+				"support in this directory");
+	}
+	if (have_dirindex)
+		bozowarn(httpd, "   -X\t\t\tdirectory index support");
+	if (have_core)
+		bozowarn(httpd, "   -x index\t\tdefault \"index.html\" "
+				"file name");
+	if (have_ssl) {
+		bozowarn(httpd, "   -Z cert privkey\tspecify path to server "
+				"certificate and private key file\n"
+				"\t\t\tin pem format and enable bozohttpd in "
+				"SSL mode");
+		bozowarn(httpd, "   -z ciphers\t\tspecify SSL ciphers");
+	}
+
+	bozoerr(httpd, 1, "%s failed to start", progname);
 }
 
 int
@@ -126,6 +146,7 @@ main(int argc, char **argv)
 	bozohttpd_t	 httpd;
 	bozoprefs_t	 prefs;
 	char		*progname;
+	const char	*val;
 	int		 c;
 
 	(void) memset(&httpd, 0x0, sizeof(httpd));
@@ -140,191 +161,243 @@ main(int argc, char **argv)
 
 	bozo_set_defaults(&httpd, &prefs);
 
+	/*
+	 * -r option was removed, do not reuse it for a while
+	 */
+
 	while ((c = getopt(argc, argv,
-	    "C:HI:L:M:P:S:U:VXZ:bc:defhi:np:rst:uv:x:z:")) != -1) {
-		switch(c) {
+	    "C:EGHI:L:M:m:P:R:S:T:U:VXZ:bc:defhi:np:qst:uv:x:z:")) != -1) {
+		switch (c) {
 
-		case 'L':
-#ifdef NO_LUA_SUPPORT
-			bozo_err(&httpd, 1,
-				"Lua support is not enabled");
-			/* NOTREACHED */
-#else
-			/* make sure there's two argument */
-			if (argc - optind < 1)
-				usage(&httpd, progname);
-			bozo_add_lua_map(&httpd, optarg, argv[optind]);
-			optind++;
-			break;
-#endif /* NO_LUA_SUPPORT */
-		case 'M':
-#ifdef NO_DYNAMIC_CONTENT
-			bozo_err(&httpd, 1,
-				"dynamic mime content support is not enabled");
-			/* NOTREACHED */
-#else
-			/* make sure there's four arguments */
-			if (argc - optind < 3)
-				usage(&httpd, progname);
-			bozo_add_content_map_mime(&httpd, optarg, argv[optind],
-			    argv[optind+1], argv[optind+2]);
-			optind += 3;
-			break;
-#endif /* NO_DYNAMIC_CONTENT */
-
-		case 'n':
-			bozo_set_pref(&prefs, "numeric", "true");
-			break;
-
-		case 'r':
-			bozo_set_pref(&prefs, "trusted referal", "true");
-			break;
-
-		case 's':
-			bozo_set_pref(&prefs, "log to stderr", "true");
-			break;
-
-		case 'S':
-			bozo_set_pref(&prefs, "server software", optarg);
-			break;
-		case 'Z':
-#ifdef NO_SSL_SUPPORT
-			bozo_err(&httpd, 1, "ssl support is not enabled");
-			/* NOT REACHED */
-#else
-			/* make sure there's two arguments */
-			if (argc - optind < 1)
-				usage(&httpd, progname);
-			bozo_ssl_set_opts(&httpd, optarg, argv[optind++]);
-			break;
-#endif /* NO_SSL_SUPPORT */
-		case 'U':
-			bozo_set_pref(&prefs, "username", optarg);
-			break;
-
-		case 'V':
-			bozo_set_pref(&prefs, "unknown slash", "true");
-			break;
-
-		case 'v':
-			bozo_set_pref(&prefs, "virtual base", optarg);
-			break;
-
-		case 'x':
-			bozo_set_pref(&prefs, "index.html", optarg);
-			break;
-
-		case 'I':
-			bozo_set_pref(&prefs, "port number", optarg);
-			break;
-
-#ifdef NO_DAEMON_MODE
 		case 'b':
-		case 'e':
-		case 'f':
-		case 'i':
-		case 'P':
-			bozo_err(&httpd, 1, "Daemon mode is not enabled");
-			/* NOTREACHED */
-#else
-		case 'b':
+			if (!have_daemon_mode)
+ no_daemon_mode:
+				bozoerr(&httpd, 1, "Daemon mode not enabled");
+
 			/*
 			 * test suite support - undocumented
 			 * background == 2 (aka, -b -b) means to
 			 * only process 1 per kid
 			 */
-			if (bozo_get_pref(&prefs, "background") == NULL) {
-				bozo_set_pref(&prefs, "background", "1");
-			} else {
-				bozo_set_pref(&prefs, "background", "2");
-			}
-			break;
-
-		case 'e':
-			bozo_set_pref(&prefs, "dirty environment", "true");
-			break;
-
-		case 'f':
-			bozo_set_pref(&prefs, "foreground", "true");
-			break;
-
-		case 'i':
-			bozo_set_pref(&prefs, "bind address", optarg);
-			break;
-
-		case 'P':
-			bozo_set_pref(&prefs, "pid file", optarg);
-			break;
-#endif /* NO_DAEMON_MODE */
-
-#ifdef NO_CGIBIN_SUPPORT
-		case 'c':
-		case 'C':
-			bozo_err(&httpd, 1, "CGI is not enabled");
-			/* NOTREACHED */
-#else
-		case 'c':
-			bozo_cgi_setbin(&httpd, optarg);
+			val = bozo_get_pref(&prefs, "background") == NULL ?
+			    "1" : "2";
+			bozo_set_pref(&httpd, &prefs, "background", val);
 			break;
 
 		case 'C':
-#  ifdef NO_DYNAMIC_CONTENT
-			bozo_err(&httpd, 1,
-				"dynamic CGI handler support is not enabled");
-			/* NOTREACHED */
-#  else
+			if (!have_dynamic_content ||
+			    !have_cgibin)
+				bozoerr(&httpd, 1,
+				    "dynamic CGI handler support not enabled");
+
 			/* make sure there's two arguments */
 			if (argc - optind < 1)
 				usage(&httpd, progname);
 			bozo_add_content_map_cgi(&httpd, optarg,
 					argv[optind++]);
 			break;
-#  endif /* NO_DYNAMIC_CONTENT */
-#endif /* NO_CGIBIN_SUPPORT */
+
+		case 'c':
+			if (!have_cgibin)
+				bozoerr(&httpd, 1, "CGI not enabled");
+
+			bozo_cgi_setbin(&httpd, optarg);
+			break;
 
 		case 'd':
+			if (!have_debug)
+				bozowarn(&httpd, "Debugging not enabled");
 			httpd.debug++;
-#ifdef NO_DEBUG
-			if (httpd.debug == 1)
-				bozo_warn(&httpd, "Debugging is not enabled");
-#endif /* NO_DEBUG */
+			break;
+
+		case 'E':
+			if (!have_user ||
+			    !have_cgibin)
+				bozoerr(&httpd, 1, "CGI not enabled");
+
+			bozo_set_pref(&httpd, &prefs, "enable user cgibin",
+				      "true");
+			break;
+
+		case 'e':
+			bozo_set_pref(&httpd, &prefs, "dirty environment",
+				      "true");
+			break;
+
+		case 'f':
+			if (!have_daemon_mode)
+				goto no_daemon_mode;
+
+			bozo_set_pref(&httpd, &prefs, "foreground", "true");
+			break;
+
+		case 'G':
+			{
+				char	version[128];
+
+				bozo_get_version(version, sizeof(version));
+				printf("bozohttpd version %s\n", version);
+			}
+			return 0;
+
+		case 'H':
+			if (!have_dirindex)
+ no_dirindex_support:
+				bozoerr(&httpd, 1,
+					"directory indexing not enabled");
+
+			bozo_set_pref(&httpd, &prefs, "hide dots", "true");
+			break;
+
+		case 'I':
+			bozo_set_pref(&httpd, &prefs, "port number", optarg);
+			break;
+
+		case 'i':
+			if (!have_daemon_mode)
+				goto no_daemon_mode;
+
+			bozo_set_pref(&httpd, &prefs, "bind address", optarg);
+			break;
+
+		case 'L':
+			if (!have_lua)
+				bozoerr(&httpd, 1, "Lua support not enabled");
+
+			/* make sure there's two argument */
+			if (argc - optind < 1)
+				usage(&httpd, progname);
+			bozo_add_lua_map(&httpd, optarg, argv[optind]);
+			optind++;
+			break;
+
+		case 'M':
+			if (!have_dynamic_content)
+				bozoerr(&httpd, 1,
+				    "dynamic mime content support not enabled");
+
+			/* make sure there're four arguments */
+			if (argc - optind < 3)
+				usage(&httpd, progname);
+			bozo_add_content_map_mime(&httpd, optarg, argv[optind],
+			    argv[optind+1], argv[optind+2]);
+			optind += 3;
+			break;
+
+		case 'm':
+			if (!have_ssl)
+				goto no_ssl;
+
+			httpd.ssl_min_proto = optarg;
+			debug((&httpd, DEBUG_NORMAL,
+			    "using minimum protocol version: %s", optarg));
+			break;
+
+		case 'n':
+			bozo_set_pref(&httpd, &prefs, "numeric", "true");
+			break;
+
+		case 'P':
+			if (!have_daemon_mode)
+				goto no_daemon_mode;
+
+			bozo_set_pref(&httpd, &prefs, "pid file", optarg);
+			break;
+
+		case 'p':
+			if (!have_user)
+ no_user_support:
+				bozoerr(&httpd, 1, "User support not enabled");
+
+			bozo_set_pref(&httpd, &prefs, "public_html", optarg);
+			break;
+
+		case 'q':
+			bozo_set_pref(&httpd, &prefs, "no log", "true");
+			break;
+
+		case 'R':
+			if (!have_dirindex)
+				goto no_dirindex_support;
+
+			bozo_set_pref(&httpd, &prefs, "directory index readme",
+				      optarg);
+			break;
+
+		case 'S':
+			bozo_set_pref(&httpd, &prefs, "server software",
+				      optarg);
+			break;
+
+		case 's':
+			bozo_set_pref(&httpd, &prefs, "log to stderr", "true");
+			break;
+
+		case 'T':
+			/* make sure there're two arguments */
+			if (argc - optind < 1)
+				usage(&httpd, progname);
+			if (bozo_set_timeout(&httpd, &prefs,
+					     optarg, argv[optind])) {
+				bozoerr(&httpd, 1,
+					"invalid type '%s'", optarg);
+				/* NOTREACHED */
+			}
+			optind++;
 			break;
 
 		case 't':
-			bozo_set_pref(&prefs, "chroot dir", optarg);
+			bozo_set_pref(&httpd, &prefs, "chroot dir", optarg);
 			break;
 
-#ifdef NO_USER_SUPPORT
-		case 'p':
-		case 'u':
-			bozo_err(&httpd, 1, "User support is not enabled");
-			/* NOTREACHED */
-#else
-		case 'p':
-			bozo_set_pref(&prefs, "public_html", optarg);
+		case 'U':
+			bozo_set_pref(&httpd, &prefs, "username", optarg);
 			break;
 
 		case 'u':
-			bozo_set_pref(&prefs, "enable users", "true");
-			break;
-#endif /* NO_USER_SUPPORT */
+			if (!have_user)
+				goto no_user_support;
 
-#ifdef NO_DIRINDEX_SUPPORT
-		case 'H':
+			bozo_set_pref(&httpd, &prefs, "enable users", "true");
+			break;
+
+		case 'V':
+			bozo_set_pref(&httpd, &prefs, "unknown slash", "true");
+			break;
+
+		case 'v':
+			bozo_set_pref(&httpd, &prefs, "virtual base", optarg);
+			break;
+
 		case 'X':
-			bozo_err(&httpd, 1,
-				"directory indexing is not enabled");
-			/* NOTREACHED */
-#else
-		case 'H':
-			bozo_set_pref(&prefs, "hide dots", "true");
+			if (!have_dirindex)
+				goto no_dirindex_support;
+
+			bozo_set_pref(&httpd, &prefs, "directory indexing",
+				      "true");
 			break;
 
-		case 'X':
-			bozo_set_pref(&prefs, "directory indexing", "true");
+		case 'x':
+			bozo_set_pref(&httpd, &prefs, "index.html", optarg);
 			break;
 
-#endif /* NO_DIRINDEX_SUPPORT */
+		case 'Z':
+			if (!have_ssl)
+ no_ssl:
+				bozoerr(&httpd, 1, "ssl support not enabled");
+
+			/* make sure there's two arguments */
+			if (argc - optind < 1)
+				usage(&httpd, progname);
+			bozo_ssl_set_opts(&httpd, optarg, argv[optind++]);
+			break;
+
+		case 'z':
+			if (!have_ssl)
+				goto no_ssl;
+
+			bozo_ssl_set_ciphers(&httpd, optarg);
+			break;
 
 		default:
 			usage(&httpd, progname);
@@ -351,6 +424,8 @@ main(int argc, char **argv)
 			bozo_clean_request(request);
 		}
 	} while (httpd.background);
+
+	bozo_cleanup(&httpd, &prefs);
 
 	return (0);
 }

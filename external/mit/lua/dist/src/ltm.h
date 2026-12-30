@@ -1,7 +1,5 @@
-/*	$NetBSD: ltm.h,v 1.3 2015/02/02 14:03:05 lneto Exp $	*/
-
 /*
-** Id: ltm.h,v 2.21 2014/10/25 11:50:46 roberto Exp 
+** $Id: ltm.h,v 2.22.1.1 2017/04/19 17:20:42 roberto Exp $
 ** Tag methods
 ** See Copyright Notice in lua.h
 */
@@ -28,10 +26,8 @@ typedef enum {
   TM_SUB,
   TM_MUL,
   TM_MOD,
-#ifndef _KERNEL
   TM_POW,
   TM_DIV,
-#endif
   TM_IDIV,
   TM_BAND,
   TM_BOR,
@@ -55,10 +51,11 @@ typedef enum {
 #define fasttm(l,et,e)	gfasttm(G(l), et, e)
 
 #define ttypename(x)	luaT_typenames_[(x) + 1]
-#define objtypename(x)	ttypename(ttnov(x))
 
 LUAI_DDEC const char *const luaT_typenames_[LUA_TOTALTAGS];
 
+
+LUAI_FUNC const char *luaT_objtypename (lua_State *L, const TValue *o);
 
 LUAI_FUNC const TValue *luaT_gettm (Table *events, TMS event, TString *ename);
 LUAI_FUNC const TValue *luaT_gettmbyobj (lua_State *L, const TValue *o,

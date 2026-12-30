@@ -27,6 +27,10 @@
 
 #define _CPUF_I386_PAE		18	/* Page Address Extension */
 #define _CPUF_I386_NX		19	/* No-execute pages (amd64 only) */
+#define _CPUF_I386_SMEP		20	/* Kernel can not execute user pages
+					 * (amd64 only) */
+#define _CPUF_I386_SMAP		21	/* Kernel can not access user pages
+					 * (amd64 only) */
 
 int _cpufeature(int featureno);
 

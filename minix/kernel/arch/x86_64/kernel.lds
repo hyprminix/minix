@@ -16,7 +16,7 @@ SECTIONS
 	__k_unpaged__kern_unpaged_start = .;
 
 	.unpaged_text : { unpaged_*.o(.text) }
-	.unpaged_data ALIGN(4096) : { unpaged_*.o(.data .rodata*) }
+	.unpaged_data ALIGN(4096) : { unpaged_*.o(.data .rodata* .smap_*) }
 	.unpaged_bss  ALIGN(4096) : { unpaged_*.o(.bss COMMON) }
 	__k_unpaged__kern_unpaged_end = .;
 
@@ -35,7 +35,12 @@ SECTIONS
 	. = ALIGN(4096); usermapped_nonglo_start = .;
 	.usermapped : AT(ADDR(.usermapped) - _kern_offset) { *(.usermapped) }
 	. = ALIGN(4096); usermapped_end = .;
-	.data ALIGN(4096) : AT(ADDR(.data) - _kern_offset) { *(.data .rodata* ) }
+	.data ALIGN(4096) : AT(ADDR(.data) - _kern_offset) { *(.data .rodata* )
+		/* where STAC and CLAC go, see sconst.h */
+		. = ALIGN(8);
+		smap_stac_start = .; *(.smap_stac) smap_stac_end = .;
+		smap_clac_start = .; *(.smap_clac) smap_clac_end = .;
+	}
 	. = ALIGN(4096);
 	.bss ALIGN(4096)  : AT(ADDR(.bss) - _kern_offset) { *(.bss* COMMON)
 		__k_unpaged__kern_size = . - _kern_vir_base;

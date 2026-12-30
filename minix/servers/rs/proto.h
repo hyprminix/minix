@@ -6,7 +6,7 @@ struct rprocupd;
 
 /* exec.c */
 int srv_execve(int proc_e, char *exec, size_t exec_len, char *progname,
-	char *argv[], char **env);
+	char *argv[], char **env, endpoint_t old_e);
 
 /* main.c */
 int main(void);

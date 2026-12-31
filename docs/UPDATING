@@ -1,3 +1,8 @@
+20261231:
+	mergesort(3) with 0 elements returns at once.  It used to compare and
+	exchange what is next to the array.  Update libc, and rebuild static
+	programs that sort empty lists with it.
+
 20261229:
 	MINIX 4.0.9: OS_RELEASE is 4.0.9 and OS_REV 400000900.  mpkg uses the
 	4.0.9 repository from now on.  Its packages are built with GCC 13.5

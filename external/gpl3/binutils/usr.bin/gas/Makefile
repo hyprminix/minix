@@ -8,10 +8,9 @@ TOP=		${NETBSDSRCDIR}/external/gpl3/binutils
 .include "${.CURDIR}/arch/${BINUTILS_MACHINE_ARCH}/defs.mk"
 
 PROG=		as
-SRCS=		${G_OBJS:Nitbl-[pl]*:Nm68k-parse.o:.o=.c} \
-		${G_OBJS:Mitbl-parse.o:.o=.y} \
-		${G_OBJS:Mitbl-lex-wrapper.o:S/-wrapper.o/.l/} \
-		${G_OBJS:Mm68k-parse.o:.o=.y}
+SRCS=		${G_as_new_OBJECTS:.o=.c} \
+		${G_TARG_CPU_O:T:.o=.c} ${G_OBJ_FORMAT_O:T:.o=.c} \
+		${G_ATOF_TARG_O:T:.o=.c}
 
 COPTS.obj-elf.c = -Wno-stack-protector
 COPTS.atof-generic.c = -Wno-stack-protector
@@ -28,7 +27,7 @@ PROGDPLIBS+=	opcodes	${TOP}/${BFDSUBDIR}/libopcodes
 PROGDPLIBS+=	bfd	${TOP}/${BFDSUBDIR}/libbfd
 PROGDPLIBS+=	iberty	${TOP}/${BFDSUBDIR}/libiberty
 
-TEXINFO=	as.texinfo
+TEXINFO=	as.texi
 COMMONOBJDIR!=	cd ${TOP}/usr.bin/common && ${PRINTOBJDIR}
 INFOFLAGS=	-I${DIST}/gas/doc -I${COMMONOBJDIR} -I${DIST}/libiberty
 

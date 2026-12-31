@@ -18,7 +18,8 @@ CPPFLAGS+=	-I${.CURDIR}/arch/${BINUTILS_MACHINE_ARCH} \
 		-DTARGET=\"${G_target_alias}\" \
 		-DBINDIR=\"/usr/bin\" \
 		-DTOOLBINDIR=\"/usr/bin\" \
-		-DENABLE_PLUGINS
+		-DENABLE_PLUGINS \
+		${G_ELF_CFLAGS}
 
 .if defined(__MINIX)
 CPPFLAGS+=	\
@@ -31,7 +32,7 @@ COPTS.ldgram.c = -Wno-stack-protector
 PROGDPLIBS+=	bfd	${TOP}/${BFDSUBDIR}/libbfd
 PROGDPLIBS+=	iberty 	${TOP}/${BFDSUBDIR}/libiberty
 
-TEXINFO=	${G_TEXINFOS}
+TEXINFO=	ld.texi
 COMMONOBJDIR!=	cd ${TOP}/usr.bin/common && ${PRINTOBJDIR}
 INFOFLAGS=	-I${COMMONOBJDIR} -I${DIST}/ld -I${DIST}/bfd/doc -I${DIST}/libiberty
 
@@ -40,7 +41,6 @@ FILESDIR=	${SCRIPTSDIR}/ldscripts
 .PATH: ${COMMONOBJDIR} ${DIST}/ld ${DIST}/ld/emulparams \
 	${DIST}/ld/emultempl ${DIST}/ld/scripttempl ldscripts
 
-BUILDSYMLINKS+=	${G_STRINGIFY} stringify.sed
 BUILDSYMLINKS+=	gen-doc.texi configdoc.texi
 
 ${PROG}.info: configdoc.texi bfdver.texi
@@ -52,7 +52,8 @@ ${PROG}.info: configdoc.texi bfdver.texi
 
 .depend.${f}: ${f}.sh
 	${_MKTARGET_CREATE}
-	(srcdir=${DIST}/ld EMULATION_NAME=$f . ${>:M*.sh} && \
+	(source_sh() { . "$$1"; }; \
+		srcdir=${DIST}/ld; EMULATION_NAME=$f; . ${>:M*.sh} && \
 		if [ x"$$TEMPLATE_NAME" != x ]; then \
 			temp_name=$$TEMPLATE_NAME.em; \
 		else \
@@ -88,15 +89,14 @@ EMUL_LIB_PATH.${f}=/usr/lib
 EMUL_LIB_PATH.${f}=/usr/lib
 . endif
 
-#GENSCRIPTS = LIB_PATH='${LIB_PATH}' $(SHELL) $(srcdir)/genscripts.sh "${srcdir}" "${libdir}" "${prefix}" "${exec_prefix}" @host@ @target@ @ta rget_alias@ "@EMULATION_LIBPATH@" "@NATIVE_LIB_DIRS@" @use_sysroot@
-
-e${f}.c: ${DIST}/ld/genscripts.sh ${.CURDIR}/Makefile stringify.sed
+e${f}.c: ${DIST}/ld/genscripts.sh ${.CURDIR}/Makefile
 	${_MKTARGET_CREATE}
-	unset MACHINE || true; \
-	LIB_PATH=${EMUL_LIB_PATH.${f}} NATIVE=yes \
-		${HOST_SH} ${DIST}/ld/genscripts.sh ${DIST}/ld ${LIBDIR} "/usr" "/usr/bin" \
+	mkdir -p ldscripts
+	unset MACHINE || true; COMPILE_IN=yes \
+	${HOST_SH} ${DIST}/ld/genscripts.sh ${DIST}/ld ${LIBDIR} "/usr" "/usr" \
 		${G_target_alias} ${G_target_alias} ${G_target_alias} \
-		${G_EMUL} ${LIBDIR} yes ${G_enable_initfini_array}  ${f} "${G_target_alias}"
+		"" "${EMUL_LIB_PATH.${f}}" "${G_EMULATION_LIBPATH}" ${LIBDIR} \
+		yes ${G_enable_initfini_array} ${f} "${G_target_alias}"
 
 .if (${BINUTILS_MACHINE_ARCH} == "x86_64" && !defined(__MINIX)) \
     || ${BINUTILS_MACHINE_ARCH} == "sparc64" \

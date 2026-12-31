@@ -1,4 +1,14 @@
 20261231:
+	binutils 2.47 instead of 2.23.2, for the build tools as well as for the
+	system.  fetch.sh checks the download and replaces older sources by
+	itself.  Building the tools needs GNU make on the build host, as gmake
+	or make.  libbfd and libopcodes are now libbfd.so.14 and
+	libopcodes.so.7: rebuild programs that use them.  The linker no longer
+	marks the stack executable when an object file does not say, and it
+	aligns programs to 4 KB instead of 2 MB.  gold is gone, and with it
+	MKBITCODE and MKMAGIC.  Do a clean build.
+
+20261231:
 	wait(2) returns, and SIGCHLD arrives, only once the files of the child
 	are closed and its memory is free.  Both used to come first, so that a
 	parent could find a pipe or port of the child still open, or crash for

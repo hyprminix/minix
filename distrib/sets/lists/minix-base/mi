@@ -811,8 +811,10 @@
 ./usr/lib/libatf-c.so.0                                 minix-base      atf
 ./usr/lib/libatf-c.so                                   minix-base      atf
 ./usr/lib/libatf-c_pic.a                                minix-base      atf
-./usr/lib/libbfd.so.13.0                                minix-base      binutils
-./usr/lib/libbfd.so.13                                  minix-base      binutils
+./usr/lib/libbfd.so.14.0                                minix-base      binutils
+./usr/lib/libbfd.so.13.0                                minix-base      obsolete
+./usr/lib/libbfd.so.14                                  minix-base      binutils
+./usr/lib/libbfd.so.13                                  minix-base      obsolete
 ./usr/lib/libbind9.so                                   minix-base      obsolete
 ./usr/lib/libbind9.so.8                                 minix-base      obsolete
 ./usr/lib/libbind9.so.8.2                               minix-base      obsolete
@@ -976,8 +978,10 @@
 ./usr/lib/libobjc.so.4                                  minix-base      gcc=5
 ./usr/lib/libobjc.so                                    minix-base      gcc
 ./usr/lib/libobjc_pic.a                                 minix-base      gcc=5
-./usr/lib/libopcodes.so.6.0                             minix-base      binutils
-./usr/lib/libopcodes.so.6                               minix-base      binutils
+./usr/lib/libopcodes.so.7.0                             minix-base      binutils
+./usr/lib/libopcodes.so.6.0                             minix-base      obsolete
+./usr/lib/libopcodes.so.7                               minix-base      binutils
+./usr/lib/libopcodes.so.6                               minix-base      obsolete
 ./usr/lib/libpcap.so                                    minix-base
 ./usr/lib/libpcap.so.10                                 minix-base
 ./usr/lib/libpcap.so.10.2                               minix-base

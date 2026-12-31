@@ -11,6 +11,7 @@ TOP=		${NETBSDSRCDIR}/external/gpl3/binutils
 
 .include "${.CURDIR}/../common/Makefile.inc"
 .include "${.CURDIR}/../common/arch/${BINUTILS_MACHINE_ARCH}/defs.mk"
+G_PROGRAMS=	${G_bin_PROGRAMS} ${G_noinst_PROGRAMS}
 
 # Might end in "-new" in GNU makefile
 XPROG=		${PROG:c++filt=cxxfilt}
@@ -18,7 +19,7 @@ BUPROG=		${G_PROGRAMS:M${XPROG}*:S/-/_/}
 
 SRCS=		${G_${BUPROG}_OBJECTS:.o=.c} \
 		${G_${BUPROG}_DEPENDENCIES:M*.o:.o=.c}
-MAN=		${G_man_MANS:M${PROG}.1}
+MAN=		${G_man_MANS:T:M${PROG}.1}
 
 CPPFLAGS+=	-I${.CURDIR}/../common/arch/${BINUTILS_MACHINE_ARCH}
 
@@ -32,6 +33,14 @@ PROGDPLIBS+=	bfd	${TOP}/${BFDSUBDIR}/libbfd
 
 .if !empty(G_${BUPROG}_DEPENDENCIES:M*/libiberty*)
 PROGDPLIBS+=	iberty	${TOP}/${BFDSUBDIR}/libiberty
+.endif
+
+# libsframe is part of libbfd; readelf does without the latter.
+.if !empty(G_${BUPROG}_DEPENDENCIES:M*/libsframe*) && \
+    empty(G_${BUPROG}_DEPENDENCIES:M*/libbfd*)
+SRCS+=		sframe.c sframe-dump.c sframe-error.c
+CPPFLAGS.sframe.c+=	-I${DIST}/libctf	# swap.h
+.PATH: ${DIST}/libsframe
 .endif
 
 .PATH: ${DIST}/binutils ${DIST}/binutils/doc

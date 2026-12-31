@@ -1,4 +1,13 @@
 20261231:
+	wait(2) returns, and SIGCHLD arrives, only once the files of the child
+	are closed and its memory is free.  Both used to come first, so that a
+	parent could find a pipe or port of the child still open, or crash for
+	lack of memory.  System services are an exception: RS learns of their
+	end at once.  A wait(2) right after kill(pid, SIGKILL) may now really
+	have to wait, and then fail with EINTR if a signal handler runs, as on
+	other systems.  Update pm.
+
+20261231:
 	MINIX 4.0.10: OS_RELEASE is 4.0.10 and OS_REV 400001000.  mpkg uses
 	the 4.0.10 repository from now on.
 

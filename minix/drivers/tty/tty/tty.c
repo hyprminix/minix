@@ -1052,8 +1052,11 @@ int count;			/* number of input characters */
 			continue;	/* do not store the escape */
 		}
 
-		/* REPRINT (^R) to reprint echoed characters? */
-		if (ch == tp->tty_termios.c_cc[VREPRINT]) {
+		/* REPRINT (^R) to reprint echoed characters?  A part of line
+		 * editing: a key like others outside of canonical mode.
+		 */
+		if ((tp->tty_termios.c_lflag & ICANON) &&
+		    ch == tp->tty_termios.c_cc[VREPRINT]) {
 			reprint(tp);
 			continue;
 		}
@@ -1127,17 +1130,21 @@ int count;			/* number of input characters */
 	}
 
 	if (tp->tty_termios.c_lflag & ISIG) {
-		/* Check for INTR, QUIT and STATUS characters. */
+		/* Check for INTR, QUIT and STATUS characters, the last one
+		 * (^T) in canonical mode only, as in NetBSD.
+		 */
 		int sig = -1;
 		if (ch == tp->tty_termios.c_cc[VINTR])
 			sig = SIGINT;
 		else if(ch == tp->tty_termios.c_cc[VQUIT])
 			sig = SIGQUIT;
-		else if(ch == tp->tty_termios.c_cc[VSTATUS])
+		else if((tp->tty_termios.c_lflag & ICANON) &&
+		    ch == tp->tty_termios.c_cc[VSTATUS])
 			sig = SIGINFO;
 
 		if(sig >= 0) {
-			sigchar(tp, sig, 1);
+			/* STATUS leaves the input alone. */
+			sigchar(tp, sig, sig != SIGINFO);
 			(void) tty_echo(tp, ch);
 			continue;
 		}

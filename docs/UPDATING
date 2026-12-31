@@ -1,4 +1,16 @@
 20261231:
+	Processes ignore SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU unless they
+	catch them.  MINIX cannot stop processes except for ptrace(2), and
+	ended them instead: an editor that suspended itself took its shell and
+	terminal along.  A shell script that used one of these signals to end
+	a process has to use SIGTERM.
+
+	The REPRINT (^R) and STATUS (^T) characters of terminals only work in
+	canonical mode, as in NetBSD.  In other modes programs can read them.
+	STATUS no longer discards what was typed before it.  Update pm, tty
+	and pty.
+
+20261231:
 	mergesort(3) with 0 elements returns at once.  It used to compare and
 	exchange what is next to the array.  Update libc, and rebuild static
 	programs that sort empty lists with it.

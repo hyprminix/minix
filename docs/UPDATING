@@ -1,4 +1,8 @@
 20261231:
+	MINIX 4.0.10: OS_RELEASE is 4.0.10 and OS_REV 400001000.  mpkg uses
+	the 4.0.10 repository from now on.
+
+20261231:
 	Processes ignore SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU unless they
 	catch them.  MINIX cannot stop processes except for ptrace(2), and
 	ended them instead: an editor that suspended itself took its shell and

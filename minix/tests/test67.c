@@ -131,7 +131,7 @@ test_open_file_fork()
 int
 start_socket_client(int port, int flag)
 {
-	int fd_sock;
+	int fd_sock, tries;
 	struct hostent *he;
 	struct sockaddr_in server;
 
@@ -156,9 +156,19 @@ start_socket_client(int port, int flag)
 	memset(&server.sin_zero, '\0', sizeof(server.sin_zero));
 #endif
 	
-	if (connect(fd_sock, (struct sockaddr *) &server, sizeof(server)) < 0){
+	/* The server starts at the same time: it may not listen yet. */
+	for (tries = 0; connect(fd_sock, (struct sockaddr *) &server,
+	    sizeof(server)) < 0; tries++) {
+		if (errno == ECONNREFUSED && tries < 500) {
+			close(fd_sock);
+			usleep(10000);
+			if ((fd_sock = socket(PF_INET, SOCK_STREAM|flag, 0)) < 0)
+				e(4);
+			continue;
+		}
 		perror("Error connecting to server\n");
 		e(3);
+		break;
 	}
 
 	return fd_sock;
@@ -168,9 +178,7 @@ start_socket_client(int port, int flag)
 void
 start_socket_server(int port)
 {
-#if !defined(__minix)
 	int yes = 1;
-#endif
 	int fd_sock, fd_new;
 	struct sockaddr_in my_addr;
 	struct sockaddr_in other_addr;
@@ -192,13 +200,11 @@ start_socket_server(int port)
 #endif
 	
 	/* Reuse port number when invoking test often */
-#if !defined(__minix)
 	if (setsockopt(fd_sock, SOL_SOCKET, SO_REUSEADDR, &yes,
 	    sizeof(int)) < 0) {
 		perror("Error setting port reuse option\n");
 		e(2);
 	}
-#endif
 
 	/* Bind to port */
 	if (bind(fd_sock, (struct sockaddr *) &my_addr, sizeof(my_addr)) < 0) {
@@ -213,6 +219,7 @@ start_socket_server(int port)
 	}
 
 	/* Accept incoming connections */
+	other_size = sizeof(other_addr);
 	fd_new = accept(fd_sock, (struct sockaddr *) &other_addr, &other_size);
 
 	if (fd_new < 0) {

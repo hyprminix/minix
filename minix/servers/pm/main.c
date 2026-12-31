@@ -141,7 +141,12 @@ static int sef_cb_init_fresh(int UNUSED(type), sef_init_info_t *UNUSED(info))
   register struct boot_image *ip;
   static char core_sigs[] = { SIGQUIT, SIGILL, SIGTRAP, SIGABRT,
 				SIGEMT, SIGFPE, SIGBUS, SIGSEGV };
-  static char ign_sigs[] = { SIGCHLD, SIGWINCH, SIGCONT, SIGINFO };
+  /* The stop signals too: PM can stop a process for a debugger only, which
+   * gets them before the default action counts.  Ending the process instead
+   * is worse than going on.
+   */
+  static char ign_sigs[] = { SIGCHLD, SIGWINCH, SIGCONT, SIGINFO,
+				SIGSTOP, SIGTSTP, SIGTTIN, SIGTTOU };
   static char noign_sigs[] = { SIGILL, SIGTRAP, SIGEMT, SIGFPE,
 				SIGBUS, SIGSEGV };
   register struct mproc *rmp;

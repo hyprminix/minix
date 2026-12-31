@@ -117,13 +117,17 @@ mergesort(void *base, size_t nmemb, size_t size,
 	u_char *f1, *f2, *t, *b, *tp2, *q, *l1, *l2;
 	u_char *list2, *list1, *p2, *p, *last, **p1;
 
-	_DIAGASSERT(base != NULL);
+	_DIAGASSERT(base != NULL || nmemb == 0);
 	_DIAGASSERT(cmp != NULL);
 
 	if (size < PSIZE / 2) {		/* Pointers must fit into 2 * size. */
 		errno = EINVAL;
 		return (-1);
 	}
+
+	/* insertionsort() would run through all memory. */
+	if (nmemb == 0)
+		return (0);
 
 	/*
 	 * XXX

@@ -2,7 +2,7 @@
 PROG=	pfs
 SRCS=	pfs.c
 
-DPADD+=	${LIBFSDRIVER} ${LIBSYS}
-LDADD+=	-lfsdriver -lsys
+DPADD+=	${LIBMINIXFS} ${LIBFSDRIVER} ${LIBBDEV} ${LIBSYS}
+LDADD+=	-lminixfs -lfsdriver -lbdev -lsys
 
 .include <minix.service.mk>

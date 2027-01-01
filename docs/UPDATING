@@ -1,4 +1,12 @@
 20270101:
+	Disk image files on the root file system work with vnd(4): mkfs,
+	mount and dd hung the system.  PFS, not the root file system, now does
+	raw I/O on vnd devices.  "minix-service refresh" refuses services that
+	cannot start again without their state, such as ds, pm, vfs and the
+	file systems, where it used to stop the system.  Update the boot image
+	(rs, vfs, pfs) together with /etc/system.conf.
+
+20270101:
 	MINIX 4.0.12: OS_RELEASE is 4.0.12 and OS_REV 400001200.  mpkg uses
 	the 4.0.12 repository from now on.
 

@@ -226,7 +226,7 @@ bdev_reply(void)
 void
 bdev_up(devmajor_t maj)
 {
-	int r, found, bits;
+	int r, found, raw_pfs, bits;
 	struct filp *rfilp;
 	struct vmnt *vmp;
 	struct vnode *vp;
@@ -234,7 +234,7 @@ bdev_up(devmajor_t maj)
 
 	if (maj < 0 || maj >= NR_DEVICES) panic("VFS: out-of-bound major");
 	label = dmap[maj].dmap_label;
-	found = 0;
+	found = raw_pfs = 0;
 
 	/*
 	 * For each block-special file that was previously opened on the
@@ -256,6 +256,8 @@ bdev_up(devmajor_t maj)
 		}
 
 		found = 1;
+		if (vp->v_bfs_e == PFS_PROC_NR)
+			raw_pfs = 1;
 	}
 
 	/* Tell each affected mounted file system about the new endpoint. */
@@ -278,5 +280,9 @@ bdev_up(devmajor_t maj)
 		if (req_newdriver(ROOT_FS_E, makedev(maj, 0), label) != OK)
 			printf("VFS: error sending new driver label to %d\n",
 			    ROOT_FS_E);
+		/* Files that were opened on VND are handled by PFS. */
+		if (raw_pfs &&
+		    req_newdriver(PFS_PROC_NR, makedev(maj, 0), label) != OK)
+			printf("VFS: error sending new driver label to PFS\n");
 	}
 }

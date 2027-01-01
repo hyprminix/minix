@@ -64,6 +64,7 @@ struct rproc {
 
   int r_asr_count;		/* number of live updates with ASR */
   int r_restarts;		/* number of restarts (initially zero) */
+  int r_stateful;		/* set if a restart needs the old state */
   long r_backoff;		/* number of periods to wait before revive */
   unsigned r_flags; 		/* status and policy flags */
   int r_init_err;               /* error code at initialization time */

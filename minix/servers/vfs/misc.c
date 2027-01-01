@@ -279,6 +279,13 @@ int do_sync(void)
   struct vmnt *vmp;
   int r = OK;
 
+  /* PFS may have blocks of unmounted devices.  It has no root node.  Do this
+   * first: what it writes ends up in a file on one of the others.  At
+   * shutdown it is gone already.
+   */
+  if (find_vmnt(PFS_PROC_NR) != NULL)
+	req_sync(PFS_PROC_NR);
+
   for (vmp = &vmnt[0]; vmp < &vmnt[NR_MNTS]; ++vmp) {
 	if ((r = lock_vmnt(vmp, VMNT_READ)) != OK)
 		break;
@@ -301,7 +308,7 @@ int do_fsync(void)
   struct filp *rfilp;
   struct vmnt *vmp;
   dev_t dev;
-  int fd, r = OK;
+  int fd, raw_pfs, r = OK;
 
   fd = job_m_in.m_lc_vfs_fsync.fd;
 
@@ -309,7 +316,13 @@ int do_fsync(void)
 	return(err_code);
 
   dev = rfilp->filp_vno->v_dev;
+  raw_pfs = (S_ISBLK(rfilp->filp_vno->v_mode) &&
+	rfilp->filp_vno->v_bfs_e == PFS_PROC_NR);
   unlock_filp(rfilp);
+
+  /* The blocks of the device itself, for a VND that is not mounted. */
+  if (raw_pfs)
+	req_sync(PFS_PROC_NR);
 
   for (vmp = &vmnt[0]; vmp < &vmnt[NR_MNTS]; ++vmp) {
 	if (vmp->m_dev != dev) continue;

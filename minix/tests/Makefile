@@ -119,7 +119,7 @@ LDSTATIC.t125b=	-static
 LDSTATIC.t126b=	-static
 
 SCRIPTS+= run check-install testinterp.sh testsh1.sh testsh2.sh testmfs.sh \
-	  testisofs.sh testvnd.sh testkyua.sh testrelpol.sh testrmib.sh testrights.sh testsvcaddr.sh \
+	  testisofs.sh testvnd.sh testkyua.sh testrelpol.sh testrmib.sh testrights.sh testsvcaddr.sh testrefresh.sh \
 	  testtls.sh
 
 # test57loop.S is not linked into the .bcl file.

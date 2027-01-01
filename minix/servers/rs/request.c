@@ -412,6 +412,14 @@ int do_refresh(message *m_ptr)
   if((s = check_call_permission(m_ptr->m_source, RS_REFRESH, rp)) != OK)
       return s;
 
+  /* A service that depends on its state does not come back once it has been
+   * stopped, and the system stops with many of these: PM, VFS, DS, file
+   * systems.  The same goes for RS and VM.  A recovery script may know better.
+   */
+  if((rp->r_stateful || rp->r_pub->endpoint == RS_PROC_NR ||
+      rp->r_pub->endpoint == VM_PROC_NR) && rp->r_script[0] == '\0')
+      return ENOTSUP;
+
   /* Refresh service. */
   if(rs_verbose)
       printf("RS: %s refreshing\n", srv_to_string(rp));
@@ -500,6 +508,8 @@ int do_init_ready(message *m_ptr)
 
   if(rs_verbose)
       printf("RS: %s initialized\n", srv_to_string(rp));
+
+  rp->r_stateful = !!(m_ptr->m_rs_init.flags & SEF_INIT_STATEFUL);
 
   /* If updating, check if there is no service to update left. In that case,
    * end the update process. If VM has completed initialization as part of

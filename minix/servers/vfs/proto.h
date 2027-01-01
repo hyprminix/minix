@@ -146,6 +146,8 @@ int do_mount(void);
 int do_umount(void);
 int is_nonedev(dev_t dev);
 void mount_pfs(void);
+endpoint_t raw_bsf_endpt(dev_t dev);
+void use_files_bspec(struct dmap *dp);
 int mount_fs(dev_t dev, char mount_dev[PATH_MAX], char mount_path[PATH_MAX],
 	endpoint_t fs_e, int rdonly, char mount_type[FSTYPE_MAX],
 	char mount_label[LABEL_MAX]);

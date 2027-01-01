@@ -256,6 +256,7 @@
 ./usr/tests/minix-posix/testsh1                         minix-tests
 ./usr/tests/minix-posix/testsh2                         minix-tests
 ./usr/tests/minix-posix/testsvcaddr                       minix-tests
+./usr/tests/minix-posix/testrefresh                       minix-tests
 ./usr/tests/minix-posix/testtls                         minix-tests
 ./usr/tests/minix-posix/testvm                          minix-tests
 ./usr/tests/minix-posix/testvm.conf                     minix-tests

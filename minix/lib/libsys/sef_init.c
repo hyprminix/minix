@@ -114,6 +114,11 @@ static int process_init(int type, sef_init_info_t *info)
   m.m_source = sef_self_endpoint;
   m.m_type = RS_INIT;
   m.m_rs_init.result = result;
+  /* Such a service can take over the state of a crashed instance, but it has
+   * no way to start afresh.  RS must not stop it in order to restart it.
+   */
+  if (sef_init_cbs.sef_cb_init_restart == sef_cb_init_restart_generic)
+      m.m_rs_init.flags = SEF_INIT_STATEFUL;
   r = sef_init_cbs.sef_cb_init_response(&m);
   if (r != OK) {
       return r;

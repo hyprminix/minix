@@ -425,6 +425,67 @@ void mount_pfs(void)
 }
 
 /*===========================================================================*
+ *				raw_bsf_endpt				     *
+ *===========================================================================*/
+endpoint_t raw_bsf_endpt(dev_t dev)
+{
+/* Return the file system that handles block I/O on the given device while it
+ * is not mounted.  That is the root file system, except for the devices of a
+ * driver that does its own I/O on files (VND).  The file may be on the root
+ * file system, which would then wait for the driver while the driver waits for
+ * the root file system.  PFS has no files of its own that could be used.
+ */
+  devmajor_t maj = major(dev);
+
+  if (maj >= 0 && maj < NR_DEVICES && dmap[maj].dmap_uses_files)
+	return PFS_PROC_NR;
+
+  return ROOT_FS_E;
+}
+
+
+/*===========================================================================*
+ *				use_files_bspec				     *
+ *===========================================================================*/
+void use_files_bspec(struct dmap *dp)
+{
+/* The given block driver is about to do I/O on a file.  From now on, leave the
+ * root file system out of block I/O on its devices.  The caller is the driver
+ * itself, and an open call may be waiting for it with the block special file
+ * lock held, so we cannot take that lock here.  The device has no contents
+ * yet, so nothing can be left in the cache of the root file system either.
+ */
+  struct vnode *vp;
+  devmajor_t maj = (devmajor_t) (dp - dmap);
+
+  if (dp->dmap_uses_files)
+	return;
+
+  /* Character drivers may take files as well, and they share the table.  The
+   * request to a block driver comes in through an open block special file.
+   */
+  for (vp = &vnode[0]; vp < &vnode[NR_VNODES]; ++vp)
+	if (vp->v_ref_count > 0 && S_ISBLK(vp->v_mode) &&
+	    major(vp->v_sdev) == maj)
+		break;
+  if (vp == &vnode[NR_VNODES])
+	return;
+
+  if (req_newdriver(PFS_PROC_NR, makedev(maj, 0), dp->dmap_label) != OK) {
+	printf("VFS: error sending driver label to PFS\n");
+	return;
+  }
+
+  dp->dmap_uses_files = TRUE;
+
+  for (vp = &vnode[0]; vp < &vnode[NR_VNODES]; ++vp)
+	if (vp->v_ref_count > 0 && S_ISBLK(vp->v_mode) &&
+	    major(vp->v_sdev) == maj && vp->v_bfs_e == ROOT_FS_E)
+		vp->v_bfs_e = PFS_PROC_NR;
+}
+
+
+/*===========================================================================*
  *                              do_umount                                    *
  *===========================================================================*/
 int do_umount(void)
@@ -537,9 +598,9 @@ int unmount(
 
   unlock_vmnt(vmp);
 
-  /* The root FS will handle block I/O requests for this device now. */
+  /* The root FS (or PFS) will handle block I/O for this device now. */
   lock_bsf();
-  update_bspec(dev, ROOT_FS_E, 1 /* send new driver endpoint */);
+  update_bspec(dev, raw_bsf_endpt(dev), 1 /* send new driver endpoint */);
   unlock_bsf();
 
   return(OK);

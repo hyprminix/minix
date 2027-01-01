@@ -22,6 +22,7 @@ extern struct dmap {
   mutex_t dmap_lock;
   int dmap_recovering;
   int dmap_seen_tty;
+  int dmap_uses_files;		/* block driver does I/O on files (VND) */
 } dmap[];
 
 #endif

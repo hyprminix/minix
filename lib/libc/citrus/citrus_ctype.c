@@ -53,26 +53,14 @@ _citrus_ctype_rec_t _citrus_ctype_default = {
 	NULL				/* cc_module */
 };
 
-#ifdef _I18N_DYNAMIC
-
-static int _initctypemodule(_citrus_ctype_t, char const *, _citrus_module_t,
-			    void *, size_t, size_t);
-
 static int
-_initctypemodule(_citrus_ctype_t cc, char const *modname,
-		 _citrus_module_t handle, void *variable, size_t lenvar,
-		 size_t szpriv)
+_initctypemodule(_citrus_ctype_t cc, _citrus_ctype_getops_t getops,
+		 void *variable, size_t lenvar, size_t szpriv)
 {
 	int ret;
-	_citrus_ctype_getops_t getops;
 
 	_DIAGASSERT(cc != NULL);
 
-	cc->cc_module = handle;
-
-	getops = (_citrus_ctype_getops_t)_citrus_find_getops(cc->cc_module,
-							     modname,
-							     "ctype");
 	if (getops == NULL)
 		return (EINVAL);
 
@@ -138,6 +126,8 @@ bad:
 	return (ret);
 }
 
+#ifdef _I18N_DYNAMIC
+
 int
 _citrus_ctype_open(_citrus_ctype_t *rcc,
 		   char const *encname, void *variable, size_t lenvar,
@@ -165,7 +155,10 @@ _citrus_ctype_open(_citrus_ctype_t *rcc,
 		return (errno);
 	}
 
-	ret = _initctypemodule(cc, encname, handle, variable, lenvar, szpriv);
+	cc->cc_module = handle;
+	ret = _initctypemodule(cc,
+	    (_citrus_ctype_getops_t)_citrus_find_getops(handle, encname,
+	    "ctype"), variable, lenvar, szpriv);
 	if (ret) {
 		_citrus_unload_module(cc->cc_module);
 		free(cc);
@@ -194,23 +187,54 @@ _citrus_ctype_close(_citrus_ctype_t cc)
 #else
 /* !_I18N_DYNAMIC */
 
+/*
+ * MINIX: static programs cannot load modules, and have the C locale only.  A
+ * program that needs more can link in the UTF-8 module, as sh(1) does:
+ * LDADD+= -Wl,-u,_citrus_UTF8_ctype_getops ${DESTDIR}/usr/lib/i18n/libUTF8.a
+ */
+_CITRUS_CTYPE_GETOPS_FUNC(UTF8) __attribute__((__weak__));
+
 int
-/*ARGSUSED*/
 _citrus_ctype_open(_citrus_ctype_t *rcc,
 		   char const *encname, void *variable, size_t lenvar,
 		   size_t szpriv)
 {
+	_citrus_ctype_t cc;
+	int ret;
+
 	if (!strcmp(encname, _CITRUS_DEFAULT_CTYPE_NAME)) {
 		*rcc = &_citrus_ctype_default;
 		return (0);
 	}
-	return (EINVAL);
+	if (strcmp(encname, "UTF8") != 0 ||
+	    &_citrus_UTF8_ctype_getops == NULL)
+		return (EINVAL);
+
+	cc = calloc(1, sizeof(*cc));
+	if (cc == NULL)
+		return (errno);
+	ret = _initctypemodule(cc, _citrus_UTF8_ctype_getops, variable,
+	    lenvar, szpriv);
+	if (ret) {
+		free(cc);
+		return (ret);
+	}
+
+	*rcc = cc;
+
+	return (0);
 }
 
 void
-/*ARGSUSED*/
 _citrus_ctype_close(_citrus_ctype_t cc)
 {
+
+	if (cc == &_citrus_ctype_default)
+		return;
+
+	(*cc->cc_ops->co_uninit)(cc->cc_closure);
+	free(cc->cc_ops);
+	free(cc);
 }
 
 #endif

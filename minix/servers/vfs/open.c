@@ -202,9 +202,9 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
 
 			/* Check whether the device is mounted or not. If so,
 			 * then that FS is responsible for this device.
-			 * Otherwise we default to ROOT_FS.
+			 * Otherwise we default to ROOT_FS, or PFS for VND.
 			 */
-			vp->v_bfs_e = ROOT_FS_E; /* By default */
+			vp->v_bfs_e = raw_bsf_endpt(vp->v_sdev);
 			for (vmp = &vmnt[0]; vmp < &vmnt[NR_MNTS]; ++vmp)
 				if (vmp->m_dev == vp->v_sdev &&
 				    !(vmp->m_flags & VMNT_FORCEROOTBSF)) {
@@ -214,10 +214,11 @@ int common_open(char path[PATH_MAX], int oflags, mode_t omode, int for_exec)
 			/* Send the driver label to the file system that will
 			 * handle the block I/O requests (even when its label
 			 * and endpoint are known already), but only when it is
-			 * the root file system. Other file systems will
+			 * the root file system or PFS. Other file systems will
 			 * already have it anyway.
 			 */
-			if (vp->v_bfs_e != ROOT_FS_E) {
+			if (vp->v_bfs_e != ROOT_FS_E &&
+			    vp->v_bfs_e != PFS_PROC_NR) {
 				unlock_bsf();
 				break;
 			}

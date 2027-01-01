@@ -82,6 +82,7 @@ static int map_driver(const char label[LABEL_MAX], devmajor_t major,
 	 */
 	invalidate_filp_by_char_major(major);
 	dp->dmap_driver = NONE;
+	dp->dmap_uses_files = FALSE;
 	return(OK);
   }
 
@@ -96,6 +97,7 @@ static int map_driver(const char label[LABEL_MAX], devmajor_t major,
 
   /* Store driver I/O routines based on type of device */
   dp->dmap_driver = proc_nr_e;
+  dp->dmap_uses_files = FALSE;
 
   return(OK);
 }

@@ -195,6 +195,9 @@ services cannot be shut down.
 .PP
 Refreshes an existing system service identified by the given \fI<label>\fR.
 \fBRS\fR will kill the service and attempt to restart it.
+Services that cannot start again without the state of the running instance,
+such as \fBpm\fR, \fBvfs\fR, \fBds\fR and the file systems, are refused,
+unless they have a recovery script.
 .PP
 .SS
 \fBminix-service restart\fR \fI<label>\fR

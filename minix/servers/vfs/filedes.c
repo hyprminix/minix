@@ -496,7 +496,8 @@ close_filp(struct filp * f, int may_suspend)
 		dev = vp->v_sdev;
 		if (S_ISBLK(vp->v_mode))  {
 			lock_bsf();
-			if (vp->v_bfs_e == ROOT_FS_E && dev != ROOT_DEV) {
+			if ((vp->v_bfs_e == ROOT_FS_E && dev != ROOT_DEV) ||
+			    vp->v_bfs_e == PFS_PROC_NR) {
 				/* Invalidate the cache unless the special is
 				 * mounted. Be careful not to flush the root
 				 * file system either.
@@ -604,6 +605,7 @@ int do_copyfd(void)
  */
   struct fproc *rfp;
   struct filp *rfilp;
+  struct dmap *dp;
   endpoint_t endpt;
   int r, fd, what, flags, slot;
 
@@ -619,6 +621,12 @@ int do_copyfd(void)
 
   if (isokendpt(endpt, &slot) != OK) return(EINVAL);
   rfp = &fproc[slot];
+
+  /* A block driver that takes a file will do I/O on it.  This may block, so do
+   * it before looking up the file.
+   */
+  if (what == COPYFD_FROM && (dp = get_dmap_by_endpt(fp->fp_endpoint)) != NULL)
+	use_files_bspec(dp);
 
   /* FIXME: we should now check that the user process is indeed blocked on an
    * IOCTL or socket call, so that we can safely mess with its file

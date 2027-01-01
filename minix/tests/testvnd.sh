@@ -14,6 +14,7 @@ bomb() {
   umount /dev/vnd0 >/dev/null 2>&1
   vndconfig -u vnd1 >/dev/null 2>&1
   vndconfig -u vnd0 >/dev/null 2>&1
+  rm -f $ROOTIMG
   exit 1
 }
 
@@ -22,6 +23,7 @@ export PATH
 
 TESTDIR=DIR_VND
 export TESTDIR
+ROOTIMG=/root/.testvnd.$$
 
 echo -n "Test VND "
 
@@ -133,6 +135,37 @@ vndconfig -r vnd0 . 2>/dev/null && bomb "config to a directory should not work"
 vndconfig vnd0 /dev/vnd1 2>/dev/null && bomb "config to another vnd? horrible!"
 diskctl /dev/vnd1 flush >/dev/null || bomb "unable to flush vnd1"
 vndconfig -u vnd1
+
+# Test a file on the root file system.  The root file system normally handles
+# raw I/O on unmounted devices, and would wait for itself here.
+dd if=/dev/zero of=$ROOTIMG bs=4096 count=257 2>/dev/null || \
+  bomb "no space for $ROOTIMG"
+vndconfig vnd0 $ROOTIMG || bomb "unable to configure vnd0"
+dd if=/dev/vnd0 of=/dev/null bs=4096 count=257 2>/dev/null || bomb "dd failed"
+echo "raw data" | dd of=/dev/vnd0 bs=512 seek=2055 conv=sync 2>/dev/null || \
+  bomb "dd failed"
+[ "`dd if=$ROOTIMG bs=512 skip=2055 count=1 2>/dev/null | head -1`" = \
+  "raw data" ] || bomb "raw data did not arrive in the file"
+# The same while the device stays open, for sync(2).
+(echo "synced" | dd bs=512 seek=2054 count=1 conv=sync 2>/dev/null; sync
+  [ "`dd if=$ROOTIMG bs=512 skip=2054 count=1 2>/dev/null | head -1`" = \
+    "synced" ]) >/dev/vnd0 || bomb "sync did not write raw data"
+mkfs.mfs /dev/vnd0 || bomb "unable to mkfs vnd0"
+mount -t mfs /dev/vnd0 mnt0 >/dev/null || bomb "unable to mount vnd0"
+echo "$STRING" >mnt0/TEST || bomb "unable to create file on vnd0"
+umount /dev/vnd0 >/dev/null || bomb "unable to unmount vnd0"
+fsck_mfs -p /dev/vnd0 >/dev/null || bomb "fsck of vnd0 failed"
+mount -t mfs /dev/vnd0 mnt0 >/dev/null || bomb "unable to mount vnd0"
+[ "`cat mnt0/TEST`" = "$STRING" ] || bomb "test file was corrupted"
+umount /dev/vnd0 >/dev/null || bomb "unable to unmount vnd0"
+vndconfig -u vnd0 || bomb "unable to unconfigure vnd0"
+# Another driver process, and another file: nothing of the old one is left.
+dd if=/dev/zero of=$ROOTIMG bs=4096 count=257 2>/dev/null || bomb "dd failed"
+vndconfig vnd0 $ROOTIMG || bomb "unable to configure vnd0"
+[ "`dd if=/dev/vnd0 bs=4096 2>/dev/null | sha1`" = "`sha1 <$ROOTIMG`" ] || \
+  bomb "vnd0 has old data"
+vndconfig -u vnd0 || bomb "unable to unconfigure vnd0"
+rm -f $ROOTIMG
 
 # Test the low-level driver API.
 vndconfig vnd0 image0 || bomb "unable to configure vnd0"

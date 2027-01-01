@@ -1,7 +1,14 @@
 /* PFS - Pipe File Server */
 
+/*
+ * PFS also handles raw block I/O on unmounted devices whose driver does its
+ * own I/O on files: VND.  The root file system cannot do that, because the
+ * file may be on the root file system.
+ */
+
 #include <minix/drivers.h>
 #include <minix/fsdriver.h>
+#include <minix/libminixfs.h>
 #include <minix/vfsif.h>
 #include <minix/rs.h>
 #include <assert.h>
@@ -398,6 +405,15 @@ pfs_init(int __unused type, sef_init_info_t * __unused info)
 	if (setuid(SERVICE_UID) != 0)
 		printf("PFS: warning, unable to drop privileges\n");
 
+	/*
+	 * For block I/O, see lib/libminixfs/bio.c.  Setting the block size,
+	 * even to the default one, is what turns on the use of VM's cache,
+	 * which mmap(2) on a block device needs.
+	 */
+	lmfs_may_use_vmcache(1);
+	lmfs_set_blocksize(lmfs_fs_block_size());
+	lmfs_buf_pool(LMFS_MAX_PREFETCH);
+
 	return OK;
 }
 
@@ -420,6 +436,18 @@ pfs_startup(void)
 }
 
 /*
+ * The driver of a block device, for block I/O.  PFS has no device of its own:
+ * when it is mounted itself, at boot time, there is no driver.
+ */
+static void
+pfs_driver(dev_t dev, char * label)
+{
+
+	if (label[0] != '\0')
+		lmfs_driver(dev, label);
+}
+
+/*
  * Function call table for the fsdriver library.
  */
 static struct fsdriver pfs_table = {
@@ -431,7 +459,13 @@ static struct fsdriver pfs_table = {
 	.fdr_write	= pfs_write,
 	.fdr_trunc	= pfs_trunc,
 	.fdr_stat	= pfs_stat,
-	.fdr_chmod	= pfs_chmod
+	.fdr_chmod	= pfs_chmod,
+	.fdr_sync	= lmfs_flushall,
+	.fdr_driver	= pfs_driver,
+	.fdr_bread	= lmfs_bio,
+	.fdr_bwrite	= lmfs_bio,
+	.fdr_bpeek	= lmfs_bio,
+	.fdr_bflush	= lmfs_bflush
 };
 
 /*

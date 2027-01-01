@@ -964,6 +964,10 @@ map_init_nls(EditLine *el)
 
 	el_action_t *map = el->el_map.key;
 
+	/* read_getcmd() inserts these itself; here they are the meta keys. */
+	if (el->el_flags & CHARSET_IS_UTF8)
+		return;
+
 	for (i = 0200; i <= 0377; i++)
 		if (Isprint(i))
 			map[i] = ED_INSERT;

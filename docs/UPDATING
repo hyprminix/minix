@@ -1,4 +1,24 @@
 20270101:
+	MINIX 4.0.13: OS_RELEASE is 4.0.13 and OS_REV 400001300.  mpkg uses
+	the 4.0.13 repository from now on.
+
+20270101:
+	/bin/sh works in UTF-8 locales: letters such as e-acute can be typed at
+	its prompt.  Static programs still have the C locale only, unless they
+	link in libUTF8.a as sh does.  In line editing (libedit), a character
+	above 127 is no longer a key with Alt in a UTF-8 locale; Alt as ESC
+	plus the key works as before.  sh sets PPID.  test(1) follows the rules
+	of POSIX for up to four arguments, such as in test '!' = '!'.
+
+20270101:
+	Disk image files on the root file system work with vnd(4): mkfs,
+	mount and dd hung the system.  PFS, not the root file system, now does
+	raw I/O on vnd devices.  "minix-service refresh" refuses services that
+	cannot start again without their state, such as ds, pm, vfs and the
+	file systems, where it used to stop the system.  Update the boot image
+	(rs, vfs, pfs) together with /etc/system.conf.
+
+20270101:
 	MINIX 4.0.12: OS_RELEASE is 4.0.12 and OS_REV 400001200.  mpkg uses
 	the 4.0.12 repository from now on.
 

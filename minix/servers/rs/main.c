@@ -812,6 +812,7 @@ endpoint_t endpoint;
   if(result != OK) {
       panic("unable to complete init for service: %d", m.m_source);
   }
+  rp->r_stateful = !!(m.m_rs_init.flags & SEF_INIT_STATEFUL);
 
   /* Send a reply to unblock the service, except to VM, which sent the reply
    * asynchronously.  Synchronous replies could lead to deadlocks there.

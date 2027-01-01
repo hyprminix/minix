@@ -52,24 +52,26 @@ size_t get_extent_absolute_block_id(struct dir_extent *e, size_t block) {
 time_t date7_to_time_t(const u8_t *date) {
 	/*
 	 * This function converts from the ISO 9660 7-byte time format to a
-	 * time_t.
+	 * time_t. The last byte is the offset of the recorded time from
+	 * Greenwich Mean Time, in intervals of 15 minutes (positive is east).
 	 */
 	struct tm ltime;
 	signed char time_zone = (signed char)date[6];
+	time_t t;
 
+	memset(&ltime, 0, sizeof(ltime));
 	ltime.tm_year = date[0];
 	ltime.tm_mon = date[1] - 1;
 	ltime.tm_mday = date[2];
 	ltime.tm_hour = date[3];
 	ltime.tm_min = date[4];
 	ltime.tm_sec = date[5];
-	ltime.tm_isdst = 0;
 
-	/* Offset from Greenwich Mean Time */
-	if (time_zone >= -52 && time_zone <= 52)
-		ltime.tm_hour += time_zone;
+	t = timegm(&ltime);
+	if (t != (time_t)-1 && time_zone >= -48 && time_zone <= 52)
+		t -= (time_t)time_zone * 15 * 60;
 
-	return mktime(&ltime);
+	return t;
 }
 
 void* alloc_mem(size_t s) {

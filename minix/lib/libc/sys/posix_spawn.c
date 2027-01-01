@@ -115,11 +115,12 @@ move_fd_up(int * statusfd)
 	 * Move given file descriptor on a higher fd number.
 	 *
 	 * This is used to hide the status file descriptor from the application
-	 * by pushing it out of the way if it tries to use its number.
+	 * by pushing it out of the way if it tries to use its number.  It must
+	 * stay close-on-exec: the parent waits until nobody has it open.
 	 */
 	int newstatusfd;
 
-	newstatusfd = fcntl(*statusfd, F_DUPFD, *statusfd+1);
+	newstatusfd = fcntl(*statusfd, F_DUPFD_CLOEXEC, *statusfd+1);
 	if (newstatusfd == -1)
 		return -1;
 
@@ -206,12 +207,14 @@ posix_spawn(pid_t * __restrict pid, const char * __restrict path,
 	char * const * __restrict argv, char * const * __restrict envp)
 {
 	pid_t p;
-	int r, error, pfd[2];
+	ssize_t r;
+	int error, pfd[2];
 
 	/*
 	 * Due to the lack of vfork() in Minix, an alternative solution with
 	 * pipes is used. The writing end is set to close on exec() and the
-	 * parent performs a read() on it.
+	 * parent performs a read() on it.  It is so from the start: another
+	 * thread may create a process at the same time.
 	 *
 	 * On success, a successful 0-length read happens.
 	 * On failure, the child writes the errno to the pipe before exiting,
@@ -219,24 +222,20 @@ posix_spawn(pid_t * __restrict pid, const char * __restrict path,
 	 *
 	 * This solution was taken from stackoverflow.com question 3703013.
 	 */
-	if (pipe(pfd) == -1)
+	if (pipe2(pfd, O_CLOEXEC) == -1)
 		return errno;
 
 	p = fork();
 	switch (p) {
 	case -1:
+		error = errno;
 		close(pfd[0]);
 		close(pfd[1]);
 
-		return errno;
+		return error;
 
 	case 0:
 		close(pfd[0]);
-
-		if (fcntl(pfd[1], F_SETFD, FD_CLOEXEC) != 0) {
-			error = errno;
-			break;
-		}
 
 		if (sa != NULL) {
 			error = process_spawnattr(sa);
@@ -257,16 +256,23 @@ posix_spawn(pid_t * __restrict pid, const char * __restrict path,
 	default:
 		close(pfd[1]);
 
-		/* Retrieve child process status through pipe. */
-		r = read(pfd[0], &error, sizeof(error));
+		/*
+		 * Retrieve child process status through pipe.  A signal (of
+		 * another child that ends, for example) says nothing about it.
+		 */
+		do
+			r = read(pfd[0], &error, sizeof(error));
+		while (r == -1 && errno == EINTR);
 		if (r == 0)
 			error = 0;
 		else if (r == -1)
 			error = errno;
 		close(pfd[0]);
 
-		if (error != 0)
-			(void)waitpid(p, NULL, 0);
+		if (error != 0) {
+			while (waitpid(p, NULL, 0) == -1 && errno == EINTR)
+				;
+		}
 
 		if (pid != NULL)
 			*pid = p;

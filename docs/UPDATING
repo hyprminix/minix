@@ -1,4 +1,8 @@
 20270101:
+	MINIX 4.0.13: OS_RELEASE is 4.0.13 and OS_REV 400001300.  mpkg uses
+	the 4.0.13 repository from now on.
+
+20270101:
 	/bin/sh works in UTF-8 locales: letters such as e-acute can be typed at
 	its prompt.  Static programs still have the C locale only, unless they
 	link in libUTF8.a as sh does.  In line editing (libedit), a character

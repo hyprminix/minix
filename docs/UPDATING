@@ -1,4 +1,16 @@
 20270101:
+	MINIX 4.0.14: OS_RELEASE is 4.0.14 and OS_REV 400001400.  mpkg uses
+	the 4.0.14 repository from now on.
+
+20270101:
+	posix_spawn(3) no longer takes a signal that arrives while the new
+	program is started, such as the end of another child, for a failure:
+	it then waited until the program ended.  Web browsers stopped
+	answering because of it.  The fix is in the shared C library; static
+	programs that use the function are to be linked again.  The new
+	test135 needs the new library.
+
+20270101:
 	MINIX 4.0.13: OS_RELEASE is 4.0.13 and OS_REV 400001300.  mpkg uses
 	the 4.0.13 repository from now on.
 

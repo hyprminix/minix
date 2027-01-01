@@ -257,6 +257,20 @@ read_getcmd(EditLine *el, el_action_t *cmdnum, Char *ch)
 		} else
 #endif /* KANJI */
 
+#ifdef WIDECHAR
+		if (*ch >= 0200 && (el->el_flags & CHARSET_IS_UTF8)) {
+			/*
+			 * A letter.  Codes 128 to 255 are the meta keys in the
+			 * key map, but those arrive as ESC and a character.
+			 */
+			el->el_state.metanext = 0;
+			cmd = el->el_map.current == el->el_map.key ?
+			    ED_INSERT : ED_UNASSIGNED;
+			if (el->el_map.alt == NULL)
+				el->el_map.current = el->el_map.key;
+			break;
+		}
+#endif
 		if (el->el_state.metanext) {
 			el->el_state.metanext = 0;
 			*ch |= 0200;

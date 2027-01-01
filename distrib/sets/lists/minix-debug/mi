@@ -1050,6 +1050,7 @@
 ./usr/libdata/debug/usr/tests/minix-posix/test131.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test132.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test133.debug minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/test134.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test14.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test15.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test16.debug  minix-debug     debug

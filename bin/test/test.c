@@ -159,7 +159,11 @@ static struct t_op const *t_wp_op;
 __dead static void syntax(const char *, const char *);
 static int oexpr(enum token);
 static int aexpr(enum token);
+static struct t_op const *findop(const char *);
 static int nexpr(enum token);
+static int posix_expr(char **, int);
+static int is_str(const char *, const char *);
+static int is_operand(void);
 static int primary(enum token);
 static int binop(void);
 static int test_access(struct stat *, mode_t);
@@ -229,6 +233,10 @@ main(int argc, char *argv[])
 	if (argc < 2)
 		return 1;
 
+	/* POSIX says what up to four arguments mean. */
+	if (argc <= 5 && (res = posix_expr(&argv[1], argc - 1)) != -1)
+		return !res;
+
 	t_wp = &argv[1];
 	res = !oexpr(t_lex(*t_wp));
 
@@ -236,6 +244,80 @@ main(int argc, char *argv[])
 		syntax(*t_wp, "unexpected operator");
 
 	return res;
+}
+
+static int
+is_str(const char *s, const char *t)
+{
+
+	return strcmp(s, t) == 0;
+}
+
+/*
+ * Evaluate an expression of n arguments (1 to 4) by the rules of POSIX, where
+ * the number of arguments decides: "!" and "(" are plain strings in
+ * test '!' = '('.  Return -1 if there is no rule for it; the general parser
+ * then looks at it.
+ */
+static int
+posix_expr(char **wp, int n)
+{
+	struct t_op const *op;
+	int res;
+
+	switch (n) {
+	case 1:
+		return *wp[0] != '\0';
+	case 2:
+		if (is_str(wp[0], "!"))
+			return *wp[1] == '\0';
+		return -1;
+	case 3:
+		if ((op = findop(wp[1])) != NULL) {
+			if (op->op_type == BINOP) {
+				t_wp = wp;
+				res = binop();
+				return res;
+			}
+			if (op->op_type == BBINOP) {
+				if (op->op_num == BAND)
+					return *wp[0] != '\0' && *wp[2] != '\0';
+				return *wp[0] != '\0' || *wp[2] != '\0';
+			}
+		}
+		if (is_str(wp[0], "(") && is_str(wp[2], ")"))
+			return *wp[1] != '\0';
+		break;
+	case 4:
+		if (is_str(wp[0], "(") && is_str(wp[3], ")") &&
+		    is_str(wp[1], "!"))
+			return *wp[2] == '\0';
+		break;
+	}
+	if (is_str(wp[0], "!")) {
+		res = posix_expr(wp + 1, n - 1);
+		return res == -1 ? -1 : !res;
+	}
+	return -1;
+}
+
+/*
+ * In a longer expression, see if the "!" or "(" at the current position is the
+ * first operand of a binary operator: if one follows, and the expression ends
+ * or goes on after its second operand.
+ */
+static int
+is_operand(void)
+{
+	struct t_op const *op;
+	char *s;
+
+	if (t_wp[1] == NULL || t_wp[2] == NULL ||
+	    (op = findop(t_wp[1])) == NULL || op->op_type != BINOP)
+		return 0;
+	s = t_wp[3];
+	return s == NULL || is_str(s, "-a") || is_str(s, "-o") ||
+	    is_str(s, ")");
 }
 
 static void
@@ -280,7 +362,7 @@ static int
 nexpr(enum token n)
 {
 
-	if (n == UNOT)
+	if (n == UNOT && !is_operand())
 		return !nexpr(t_lex(*++t_wp));
 	return primary(n);
 }
@@ -293,6 +375,8 @@ primary(enum token n)
 
 	if (n == EOI)
 		return 0;		/* missing expression */
+	if ((n == UNOT || n == LPAREN) && is_operand())
+		return binop();
 	if (n == LPAREN) {
 		if ((nn = t_lex(*++t_wp)) == RPAREN)
 			return 0;	/* missing expression */

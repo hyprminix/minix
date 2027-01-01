@@ -126,6 +126,7 @@
 ./usr/tests/minix-posix/test131                         minix-tests
 ./usr/tests/minix-posix/test132                         minix-tests
 ./usr/tests/minix-posix/test133                         minix-tests
+./usr/tests/minix-posix/test134                         minix-tests
 ./usr/tests/minix-posix/test14                          minix-tests
 ./usr/tests/minix-posix/test15                          minix-tests
 ./usr/tests/minix-posix/test16                          minix-tests
@@ -255,6 +256,7 @@
 ./usr/tests/minix-posix/testrights                        minix-tests
 ./usr/tests/minix-posix/testsh1                         minix-tests
 ./usr/tests/minix-posix/testsh2                         minix-tests
+./usr/tests/minix-posix/testsh3                         minix-tests
 ./usr/tests/minix-posix/testsvcaddr                       minix-tests
 ./usr/tests/minix-posix/testrefresh                       minix-tests
 ./usr/tests/minix-posix/testtls                         minix-tests

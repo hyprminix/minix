@@ -16,6 +16,10 @@ SRCS=	${SHSRCS} ${GENSRCS}
 DPSRCS+=${GENHDRS}
 
 LDADD+=	-ll -ledit -lterminfo
+.if !defined(CRUNCHEDPROG) && !defined(SMALLPROG)
+# A static program cannot load the UTF-8 module: see libc's citrus_ctype.c.
+LDADD+=	-Wl,-u,_citrus_UTF8_ctype_getops ${DESTDIR}/usr/lib/i18n/libUTF8.a
+.endif
 DPADD+=	${LIBL} ${LIBEDIT} ${LIBTERMINFO}
 
 LFLAGS=	-8	# 8-bit lex scanner for arithmetic

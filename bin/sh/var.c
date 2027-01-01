@@ -148,10 +148,12 @@ STATIC struct var *find_var(const char *, struct var ***, int *);
  */
 
 #ifdef mkinit
+INCLUDE <unistd.h>
 INCLUDE "var.h"
 MKINIT char **environ;
 INIT {
 	char **envp;
+	char ppid[32];
 
 	initvar();
 	for (envp = environ ; *envp ; envp++) {
@@ -159,6 +161,11 @@ INIT {
 			setvareq(*envp, VEXPORT|VTEXTFIXED);
 		}
 	}
+
+	/* The parent of the shell; subshells keep it. */
+	snprintf(ppid, sizeof(ppid), "%ld", (long)getppid());
+	unsetvar("PPID", 0);
+	setvar("PPID", ppid, 0);
 }
 #endif
 

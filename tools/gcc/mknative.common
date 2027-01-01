@@ -17,13 +17,16 @@ else
 	bomb "MAKE not set"
 fi
 
+# MINIX: a script can empty this, to keep what configure says.
+_MMAP_SED='s,^/\* #undef HAVE_MMAP \*/$,#define HAVE_MMAP 1,'
+
 # usage: getvars MAKEFILE VARNAME [VARNAME...]
 #
 getvars()
 {
 	_mf="$1"; shift
-	case "$MAKE" in
-	*gmake)
+	case "`$MAKE --version 2>/dev/null`" in
+	GNU*)
 	env MAKEFLAGS= $MAKE --quiet -f - -f "$_TMPDIR/$_mf" _x_ <<EOF || bomb "getvars $_mf $* failed"
 define echo_var
 	@echo G_\${var}="\${\${var}}" | sed -e 's,\([^\.]\)\./\([a-zA-Z0-9_-]*\.o\),\1\2,g' -e 's,$_VPATH,\$\${GNUHOSTDIST},g' -e 's,$_GNU_DIST,\$\${GNUHOSTDIST},g'
@@ -82,7 +85,7 @@ write_mk()
 writefile()
 {
 	sed -e 's,netbsd\(elf\)*1[0-9\.]*\(_\)*[A-Z]*,netbsd\1,' \
-	    -e 's,^/\* #undef HAVE_MMAP \*/$,#define HAVE_MMAP 1,' \
+	    -e "$_MMAP_SED" \
 	    >>$_TOP/$1.tmp
 
 		# Compare new file, sans "generated from" comments and RCS Id,

@@ -422,10 +422,12 @@ exit_proc(
 
   rmp->mp_exitstatus = (char) exit_status;
 
-  /* For normal exits, try to notify the parent as soon as possible.
-   * For core dumps, notify the parent only once the core dump has been made.
+  /* The parent of a user process hears of the exit in exit_restart(), once the
+   * process's files are closed and its memory is free: it may rely on either.
+   * RS however must know at once that a system process is gone, as VFS may be
+   * waiting for that very process, until RS restarts it.
    */
-  if (!dump_core)
+  if (rmp->mp_flags & PRIV_PROC)
 	zombify(rmp);
 
   /* If the process has children, disinherit them.  INIT is the new parent. */
@@ -489,10 +491,6 @@ void exit_restart(struct mproc *rmp)
    * (such as sched_nice). */
   rmp->mp_scheduler = NONE;
 
-  /* For core dumps, now is the right time to try to contact the parent. */
-  if (!(rmp->mp_flags & (TRACE_ZOMBIE | ZOMBIE | TOLD_PARENT)))
-	zombify(rmp);
-
   if (!(rmp->mp_flags & PRIV_PROC))
   {
 	/* destroy the (user) process */
@@ -504,6 +502,12 @@ void exit_restart(struct mproc *rmp)
   if((r=vm_exit(rmp->mp_endpoint)) != OK) {
   	panic("exit_restart: vm_exit failed: %d", r);
   }
+
+  /* Nothing is left of the process but its status.  Now is the right time to
+   * try to contact the parent, unless that has been done in exit_proc().
+   */
+  if (!(rmp->mp_flags & PRIV_PROC))
+	zombify(rmp);
 
   if (rmp->mp_flags & TRACE_EXIT)
   {

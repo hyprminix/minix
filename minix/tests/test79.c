@@ -9,6 +9,7 @@
  * cause this test not to complete in some scenarios.  In that case, Ctrl+C
  * should still be able to kill the test.
  */
+#include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <signal.h>
@@ -304,7 +305,7 @@ worker_proc(struct link *parent)
 		 * Varying process priorities may yield different tests.
 		 */
 		for (;;) {
-			pid_t pid = fork();
+			pid_t r, pid = fork();
 			switch (pid) {
 			case 0:
 				exit(0);
@@ -313,7 +314,10 @@ worker_proc(struct link *parent)
 				break;
 			default:
 				kill(pid, SIGKILL);
-				if (wait(NULL) != pid) e(0);
+				/* A signal may come before the child ends. */
+				while ((r = wait(NULL)) == -1 &&
+				    errno == EINTR);
+				if (r != pid) e(0);
 			}
 		}
 		break;

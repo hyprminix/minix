@@ -33,35 +33,31 @@ GNUHOSTDIST=	${DIST}
 .include "${.CURDIR}/../../../../../minix/Makefile.fetchgnu"
 .endif # defined(__MINIX)
 
-SHLIB_MAJOR=	13
+SHLIB_MAJOR=	14
 SHLIB_MINOR=	0
 
 LIBDPLIBS+=	z	${.CURDIR}/../../../../../lib/libz
 
-GCPPFLAGS=	${G_archdefs} ${G_DEFS} ${G_INCLUDES} ${G_TDEFAULTS}
+GCPPFLAGS=	${G_DEFS} ${G_HAVEVECS} ${G_TDEFAULTS}
 CPPFLAGS+=	-I${.CURDIR}/arch/${BFD_MACHINE_ARCH} -I${DIST}/include -I. \
-		-I${DIST}/bfd ${GCPPFLAGS:M-D*} ${GCPPFLAGS:M-I*:N-I.*} \
+		-I${DIST}/bfd ${GCPPFLAGS:M-D*} \
+		-DOBJ_MAYBE_ELF_SFRAME -DOBJ_MAYBE_ELF \
+		-DBINDIR=\"/usr/bin\" -DLIBDIR=\"/usr/lib\" \
 		-DDEBUGDIR=\"${DEBUGDIR}\"
 
-.if (${BFD_MACHINE_ARCH} == "vax")
-CPPFLAGS.elf.c +=	-O0
-.endif
-
+# libsframe is part of libbfd here: all that need it also use libbfd.
 GSRCS=		${G_libbfd_la_OBJECTS:libbfd.lo=lib_bfd.lo} \
 		${G_libbfd_la_DEPENDENCIES:M*.lo}
-SRCS=		${GSRCS:.lo=.c}
+SRCS=		${GSRCS:.lo=.c} ${G_libsframe_la_SOURCES}
+CPPFLAGS.sframe.c+=	-I${DIST}/libctf	# swap.h
 
-DPSRCS+=	elf32-target.h elf64-target.h targmatch.h \
-		elf32-ia64.c elf64-ia64.c peigen.c pepigen.c \
-		pex64igen.c
-CLEANFILES+=	elf32-target.h elf64-target.h targmatch.h \
-		elf32-ia64.c elf64-ia64.c peigen.c pepigen.c \
-		pex64igen.c
+DPSRCS+=	elf32-target.h elf64-target.h targmatch.h
+CLEANFILES+=	elf32-target.h elf64-target.h targmatch.h
 
-TEXINFO=	bfd.texinfo
+TEXINFO=	bfd.texi
 INFOFLAGS=	-I${DIST}/bfd/doc
 
-.PATH: ${DIST}/bfd ${DIST}/bfd/doc
+.PATH: ${DIST}/bfd ${DIST}/bfd/doc ${DIST}/libsframe
 
 .include <bsd.lib.mk>
 .include <bsd.info.mk>
@@ -83,34 +79,6 @@ elf32-target.h: elfxx-target.h
 elf64-target.h: elfxx-target.h
 	${_MKTARGET_CREATE}
 	${TOOL_SED} -e s/NN/64/g < $> > $@
-
-elf32-ia64.c: elfnn-ia64.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/NN/32/g < $> > $@
-
-elf64-ia64.c: elfnn-ia64.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/NN/64/g < $> > $@
-
-elf32-riscv.c: elfnn-riscv.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/NN/32/g < $> > $@
-
-elf64-riscv.c: elfnn-riscv.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/NN/64/g < $> > $@
-
-peigen.c: peXXigen.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/XX/pe/g < $> > $@
-
-pepigen.c: peXXigen.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/XX/pep/g < $> > $@
-
-pex64igen.c: peXXigen.c
-	${_MKTARGET_CREATE}
-	${TOOL_SED} -e s/XX/pex64/g < $> > $@
 
 .if defined(__MINIX) && ${USETOOLS} != "yes"
 # Trigger the fetch phase, even when not building tools

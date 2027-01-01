@@ -125,6 +125,7 @@
 ./usr/tests/minix-posix/test130                         minix-tests
 ./usr/tests/minix-posix/test131                         minix-tests
 ./usr/tests/minix-posix/test132                         minix-tests
+./usr/tests/minix-posix/test133                         minix-tests
 ./usr/tests/minix-posix/test14                          minix-tests
 ./usr/tests/minix-posix/test15                          minix-tests
 ./usr/tests/minix-posix/test16                          minix-tests

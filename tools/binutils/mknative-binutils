@@ -14,6 +14,9 @@ _VPATH=`grep VPATH ${_TMPDIR}/Makefile | sed 's,^.*=[ 	]*,,'`
 
 . $_TOP/tools/gcc/mknative.common
 
+# Reading files is fast enough, and works on every file system of MINIX.
+_MMAP_SED=
+
 ##### external/gpl3/binutils/lib/libbfd #####
 
 get_libbfd () {
@@ -22,16 +25,14 @@ get_libbfd () {
 	{
 		getvars bfd/Makefile \
 			libbfd_la_DEPENDENCIES libbfd_la_OBJECTS DEFS \
-			INCLUDES TDEFAULTS
+			HAVEVECS TDEFAULTS
+		getvars libsframe/Makefile \
+			libsframe_la_SOURCES
 	} | write_mk external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/defs.mk
 
-	write_c external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/bfd.h <$_TMPDIR/bfd/bfd.h
-	write_c external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/bfdver.h <$_TMPDIR/bfd/bfdver.h
-	write_c external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/bfd_stdint.h <$_TMPDIR/bfd/bfd_stdint.h
-
-	{
-		cat $_TMPDIR/bfd/config.h
-	} | write_c external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/config.h
+	for f in bfd bfdver config; do
+		write_c external/gpl3/binutils/lib/libbfd/arch/$MACHINE_ARCH/$f.h <$_TMPDIR/bfd/$f.h
+	done
 }
 
 ##### external/gpl3/binutils/lib/libopcodes #####
@@ -44,9 +45,8 @@ get_libopcodes () {
 			archdefs BFD_MACHINES libopcodes_la_SOURCES
 	} | write_mk external/gpl3/binutils/lib/libopcodes/arch/$MACHINE_ARCH/defs.mk
 
-	{
-		cat $_TMPDIR/opcodes/config.h
-	} | write_c external/gpl3/binutils/lib/libopcodes/arch/$MACHINE_ARCH/config.h
+	write_c external/gpl3/binutils/lib/libopcodes/arch/$MACHINE_ARCH/config.h \
+		<$_TMPDIR/opcodes/config.h
 }
 
 ##### external/gpl3/binutils/lib/libiberty #####
@@ -71,16 +71,14 @@ get_binutils () {
 
 	{
 		getvars binutils/Makefile \
-			VERSION DEFS INCLUDES PROGRAMS
-		getvars binutils/doc/Makefile \
-			man_MANS TEXINFOS
-		getvars bfd/doc/Makefile \
-			PKGVERSION | sed 's,\\\(.\),\1,'
-		getvars bfd/doc/Makefile \
-			REPORT_BUGS_TEXI
+			VERSION DEFS bin_PROGRAMS noinst_PROGRAMS \
+			man_MANS
 
-		for f in `getvars binutils/Makefile PROGRAMS | sed 'y,-,_,;s,^[^=]*=,,'`; do
-			getvars binutils/Makefile ${f}_OBJECTS ${f}_DEPENDENCIES
+		for f in `getvars binutils/Makefile bin_PROGRAMS noinst_PROGRAMS | sed 'y,-,_,;s,^[^=]*=,,'`; do
+			case $f in
+			bfdtest*|testsuite*) ;;
+			*) getvars binutils/Makefile ${f}_OBJECTS ${f}_DEPENDENCIES ;;
+			esac
 		done
 	} | write_mk external/gpl3/binutils/usr.bin/common/arch/$MACHINE_ARCH/defs.mk
 
@@ -91,12 +89,8 @@ get_binutils () {
 
 	mkdir -p $_TOP/external/gpl3/binutils/usr.bin/gas/arch/$MACHINE_ARCH
 
-	grep -v DEPDIR "$_TMPDIR/gas/Makefile" > "$_TMPDIR/gas/Makefile.nodeps"
-	getvars gas/Makefile.nodeps \
-                DEFS INCLUDES as_new_OBJECTS as_new_LDADD | 
-	sed	-e s/G_as_new_OBJECTS/G_OBJS/ \
-		-e s/G_as_new_LDADD=/G_OBJS+=/ \
-		-e 's/\.\..*a//' |
+	getvars gas/Makefile \
+		DEFS as_new_OBJECTS TARG_CPU_O OBJ_FORMAT_O ATOF_TARG_O |
 	write_mk external/gpl3/binutils/usr.bin/gas/arch/$MACHINE_ARCH/defs.mk
 
 	for f in config itbl-cpu obj-format targ-cpu targ-env; do
@@ -108,7 +102,7 @@ get_binutils () {
 	mkdir -p $_TOP/external/gpl3/binutils/usr.bin/gprof/arch/$MACHINE_ARCH
 
 	getvars gprof/Makefile \
-		DEFS gprof_OBJECTS INCLUDES TEXINFOS \
+		DEFS gprof_OBJECTS \
 		| write_mk external/gpl3/binutils/usr.bin/gprof/arch/$MACHINE_ARCH/defs.mk
 
 	write_c external/gpl3/binutils/usr.bin/gprof/arch/$MACHINE_ARCH/gconfig.h <$_TMPDIR/gprof/gconfig.h
@@ -119,11 +113,8 @@ get_binutils () {
 
 	{
 		getvars ld/Makefile \
-			DEFS EMUL EMULATION_OFILES INCLUDES OFILES STRINGIFY TEXINFOS
-		getvars ld/Makefile \
-			target_alias | sed 's,[\._0-9A-Z]*$,,'
-		getvars	ld/Makefile \
-			enable_initfini_array
+			DEFS ELF_CFLAGS EMUL EMULATION_OFILES EMULATION_LIBPATH OFILES \
+			target_alias enable_initfini_array
 	} | write_mk external/gpl3/binutils/usr.bin/ld/arch/$MACHINE_ARCH/defs.mk
 
 	for f in config ldemul-list; do

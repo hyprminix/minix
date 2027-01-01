@@ -1,0 +1,1098 @@
+Fixes made in binutils after 2.47, for reported holes (CVE-2026-90803, 90828,
+91781, 91782) and other damaged input.  From the main branch:
+  d1268210b6f6 ld: Don't define section symbols for excluded sections
+  0cdae10      memory mayhem in _bfd_elf_link_read_relocs
+  7322e9bc30c  x86-64: Return SHN_COMMON on non-ELF input
+  471130b39c0  x86: Check invalid GOT/PLT/TLS relocations
+  283d3198bed  x86: Improve relocation error reporting
+  0a84e560216  x86: Check if needed dynamic relocation section is created
+  a692a633d40  ld: Check input section garbage collection error
+  d9ab6e4      PR ld/24600: BFD: Fix use-after-free from `_bfd_load_armap'
+  c82a700      PR 29482 buffer overflow
+  123e4a5      PR 34450 SEGV in elf_orphan_compatible
+and from the 2.47 branch:
+  8b69d26      x86: Restore generic copy of special section fields
+  a18e9a7      bfd/ELF: Fix writing of secondary reloc sections
+
+diff --git dist.orig/bfd/archive.c dist/bfd/archive.c
+index 1bff31b6..6b3cef69 100644
+--- dist.orig/bfd/archive.c
++++ dist/bfd/archive.c
+@@ -175,9 +175,8 @@ INTERNAL
+ .{* Used in generating armaps (archive tables of contents).  *}
+ .struct orl		{* Output ranlib.  *}
+ .{
+-.  char **name;		{* Symbol name.  *}
++.  char *name;		{* Symbol name.  *}
+ .  bfd *abfd;		{* Containing BFD.  *}
+-.  int namidx;		{* Index into string table.  *}
+ .};
+ .
+ .{* Return an inexistent element reference for archive ARCH.  *}
+@@ -1023,29 +1022,13 @@ _bfd_load_armap (bfd *arch, unsigned int elength ATTRIBUTE_UNUSED,
+        counter < ardata->symdef_count;
+        counter++, set++)
+     {
+-      bfd_size_type namelen = strlen (*map[counter].name) + 1;
+-      char *name = bfd_alloc (arch, namelen);
+-
+-      if (name == NULL)
+-	{
+-	  bfd_set_error (bfd_error_no_memory);
+-	  goto release_symdefs;
+-	}
+-
+-      memcpy (name, *map[counter].name, namelen);
+-      set->name = name;
++      set->name = map[counter].name;
+       set->u.abfd = map[counter].abfd;
+     }
+ 
+   ardata->symdef_use_bfd = true;
+   arch->has_armap = true;
+   return true;
+-
+- release_symdefs:
+-  bfd_release (arch, ardata->symdefs);
+-  ardata->symdef_count = 0;
+-  ardata->symdefs = NULL;
+-  return false;
+ }
+ 
+ /* Iterate over members of archive ARCH starting from FIRST_ONE and
+@@ -2453,8 +2436,7 @@ _bfd_write_armap (bfd *arch, unsigned int elength,
+ 
+ /* Iterate over members of archive ARCH retrieving their symbols and then
+    push the symbols out using PUSH_ARMAP handler, giving it extended name
+-   table length ELENGTH.  Retain the information according to KEEP_SYMTAB.
+-   Note that the namidx for the first symbol is 0.  */
++   table length ELENGTH.  Retain the information according to KEEP_SYMTAB.  */
+ 
+ bool
+ _bfd_compute_and_push_armap
+@@ -2577,20 +2559,15 @@ _bfd_compute_and_push_armap
+ 			    (_("%pB: plugin needed to handle lto object"),
+ 			     current);
+ 			}
+-		      namelen = strlen (syms[src_count]->name);
+-		      amt = sizeof (char *);
+-		      map[orl_count].name = (char **) bfd_alloc (arch, amt);
++		      namelen = strlen (syms[src_count]->name) + 1;
++		      map[orl_count].name = bfd_alloc (arch, namelen);
+ 		      if (map[orl_count].name == NULL)
+ 			goto error_return;
+-		      *(map[orl_count].name) = (char *) bfd_alloc (arch,
+-								   namelen + 1);
+-		      if (*(map[orl_count].name) == NULL)
+-			goto error_return;
+-		      strcpy (*(map[orl_count].name), syms[src_count]->name);
++		      memcpy (map[orl_count].name, syms[src_count]->name,
++			      namelen);
+ 		      map[orl_count].abfd = current;
+-		      map[orl_count].namidx = stridx;
+ 
+-		      stridx += namelen + 1;
++		      stridx += namelen;
+ 		      ++orl_count;
+ 		    }
+ 		}
+@@ -2605,10 +2582,12 @@ _bfd_compute_and_push_armap
+ 
+   /* OK, now we have collected all the data, let's push them out.  */
+   ret = push_armap (arch, elength, map, orl_count, stridx);
++  if (!ret)
++    goto error_return;
+ 
+   free (syms);
+   free (map);
+-  if (first_name != NULL)
++  if (!keep_symtab)
+     bfd_release (arch, first_name);
+ 
+   return ret;
+@@ -2641,6 +2620,7 @@ _bfd_bsd_write_armap (bfd *arch,
+   unsigned int count;
+   struct ar_hdr hdr;
+   long uid, gid;
++  unsigned int namidx = 0;
+ 
+   first = mapsize + elength + sizeof (struct ar_hdr) + SARMAG;
+ 
+@@ -2753,11 +2733,13 @@ _bfd_bsd_write_armap (bfd *arch,
+ 	}
+ 
+       last_elt = current;
+-      H_PUT_32 (arch, map[count].namidx, buf);
++      H_PUT_32 (arch, namidx, buf);
+       H_PUT_32 (arch, firstreal, buf + BSD_SYMDEF_OFFSET_SIZE);
+       if (bfd_write (buf, BSD_SYMDEF_SIZE, arch)
+ 	  != BSD_SYMDEF_SIZE)
+ 	return false;
++
++      namidx += strlen (map[count].name) + 1;
+     }
+ 
+   /* Now write the strings themselves.  */
+@@ -2766,9 +2748,9 @@ _bfd_bsd_write_armap (bfd *arch,
+     return false;
+   for (count = 0; count < orl_count; count++)
+     {
+-      size_t len = strlen (*map[count].name) + 1;
++      size_t len = strlen (map[count].name) + 1;
+ 
+-      if (bfd_write (*map[count].name, len, arch) != len)
++      if (bfd_write (map[count].name, len, arch) != len)
+ 	return false;
+     }
+ 
+@@ -2982,9 +2964,9 @@ _bfd_coff_write_armap (bfd *arch,
+   /* Now write the strings themselves.  */
+   for (count = 0; count < symbol_count; count++)
+     {
+-      size_t len = strlen (*map[count].name) + 1;
++      size_t len = strlen (map[count].name) + 1;
+ 
+-      if (bfd_write (*map[count].name, len, arch) != len)
++      if (bfd_write (map[count].name, len, arch) != len)
+ 	return false;
+     }
+ 
+diff --git dist.orig/bfd/archive64.c dist/bfd/archive64.c
+index 1201a2f7..508810ba 100644
+--- dist.orig/bfd/archive64.c
++++ dist/bfd/archive64.c
+@@ -247,9 +247,9 @@ _bfd_archive_64_bit_write_armap (bfd *arch,
+   /* now write the strings themselves */
+   for (count = 0; count < symbol_count; count++)
+     {
+-      size_t len = strlen (*map[count].name) + 1;
++      size_t len = strlen (map[count].name) + 1;
+ 
+-      if (bfd_write (*map[count].name, len, arch) != len)
++      if (bfd_write (map[count].name, len, arch) != len)
+ 	return false;
+     }
+ 
+diff --git dist.orig/bfd/coff-rs6000.c dist/bfd/coff-rs6000.c
+index f945b235..c1adcd5e 100644
+--- dist.orig/bfd/coff-rs6000.c
++++ dist/bfd/coff-rs6000.c
+@@ -1944,7 +1944,7 @@ xcoff_write_armap_old (bfd *abfd, unsigned int elength ATTRIBUTE_UNUSED,
+       const char *name;
+       size_t namlen;
+ 
+-      name = *map[i].name;
++      name = map[i].name;
+       namlen = strlen (name);
+       if (bfd_write (name, namlen + 1, abfd) != namlen + 1)
+ 	return false;
+@@ -2058,7 +2058,7 @@ xcoff_write_armap_big (bfd *abfd, unsigned int elength ATTRIBUTE_UNUSED,
+       arch_info = bfd_get_arch_info (current_bfd);
+       while (map[i].abfd == current_bfd)
+ 	{
+-	  string_length = strlen (*map[i].name) + 1;
++	  string_length = strlen (map[i].name) + 1;
+ 	  if (arch_info->bits_per_address == 64)
+ 	    {
+ 	      sym_64++;
+@@ -2175,7 +2175,7 @@ xcoff_write_armap_big (bfd *abfd, unsigned int elength ATTRIBUTE_UNUSED,
+ 	    {
+ 	      if (arch_info->bits_per_address == 32)
+ 		{
+-		  string_length = sprintf (st, "%s", *map[i].name);
++		  string_length = sprintf (st, "%s", map[i].name);
+ 		  st += string_length + 1;
+ 		}
+ 	      i++;
+@@ -2259,7 +2259,7 @@ xcoff_write_armap_big (bfd *abfd, unsigned int elength ATTRIBUTE_UNUSED,
+ 	    {
+ 	      if (arch_info->bits_per_address == 64)
+ 		{
+-		  string_length = sprintf (st, "%s", *map[i].name);
++		  string_length = sprintf (st, "%s", map[i].name);
+ 		  st += string_length + 1;
+ 		}
+ 	      i++;
+diff --git dist.orig/bfd/coffcode.h dist/bfd/coffcode.h
+index 12cc7c3c..ce4ba3e7 100644
+--- dist.orig/bfd/coffcode.h
++++ dist/bfd/coffcode.h
+@@ -4405,43 +4405,43 @@ coff_set_section_contents (bfd * abfd,
+     }
+ 
+ #if defined(_LIB) && !defined(TARG_AUX)
+-   /* The physical address field of a .lib section is used to hold the
+-      number of shared libraries in the section.  This code counts the
+-      number of sections being written, and increments the lma field
+-      with the number.
+-
+-      I have found no documentation on the contents of this section.
+-      Experimentation indicates that the section contains zero or more
+-      records, each of which has the following structure:
+-
+-      - a (four byte) word holding the length of this record, in words,
+-      - a word that always seems to be set to "2",
+-      - the path to a shared library, null-terminated and then padded
+-	to a whole word boundary.
+-
+-      bfd_assert calls have been added to alert if an attempt is made
+-      to write a section which doesn't follow these assumptions.  The
+-      code has been tested on ISC 4.1 by me, and on SCO by Robert Lipe
+-      <robertl@arnet.com> (Thanks!).
+-
+-      Gvran Uddeborg <gvran@uddeborg.pp.se>.  */
+-    if (strcmp (section->name, _LIB) == 0)
+-      {
+-	bfd_byte *rec, *recend;
++  /* The physical address field of a .lib section is used to hold the
++     number of shared libraries in the section.  This code counts the
++     number of sections being written, and increments the lma field
++     with the number.
++
++     I have found no documentation on the contents of this section.
++     Experimentation indicates that the section contains zero or more
++     records, each of which has the following structure:
++
++     - a (four byte) word holding the length of this record, in words,
++     - a word that always seems to be set to "2",
++     - the path to a shared library, null-terminated and then padded
++     to a whole word boundary.
++
++     bfd_assert calls have been added to alert if an attempt is made
++     to write a section which doesn't follow these assumptions.  The
++     code has been tested on ISC 4.1 by me, and on SCO by Robert Lipe
++     <robertl@arnet.com> (Thanks!).
++
++     Gvran Uddeborg <gvran@uddeborg.pp.se>.  */
++  if (count >= 4 && strcmp (section->name, _LIB) == 0)
++    {
++      bfd_size_type off = 0;
+ 
+-	rec = (bfd_byte *) location;
+-	recend = rec + count;
+-	while (recend - rec >= 4)
+-	  {
+-	    size_t len = bfd_get_32 (abfd, rec);
+-	    if (len == 0 || len > (size_t) (recend - rec) / 4)
+-	      break;
+-	    rec += len * 4;
+-	    ++section->lma;
+-	  }
++      while (off <= count - 4)
++	{
++	  uint32_t len = bfd_get_32 (abfd, (bfd_byte *) location + off);
++	  if (len == 0
++	      || len > (uint32_t) -1 / 4
++	      || len * 4 > count - off)
++	    break;
++	  off += len * 4;
++	  ++section->lma;
++	}
+ 
+-	BFD_ASSERT (rec == recend);
+-      }
++      BFD_ASSERT (off == count);
++    }
+ #endif
+ 
+   /* Don't write out bss sections - one way to do this is to
+diff --git dist.orig/bfd/ecoff.c dist/bfd/ecoff.c
+index 906fe447..612d1db2 100644
+--- dist.orig/bfd/ecoff.c
++++ dist/bfd/ecoff.c
+@@ -2241,26 +2241,29 @@ _bfd_ecoff_set_section_contents (bfd *abfd,
+       && ! ecoff_compute_section_file_positions (abfd))
+     return false;
+ 
++  if (count == 0)
++    return true;
++
+   /* Handle the .lib section specially so that Irix 4 shared libraries
+      work out.  See coff_set_section_contents in coffcode.h.  */
+-  if (streq (section->name, _LIB))
++  if (count >= 4 && strcmp (section->name, _LIB) == 0)
+     {
+-      bfd_byte *rec, *recend;
++      bfd_size_type off = 0;
+ 
+-      rec = (bfd_byte *) location;
+-      recend = rec + count;
+-      while (rec < recend)
++      while (off <= count - 4)
+ 	{
++	  uint32_t len = bfd_get_32 (abfd, (bfd_byte *) location + off);
++	  if (len == 0
++	      || len > (uint32_t) -1 / 4
++	      || len * 4 > count - off)
++	    break;
++	  off += len * 4;
+ 	  ++section->lma;
+-	  rec += bfd_get_32 (abfd, rec) * 4;
+ 	}
+ 
+-      BFD_ASSERT (rec == recend);
++      BFD_ASSERT (off == count);
+     }
+ 
+-  if (count == 0)
+-    return true;
+-
+   pos = section->filepos + offset;
+   if (bfd_seek (abfd, pos, SEEK_SET) != 0
+       || bfd_write (location, count, abfd) != count)
+@@ -3115,6 +3118,7 @@ _bfd_ecoff_write_armap (bfd *abfd,
+   bfd_byte *hashtable;
+   bfd *current;
+   bfd *last_elt;
++  unsigned int namidx = 0;
+ 
+   /* Ultrix appears to use as a hash table size the least power of two
+      greater than twice the number of entries.  */
+@@ -3205,7 +3209,7 @@ _bfd_ecoff_write_armap (bfd *abfd,
+ 
+       last_elt = current;
+ 
+-      hash = ecoff_armap_hash (*map[i].name, &rehash, hashsize, hashlog);
++      hash = ecoff_armap_hash (map[i].name, &rehash, hashsize, hashlog);
+       if (H_GET_32 (abfd, (hashtable + (hash * 8) + 4)) != 0)
+ 	{
+ 	  unsigned int srch;
+@@ -3222,8 +3226,10 @@ _bfd_ecoff_write_armap (bfd *abfd,
+ 	  hash = srch;
+ 	}
+ 
+-      H_PUT_32 (abfd, map[i].namidx, (hashtable + hash * 8));
+-      H_PUT_32 (abfd, firstreal, (hashtable + hash * 8 + 4));
++      H_PUT_32 (abfd, namidx, hashtable + hash * 8);
++      H_PUT_32 (abfd, firstreal, hashtable + hash * 8 + 4);
++
++      namidx += strlen (map[i].name) + 1;
+     }
+ 
+   if (bfd_write (hashtable, symdefsize, abfd) != symdefsize)
+@@ -3239,8 +3245,8 @@ _bfd_ecoff_write_armap (bfd *abfd,
+     {
+       bfd_size_type len;
+ 
+-      len = strlen (*map[i].name) + 1;
+-      if (bfd_write (*map[i].name, len, abfd) != len)
++      len = strlen (map[i].name) + 1;
++      if (bfd_write (map[i].name, len, abfd) != len)
+ 	return false;
+     }
+ 
+diff --git dist.orig/bfd/elf.c dist/bfd/elf.c
+index 6c31daba..ace60248 100644
+--- dist.orig/bfd/elf.c
++++ dist/bfd/elf.c
+@@ -13984,7 +13984,7 @@ _bfd_elf_write_secondary_reloc_section (bfd *abfd, asection *sec)
+ 	  last_sym = NULL;
+ 	  last_sym_idx = 0;
+ 	  dst_rela = hdr->contents;
+-	  src_irel = sec->sec_info;
++	  src_irel = relsec->sec_info;
+ 	  if (src_irel == NULL)
+ 	    {
+ 	      _bfd_error_handler
+diff --git dist.orig/bfd/elf32-i386.c dist/bfd/elf32-i386.c
+index b69b6d86..02a091da 100644
+--- dist.orig/bfd/elf32-i386.c
++++ dist/bfd/elf32-i386.c
+@@ -1171,8 +1171,8 @@ elf_i386_tls_transition (struct bfd_link_info *info, bfd *abfd,
+        || (sec->flags & SEC_CODE) == 0))
+     {
+       reloc_howto_type *howto = elf_i386_rtype_to_howto (from_type);
+-      _bfd_x86_elf_link_report_tls_invalid_section_error
+-	(abfd, sec, symtab_hdr, h, sym, howto);
++      _bfd_x86_elf_link_report_error (abfd, sec, symtab_hdr, h, sym,
++				      howto, elf_x86_error_tls);
+       return false;
+     }
+ 
+@@ -1745,11 +1745,15 @@ elf_i386_scan_relocs (bfd *abfd,
+ 
+ 	    if (tls_type >= GOT_TLS_GD
+ 		&& tls_type <= GOT_TLS_GDESC
+-		&& (elf_section_type (sec) != SHT_PROGBITS
++		&& ((h != NULL
++		     ? h->type != STT_TLS
++		     : ELF_ST_TYPE (isym->st_info) != STT_TLS)
++		    || elf_section_type (sec) != SHT_PROGBITS
+ 		    || (sec->flags & SEC_CODE) == 0))
+ 	      {
+-		_bfd_x86_elf_link_report_tls_invalid_section_error
+-		  (abfd, sec, symtab_hdr, h, isym, howto);
++		_bfd_x86_elf_link_report_error (abfd, sec, symtab_hdr,
++						h, isym, howto,
++						elf_x86_error_tls);
+ 		goto error_return;
+ 	      }
+ 
+@@ -2581,6 +2585,18 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	{
+ 	case R_386_GOT32X:
+ 	case R_386_GOT32:
++	  /* Since we don't allow non-alloced sections to create GOT/PLT
++	     entries, issue an error if a non-alloced section references
++	     GOT.  */
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    {
++  non_alloc_error:
++	      _bfd_x86_elf_link_report_error (input_bfd, input_section,
++					      symtab_hdr, h, sym, howto,
++					      elf_x86_error_non_alloc);
++	      return false;
++	    }
++
+ 	  /* Relocation is to the entry for this symbol in the global
+ 	     offset table.  */
+ 	  if (htab->elf.sgot == NULL)
+@@ -2713,6 +2729,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_GOTOFF:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Relocation is relative to the start of the global offset
+ 	     table.  */
+ 
+@@ -2777,6 +2796,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_GOTPC:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Use global offset table as symbol value.  */
+ 	  relocation = htab->elf.sgotplt->output_section->vma
+ 		       + htab->elf.sgotplt->output_offset;
+@@ -2784,6 +2806,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_PLT32:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Relocation is to the entry for this symbol in the
+ 	     procedure linkage table.  */
+ 
+@@ -2911,6 +2936,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_TLS_IE:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (!bfd_link_executable (info))
+ 	    {
+ 	      Elf_Internal_Rela outrel;
+@@ -2938,6 +2966,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	case R_386_TLS_DESC_CALL:
+ 	case R_386_TLS_IE_32:
+ 	case R_386_TLS_GOTIE:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  tls_type = GOT_UNKNOWN;
+ 	  if (h == NULL && local_got_offsets)
+ 	    tls_type = elf_x86_local_got_tls_type (input_bfd) [r_symndx];
+@@ -3436,6 +3467,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_TLS_LDM:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (! elf_i386_tls_transition (info, input_bfd,
+ 					 input_section, contents,
+ 					 symtab_hdr, sym_hashes,
+@@ -3508,6 +3542,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_386_TLS_LDO_32:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (!bfd_link_executable (info)
+ 	      || (input_section->flags & SEC_CODE) == 0)
+ 	    relocation -= _bfd_x86_elf_dtpoff_base (info);
+@@ -3518,6 +3555,9 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 
+ 	case R_386_TLS_LE_32:
+ 	case R_386_TLS_LE:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (!bfd_link_executable (info))
+ 	    {
+ 	      Elf_Internal_Rela outrel;
+@@ -3604,11 +3644,10 @@ elf_i386_relocate_section (struct bfd_link_info *info,
+ 	       (bfd_vma) 0, input_bfd, input_section, rel->r_offset);
+ 	  else
+ 	    {
+-	      _bfd_error_handler
+-		/* xgettext:c-format */
+-		(_("%pB(%pA+%#" PRIx64 "): reloc against `%s': error %d"),
+-		 input_bfd, input_section,
+-		 (uint64_t) rel->r_offset, name, (int) r);
++	      _bfd_x86_elf_link_report_relocation_error (input_bfd,
++							 input_section,
++							 name, rel,
++							 howto, r);
+ 	      return false;
+ 	    }
+ 	}
+diff --git dist.orig/bfd/elf64-x86-64.c dist/bfd/elf64-x86-64.c
+index 575995d4..90718f56 100644
+--- dist.orig/bfd/elf64-x86-64.c
++++ dist/bfd/elf64-x86-64.c
+@@ -1632,8 +1632,8 @@ elf_x86_64_tls_transition (struct bfd_link_info *info, bfd *abfd,
+     {
+       reloc_howto_type *howto = elf_x86_64_rtype_to_howto (abfd,
+ 							   from_type);
+-      _bfd_x86_elf_link_report_tls_invalid_section_error
+-	(abfd, sec, symtab_hdr, h, sym, howto);
++      _bfd_x86_elf_link_report_error (abfd, sec, symtab_hdr, h,
++				      sym, howto, elf_x86_error_tls);
+       return false;
+     }
+ 
+@@ -2771,11 +2771,15 @@ need_got:
+ 
+ 	    if (tls_type >= GOT_TLS_GD
+ 		&& tls_type <= GOT_TLS_GDESC
+-		&& (elf_section_type (sec) != SHT_PROGBITS
++		&& ((h != NULL
++		     ? h->type != STT_TLS
++		     : ELF_ST_TYPE (isym->st_info) != STT_TLS)
++		    || elf_section_type (sec) != SHT_PROGBITS
+ 		    || (sec->flags & SEC_CODE) == 0))
+ 	      {
+-		_bfd_x86_elf_link_report_tls_invalid_section_error
+-		  (abfd, sec, symtab_hdr, h, isym, howto);
++		_bfd_x86_elf_link_report_error (abfd, sec, symtab_hdr,
++						h, isym, howto,
++						elf_x86_error_tls);
+ 		goto error_return;
+ 	      }
+ 
+@@ -3601,6 +3605,18 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	case R_X86_64_GOTPCREL64:
+ 	  /* Use global offset table entry as symbol value.  */
+ 	case R_X86_64_GOTPLT64:
++	  /* Since we don't allow non-alloced sections to create GOT/PLT
++	     entries, issue an error if a non-alloced section references
++	     GOT.  */
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    {
++  non_alloc_error:
++	      _bfd_x86_elf_link_report_error (input_bfd, input_section,
++					      symtab_hdr, h, sym, howto,
++					      elf_x86_error_non_alloc);
++	      return false;
++	    }
++
+ 	  /* This is obsolete and treated the same as GOT64.  */
+ 	  base_got = htab->elf.sgot;
+ 
+@@ -3739,6 +3755,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_X86_64_GOTOFF64:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Relocation is relative to the start of the global offset
+ 	     table.  */
+ 
+@@ -3805,6 +3824,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 
+ 	case R_X86_64_GOTPC32:
+ 	case R_X86_64_GOTPC64:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Use global offset table as symbol value.  */
+ 	  relocation = htab->elf.sgotplt->output_section->vma
+ 		       + htab->elf.sgotplt->output_offset;
+@@ -3812,6 +3834,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_X86_64_PLTOFF64:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Relocation is PLT entry relative to GOT.  For local
+ 	     symbols it's the symbol itself relative to GOT.  */
+ 	  if (h != NULL
+@@ -3848,6 +3873,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_X86_64_PLT32:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  /* Relocation is to the entry for this symbol in the
+ 	     procedure linkage table.  */
+ 
+@@ -4156,6 +4184,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	case R_X86_64_CODE_4_GOTTPOFF:
+ 	case R_X86_64_CODE_5_GOTTPOFF:
+ 	case R_X86_64_CODE_6_GOTTPOFF:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  tls_type = GOT_UNKNOWN;
+ 	  if (h == NULL && local_got_offsets)
+ 	    tls_type = elf_x86_local_got_tls_type (input_bfd) [r_symndx];
+@@ -4882,6 +4913,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_X86_64_TLSLD:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (! elf_x86_64_tls_transition (info, input_bfd,
+ 					   input_section, contents,
+ 					   symtab_hdr, sym_hashes,
+@@ -5011,6 +5045,9 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	  break;
+ 
+ 	case R_X86_64_DTPOFF32:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  if (!bfd_link_executable (info)
+ 	      || (input_section->flags & SEC_CODE) == 0)
+ 	    relocation -= _bfd_x86_elf_dtpoff_base (info);
+@@ -5020,11 +5057,17 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 
+ 	case R_X86_64_TPOFF32:
+ 	case R_X86_64_TPOFF64:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  BFD_ASSERT (bfd_link_executable (info));
+ 	  relocation = elf_x86_64_tpoff (info, relocation);
+ 	  break;
+ 
+ 	case R_X86_64_DTPOFF64:
++	  if ((input_section->flags & (SEC_ALLOC | SEC_DEBUGGING)) == 0)
++	    goto non_alloc_error;
++
+ 	  BFD_ASSERT ((input_section->flags & SEC_CODE) == 0);
+ 	  relocation -= _bfd_x86_elf_dtpoff_base (info);
+ 	  break;
+@@ -5108,11 +5151,10 @@ elf_x86_64_relocate_section (struct bfd_link_info *info,
+ 	    }
+ 	  else
+ 	    {
+-	      _bfd_error_handler
+-		/* xgettext:c-format */
+-		(_("%pB(%pA+%#" PRIx64 "): reloc against `%s': error %d"),
+-		 input_bfd, input_section,
+-		 (uint64_t) rel->r_offset, name, (int) r);
++	      _bfd_x86_elf_link_report_relocation_error (input_bfd,
++							 input_section,
++							 name, rel,
++							 howto, r);
+ 	      return false;
+ 	    }
+ 	}
+@@ -6090,7 +6132,8 @@ elf_x86_64_common_definition (Elf_Internal_Sym *sym)
+ static unsigned int
+ elf_x86_64_common_section_index (asection *sec)
+ {
+-  if ((elf_section_flags (sec) & SHF_X86_64_LARGE) == 0)
++  if (bfd_get_flavour (sec->owner) != bfd_target_elf_flavour
++      || (elf_section_flags (sec) & SHF_X86_64_LARGE) == 0)
+     return SHN_COMMON;
+   else
+     return SHN_X86_64_LCOMMON;
+diff --git dist.orig/bfd/elflink.c dist/bfd/elflink.c
+index 0af9837a..cc29b99b 100644
+--- dist.orig/bfd/elflink.c
++++ dist/bfd/elflink.c
+@@ -2885,12 +2885,11 @@ elf_link_read_relocs_from_section (bfd *abfd,
+    cached.  If the EXTERNAL_RELOCS and INTERNAL_RELOCS arguments are
+    not NULL, they are used as buffers to read into.  They are known to
+    be large enough.  If the INTERNAL_RELOCS relocs argument is NULL,
+-   the return value is allocated using either malloc or bfd_alloc,
+-   according to the KEEP_MEMORY argument.  If O has two relocation
+-   sections (both REL and RELA relocations), then the REL_HDR
++   the return value is allocated using malloc.  If O has both a REL
++   relocation section and a RELA relocation section, then the REL
+    relocations will appear first in INTERNAL_RELOCS, followed by the
+-   RELA_HDR relocations.  If INFO isn't NULL and KEEP_MEMORY is true,
+-   update cache_size.  */
++   RELA relocations.  If KEEP_MEMORY is true the internal relocs are
++   cached, with info->cache_size updated if INFO is non-NULL.  */
+ 
+ Elf_Internal_Rela *
+ _bfd_elf_link_info_read_relocs (bfd *abfd,
+@@ -2900,9 +2899,9 @@ _bfd_elf_link_info_read_relocs (bfd *abfd,
+ 				Elf_Internal_Rela *internal_relocs,
+ 				bool keep_memory)
+ {
+-  void *alloc1 = NULL;
+-  size_t alloc1_size;
+-  Elf_Internal_Rela *alloc2 = NULL;
++  void *ext_alloc1, *ext_alloc2;
++  size_t ext_mmap1, ext_mmap2;
++  Elf_Internal_Rela *int_alloc = NULL;
+   elf_backend_data *bed = get_elf_backend_data (abfd);
+   struct bfd_elf_section_data *esdo = elf_section_data (o);
+   Elf_Internal_Rela *internal_rela_relocs;
+@@ -2920,46 +2919,58 @@ _bfd_elf_link_info_read_relocs (bfd *abfd,
+       size = (bfd_size_type) o->reloc_count * sizeof (Elf_Internal_Rela);
+       if (keep_memory && info)
+ 	info->cache_size += size;
+-      internal_relocs = alloc2 = bfd_malloc (size);
++      internal_relocs = int_alloc = bfd_malloc (size);
+       if (internal_relocs == NULL)
+ 	return NULL;
+     }
+ 
+-  alloc1 = external_relocs;
++  ext_alloc1 = external_relocs;
++  ext_mmap1 = 0;
+   internal_rela_relocs = internal_relocs;
+   if (esdo->rel.hdr)
+     {
+       if (!elf_link_read_relocs_from_section (abfd, o, esdo->rel.hdr,
+-					      &alloc1, &alloc1_size,
++					      &ext_alloc1, &ext_mmap1,
+ 					      internal_relocs))
+-	goto error_return;
+-      external_relocs = (((bfd_byte *) external_relocs)
+-			 + esdo->rel.hdr->sh_size);
++	{
++	  internal_relocs = NULL;
++	  goto out1;
++	}
++      if (external_relocs != NULL)
++	external_relocs = (((bfd_byte *) external_relocs)
++			   + esdo->rel.hdr->sh_size);
+       internal_rela_relocs += (NUM_SHDR_ENTRIES (esdo->rel.hdr)
+ 			       * bed->s->int_rels_per_ext_rel);
+     }
+ 
++  ext_alloc2 = external_relocs;
++  ext_mmap2 = 0;
+   if (esdo->rela.hdr
+-      && (!elf_link_read_relocs_from_section (abfd, o, esdo->rela.hdr,
+-					      &alloc1, &alloc1_size,
+-					      internal_rela_relocs)))
+-    goto error_return;
++      && !elf_link_read_relocs_from_section (abfd, o, esdo->rela.hdr,
++					     &ext_alloc2, &ext_mmap2,
++					     internal_rela_relocs))
++    internal_relocs = NULL;
++
++  /* If the external relocs were mmap'd then we want to munmap them
++     regardless of whether or not an external_relocs buffer was
++     provided.  If they were not mmap'd then we only want to free
++     buffers allocated here.  */
++  if (ext_mmap2 != 0 || external_relocs == NULL)
++    _bfd_munmap_temporary (ext_alloc2, ext_mmap2);
++ out1:
++  if (ext_mmap1 != 0 || external_relocs == NULL)
++    _bfd_munmap_temporary (ext_alloc1, ext_mmap1);
++
++  /* Don't free int_alloc, if we are returning it under the name of
++     internal_relocs.  */
++  if (internal_relocs == NULL)
++    free (int_alloc);
+ 
+   /* Cache the results for next time, if we can.  */
+-  if (keep_memory)
++  else if (keep_memory)
+     esdo->relocs = internal_relocs;
+ 
+-  _bfd_munmap_temporary (alloc1, alloc1_size);
+-
+-  /* Don't free alloc2, since if it was allocated we are passing it
+-     back (under the name of internal_relocs).  */
+-
+   return internal_relocs;
+-
+- error_return:
+-  _bfd_munmap_temporary (alloc1, alloc1_size);
+-  free (alloc2);
+-  return NULL;
+ }
+ 
+ /* This is similar to _bfd_elf_link_info_read_relocs, except for that
+@@ -14753,7 +14764,8 @@ bfd_elf_gc_sections (bfd *obfd, struct bfd_link_info *info)
+     }
+ 
+   /* Allow the backend to mark additional target specific sections.  */
+-  obed->gc_mark_extra_sections (info, gc_mark_hook);
++  if (!obed->gc_mark_extra_sections (info, gc_mark_hook))
++    return false;
+ 
+   /* ... and mark SEC_EXCLUDE for those that go.  */
+   return elf_gc_sweep (obfd, info);
+diff --git dist.orig/bfd/elfxx-x86.c dist/bfd/elfxx-x86.c
+index 0f79ef58..79fb4b15 100644
+--- dist.orig/bfd/elfxx-x86.c
++++ dist/bfd/elfxx-x86.c
+@@ -2331,6 +2331,19 @@ _bfd_x86_elf_late_size_sections (struct bfd_link_info *info)
+ 	      else if (p->count != 0)
+ 		{
+ 		  srel = elf_section_data (p->sec)->sreloc;
++		  if (!srel)
++		    {
++		      /* NB: Since elf_link_read_relocs_from_section
++			 aborts for bad relocation, further relocations
++			 won't be processed and needed dynamic relocation
++			 section won't be created afterwards.  */
++		      _bfd_error_handler
++			/* xgettext:c-format */
++			(_("%pB: dynamic relocation section is needed "
++			   "for section `%pA'"),
++			 p->sec->owner, p->sec);
++		      continue;
++		    }
+ 		  srel->size += p->count * htab->sizeof_reloc;
+ 		  if ((p->sec->output_section->flags & SEC_READONLY) != 0
+ 		      && (info->flags & DF_TEXTREL) == 0)
+@@ -3369,24 +3382,90 @@ _bfd_x86_elf_link_report_tls_transition_error
+   bfd_set_error (bfd_error_bad_value);
+ }
+ 
+-/* Report TLS invalid section error.  */
++/* Report link error.  */
+ 
+ void
+-_bfd_x86_elf_link_report_tls_invalid_section_error
++_bfd_x86_elf_link_report_error
+   (bfd *abfd, asection *sec, Elf_Internal_Shdr *symtab_hdr,
+    struct elf_link_hash_entry *h, Elf_Internal_Sym *sym,
+-   reloc_howto_type *howto)
++   reloc_howto_type *howto, enum elf_x86_error_type type)
+ {
+   const char *name;
++  bool non_thread_local;
+   if (h)
+-    name = h->root.root.string;
++    {
++      non_thread_local = h->type != STT_TLS;
++      name = h->root.root.string;
++    }
+   else
+-    name = bfd_elf_sym_name (abfd, symtab_hdr, sym, NULL);
++    {
++      non_thread_local = ELF_ST_TYPE (sym->st_info) != STT_TLS;
++      name = bfd_elf_sym_name (abfd, symtab_hdr, sym, NULL);
++      if (name[0] == '\0')
++	name = "*unknown*";
++    }
++
++  switch (type)
++    {
++    case elf_x86_error_tls:
++      if (non_thread_local)
++	_bfd_error_handler
++	  /* xgettext:c-format */
++	  (_("%pB: relocation %s against non-thread local symbol "
++	     "`%s' in section `%pA'"),
++	   abfd, howto->name, name, sec);
++      else
++	_bfd_error_handler
++	  /* xgettext:c-format */
++	  (_("%pB: relocation %s against thread local symbol `%s' in "
++	     "invalid section `%pA'"), abfd, howto->name, name, sec);
++      break;
++
++    case elf_x86_error_non_alloc:
++      _bfd_error_handler
++	/* xgettext:c-format */
++	(_("%pB: relocation %s against symbol `%s' in non-alloc "
++	   "section `%pA'"),
++	 abfd, howto->name, name, sec);
++      break;
++
++    default:
++      abort ();
++      break;
++    }
++
++  bfd_set_error (bfd_error_bad_value);
++}
++
++/* Report link relocation error.  */
++
++void
++_bfd_x86_elf_link_report_relocation_error (bfd *abfd, asection *sec,
++					   const char *name,
++					   Elf_Internal_Rela *rel,
++					   reloc_howto_type *howto,
++					   bfd_reloc_status_type status)
++{
++  const char *error_msg;
++
++  switch (status)
++    {
++    case bfd_reloc_outofrange:
++      error_msg = _("out of section range");
++      break;
++
++    case bfd_reloc_notsupported:
++      error_msg = _("not supported");
++      break;
++
++    default:
++      abort ();
++    }
++
+   _bfd_error_handler
+     /* xgettext:c-format */
+-    (_("%pB: relocation %s against thread local symbol `%s' in "
+-       "invalid section `%pA'"), abfd, howto->name, name, sec);
+-  bfd_set_error (bfd_error_bad_value);
++    (_("%pB(%pA+%#" PRIx64 "): relocation `%s' against `%s': %s"),
++     abfd, sec, (uint64_t) rel->r_offset, howto->name, name, error_msg);
+ }
+ 
+ /* Return TRUE if symbol should be hashed in the `.gnu.hash' section.  */
+@@ -4978,7 +5057,10 @@ _bfd_elf_x86_copy_special_section_fields
+ {
+   /* Return false for Solaris binary to properly set the sh_info and
+      sh_link fields of Solaris specific sections.  */
+-  return elf_elfheader (ibfd)->e_ident[EI_OSABI] != ELFOSABI_SOLARIS;
++  if (elf_elfheader (ibfd)->e_ident[EI_OSABI] == ELFOSABI_SOLARIS)
++    return false;
++
++  return _bfd_elf_copy_special_section_fields (ibfd, obfd, isection, osection);
+ }
+ 
+ void
+diff --git dist.orig/bfd/elfxx-x86.h dist/bfd/elfxx-x86.h
+index 4932b2e4..48e8ab4a 100644
+--- dist.orig/bfd/elfxx-x86.h
++++ dist/bfd/elfxx-x86.h
+@@ -794,6 +794,12 @@ enum elf_x86_tls_error_type
+   elf_x86_tls_error_yes
+ };
+ 
++enum elf_x86_error_type
++{
++  elf_x86_error_tls,
++  elf_x86_error_non_alloc
++};
++
+ /* Set if a relocation is converted from a GOTPCREL relocation.  */
+ #define R_X86_64_converted_reloc_bit (1 << 7)
+ 
+@@ -951,9 +957,14 @@ extern void _bfd_x86_elf_link_report_tls_transition_error
+    const Elf_Internal_Rela *, const char *, const char *,
+    enum elf_x86_tls_error_type) ATTRIBUTE_HIDDEN;
+ 
+-extern void _bfd_x86_elf_link_report_tls_invalid_section_error
++extern void _bfd_x86_elf_link_report_error
+   (bfd *, asection *, Elf_Internal_Shdr *, struct elf_link_hash_entry *,
+-   Elf_Internal_Sym *, reloc_howto_type *) ATTRIBUTE_HIDDEN;
++   Elf_Internal_Sym *, reloc_howto_type *,
++   enum elf_x86_error_type) ATTRIBUTE_HIDDEN;
++
++extern void _bfd_x86_elf_link_report_relocation_error
++  (bfd *, asection *, const char *, Elf_Internal_Rela *,
++   reloc_howto_type *, bfd_reloc_status_type) ATTRIBUTE_HIDDEN;
+ 
+ extern bool
+ _bfd_elf_x86_copy_special_section_fields
+diff --git dist.orig/bfd/libbfd.h dist/bfd/libbfd.h
+index 27bc0875..c9c2cacc 100644
+--- dist.orig/bfd/libbfd.h
++++ dist/bfd/libbfd.h
+@@ -1008,9 +1008,8 @@ extern const struct bfd_iovec _bfd_memory_iovec;
+ /* Used in generating armaps (archive tables of contents).  */
+ struct orl             /* Output ranlib.  */
+ {
+-  char **name;         /* Symbol name.  */
++  char *name;          /* Symbol name.  */
+   bfd *abfd;           /* Containing BFD.  */
+-  int namidx;          /* Index into string table.  */
+ };
+ 
+ /* Return an inexistent element reference for archive ARCH.  */
+diff --git dist.orig/ld/ldelf.c dist/ld/ldelf.c
+index 17629b83..86d7cf5c 100644
+--- dist.orig/ld/ldelf.c
++++ dist/ld/ldelf.c
+@@ -2089,6 +2089,7 @@ elf_orphan_compatible (asection *in, asection *out)
+ 	  || ((elf_section_flags (in) & SHF_LINK_ORDER) != 0
+ 	      && (elf_section_flags (out) & SHF_LINK_ORDER) != 0
+ 	      && elf_linked_to_section (in) != NULL
++	      && elf_linked_to_section (out) != NULL
+ 	      && (elf_linked_to_section (in)->output_section
+ 		  != elf_linked_to_section (out)->output_section))
+ 	  || ((elf_section_flags (out) ^ elf_section_flags (in))
+diff --git dist.orig/ld/ldlang.c dist/ld/ldlang.c
+index b04ba113..65494acc 100644
+--- dist.orig/ld/ldlang.c
++++ dist/ld/ldlang.c
+@@ -7283,28 +7283,31 @@ lang_init_start_stop (void)
+ 
+   for (abfd = link_info.input_bfds; abfd != NULL; abfd = abfd->link.next)
+     for (s = abfd->sections; s != NULL; s = s->next)
+-      {
+-	const char *ps;
+-	const char *secname = s->name;
++      if (bfd_link_relocatable (&link_info)
++	  || (s->flags & SEC_EXCLUDE) == 0)
++	{
++	  const char *ps;
++	  const char *secname = s->name;
+ 
+-	for (ps = secname; *ps != '\0'; ps++)
+-	  if (!ISALNUM ((unsigned char) *ps) && *ps != '_')
+-	    break;
+-	if (*ps == '\0')
+-	  {
+-	    char *symbol = (char *) xmalloc (10 + strlen (secname));
++	  for (ps = secname; *ps != '\0'; ps++)
++	    if (!ISALNUM ((unsigned char) *ps) && *ps != '_')
++	      break;
++	  if (*ps == '\0')
++	    {
++	      char *symbol = (char *) xmalloc (10 + strlen (secname));
+ 
+-	    symbol[0] = leading_char;
+-	    sprintf (symbol + (leading_char != 0), "__start_%s", secname);
+-	    lang_define_start_stop (symbol, s);
++	      symbol[0] = leading_char;
++	      sprintf (symbol + (leading_char != 0), "__start_%s",
++		       secname);
++	      lang_define_start_stop (symbol, s);
+ 
+-	    symbol[1] = leading_char;
+-	    memcpy (symbol + 1 + (leading_char != 0), "__stop", 6);
+-	    lang_define_start_stop (symbol + 1, s);
++	      symbol[1] = leading_char;
++	      memcpy (symbol + 1 + (leading_char != 0), "__stop", 6);
++	      lang_define_start_stop (symbol + 1, s);
+ 
+-	    free (symbol);
+-	  }
+-      }
++	      free (symbol);
++	    }
++	}
+ }
+ 
+ /* Iterate over start_stop_syms.  */
+@@ -8162,8 +8165,9 @@ lang_gc_sections (void)
+ 	}
+     }
+ 
+-  if (link_info.gc_sections)
+-    bfd_gc_sections (link_info.output_bfd, &link_info);
++  if (link_info.gc_sections
++      && !bfd_gc_sections (link_info.output_bfd, &link_info))
++    fatal (_("%P: --gc-sections failed: %E\n"));
+ }
+ 
+ /* Worker for lang_find_relro_sections_1.  */

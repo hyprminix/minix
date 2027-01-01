@@ -229,7 +229,7 @@ int parse_susp_rock_ridge(struct rrii_dir_record *dir, char *buffer)
 	else if ((susp_signature[0] == 'T') && (susp_signature[1] == 'F') &&
 	         (susp_length >= 5) && (susp_version >= 1)) {
 		/* POSIX timestamp. */
-		rrii_tf_flags = buffer[5];
+		rrii_tf_flags = buffer[4];
 		rrii_tf_offset = 5;
 
 		/*

@@ -1,3 +1,12 @@
+20270101:
+	MINIX 4.0.12: OS_RELEASE is 4.0.12 and OS_REV 400001200.  mpkg uses
+	the 4.0.12 repository from now on.
+
+20270101:
+	isofs reads the times in the Rock Ridge extensions of ISO images
+	correctly, and makefs writes them correctly.  Images made with an
+	older makefs keep their wrong times: make them again.
+
 20261231:
 	MINIX 4.0.11: OS_RELEASE is 4.0.11 and OS_REV 400001100.  mpkg uses
 	the 4.0.11 repository from now on.

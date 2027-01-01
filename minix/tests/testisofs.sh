@@ -6,10 +6,6 @@ set -e
 
 echo -n "isofs test "
 
-# Somehow timezones mess up the timestamp comparison, so unset the timezone for
-# now.  TODO: sort out if this is actually a bug or simply expected behavior.
-unset TZ
-
 # testing ISO 9660 Level 3 compliance isn't possible for the time being
 # (not possible to store a >4GB ISO file into a ramdisk)
 testLevel3=0
@@ -174,6 +170,40 @@ else
 fi
 
 umount $ramdev >/dev/null 2>&1
+
+# Times in other years and time zones: isofs took the year of the first time
+# for the flags that tell which times there are, so the result depended on the
+# date of the test, and it took the time zone for a number of hours.
+if [ "$testRockRidge" -eq 1 ]
+then
+	rm -rf $testdir $fsimage
+	mkdir $testdir
+	for y in 1999 2024 2025 2026 2027 2028 2029 2030 2031; do
+		mkdir $testdir/D$y
+		echo $y > $testdir/F$y
+		touch -m -t ${y}01020304.05 $testdir/D$y $testdir/F$y
+		touch -a -t ${y}12302358.59 $testdir/F$y
+	done
+	(cd $testdir && stat -f "%N %m" D* && stat -f "%N %m %a %c" F*) > $out1
+	for tz in UTC0 EST5 IST-5:30; do
+		TZ=$tz /usr/sbin/makefs -t cd9660 -o rockridge $fsimage $testdir
+		ramdisk $(expr $(wc -c < $fsimage) / 1024) $ramdev >/dev/null 2>&1
+		cat < $fsimage > $ramdev
+		mount -t isofs $ramdev $mp >/dev/null 2>&1
+		(cd $mp && stat -f "%N %m" D* && stat -f "%N %m %a %c" F*) > $out2
+		umount $ramdev >/dev/null 2>&1
+		if ! diff $out1 $out2
+		then
+			echo "wrong times, image made with TZ=$tz"
+			exit 1
+		fi
+		# the next image must not find the access times changed
+		for y in 1999 2024 2025 2026 2027 2028 2029 2030 2031; do
+			touch -a -t ${y}12302358.59 $testdir/F$y
+		done
+		(cd $testdir && stat -f "%N %m" D* && stat -f "%N %m %a %c" F*) > $out1
+	done
+fi
 
 # cleanup
 rm -rf $testdir $fsimage $out1 $out2 $excludes

@@ -1,4 +1,8 @@
 20261231:
+	MINIX 4.0.11: OS_RELEASE is 4.0.11 and OS_REV 400001100.  mpkg uses
+	the 4.0.11 repository from now on.
+
+20261231:
 	binutils 2.47 instead of 2.23.2, for the build tools as well as for the
 	system.  fetch.sh checks the download and replaces older sources by
 	itself.  Building the tools needs GNU make on the build host, as gmake

@@ -10,4 +10,8 @@ SUBDIR+=	sb16
 SUBDIR+=	trident
 .endif # ${MACHINE_ARCH} == "i386"
 
+.if ${MACHINE_ARCH} == "i386" || ${MACHINE_ARCH} == "x86_64"
+SUBDIR+=	hda
+.endif
+
 .include <bsd.subdir.mk>

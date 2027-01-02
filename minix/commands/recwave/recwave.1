@@ -1,20 +1,23 @@
 .TH RECWAVE 1
 .SH NAME
-recwave \- record an audio file in MicroSoft PCM wave format
+recwave \- record sound to a file in the WAVE format
 .SH SYNOPSIS
-\fBrecwave\fP [\-\fBb\fP \-\fBs\fP \-\fBr\fP] file 
+\fBrecwave\fP [\fB\-s\fP] [\fB\-b\fP \fIbits\fP] [\fB\-d\fP \fIdevice\fP] [\fB\-r\fP \fIrate\fP] [\fB\-t\fP \fIseconds\fP] \fIfile\fP
 .SH DESCRIPTION
-\fBRecwav\fP takes samples from \fI/dev/audio\fP and writes them to \fIfile\fP
-in Microsoft PCM wave format.
+\fBRecwave\fP records what comes in on \fI/dev/audio\fP, from a microphone for
+instance, to \fIfile\fP, until the time is over or it is interrupted with
+Ctrl-C.
 .SH OPTIONS
-.IP \-b 
-number of bits to use for one sample. Must be 8 or 16, default is 8
-.IP \-s 
-enable stereo sampling. 0 = mono (default), 1 = stereo 
-.IP \-r 
-sample rate in samples/sec. 4000 - 44100 (default 22050) 
-.SH BUGS
-The highest sample rate that can be used depends on the speed of the system 
-and the size of the DMA buffer used in the driver. (/usr/src/kernel/sb16.h)
-.SH AUTHOR
-Michel R. Prevenier (mrpreve@cs.vu.nl)
+.IP "\-b \fIbits\fP"
+bits of a sample, 8 or 16 (the default)
+.IP "\-d \fIdevice\fP"
+use another device
+.IP "\-r \fIrate\fP"
+samples per second (default 44100)
+.IP \-s
+stereo
+.IP "\-t \fIseconds\fP"
+how long to record
+.SH "SEE ALSO"
+.BR mixer (1),
+.BR playwave (1)

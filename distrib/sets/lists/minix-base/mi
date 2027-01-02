@@ -488,6 +488,7 @@
 ./usr/bin/mesg                                          minix-base
 ./usr/bin/mined                                         minix-base
 ./usr/bin/ministat                                      minix-base
+./usr/bin/mixer                                         minix-base
 ./usr/bin/mkcsmapper                                    minix-base
 ./usr/bin/mkdep                                         minix-base
 ./usr/bin/mkesdb                                        minix-base

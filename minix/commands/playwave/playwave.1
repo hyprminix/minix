@@ -1,16 +1,23 @@
 .TH PLAYWAVE 1
 .SH NAME
-playwave \- play an audio file in MicroSoft PCM wave format
+playwave \- play sound files in the WAVE format
 .SH SYNOPSIS
-\fBplaywave\fP [\-\fBi\fP] file 
+\fBplaywave\fP [\fB\-i\fP] [\fB\-d\fP \fIdevice\fP] [\fB\-v\fP \fIvolume\fP] \fIfile\fP ...
 .SH DESCRIPTION
-\fBPlaywave\fP writes the samples in a wave file to \fI/dev/audio\fP.
-The wave file must be in Microsoft PCM format.
+\fBPlaywave\fP plays WAVE files with samples of 8, 16, 24 or 32 bits or
+floating point numbers on \fI/dev/audio\fP.
+Of files with more than two channels the first two are played.
+The file \fB\-\fP is the standard input.
+.PP
+Several programs can play at the same time.
 .SH OPTIONS
-.IP \-i 
-display information about wave file
-.SH BUGS
-The highest sample rate that can be used depends on the speed of the system 
-and the size of the DMA buffer used in the driver. (/usr/src/kernel/sb16.h)
-.SH AUTHOR
-Michel R. Prevenier (mrpreve@cs.vu.nl)
+.IP "\-d \fIdevice\fP"
+use another device
+.IP \-i
+tell what is in the file
+.IP "\-v \fIvolume\fP"
+how loud, 0 to 100 (the default), below the volume of
+.BR mixer (1)
+.SH "SEE ALSO"
+.BR mixer (1),
+.BR recwave (1)

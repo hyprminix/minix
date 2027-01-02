@@ -1620,6 +1620,7 @@
 ./usr/include/sha1.h                                    minix-comp
 ./usr/include/sha2.h                                    minix-comp
 ./usr/include/signal.h                                  minix-comp
+./usr/include/soundcard.h                               minix-comp
 ./usr/include/spawn.h                                   minix-comp
 ./usr/include/sqlite3.h                                 minix-comp
 ./usr/include/sqlite3ext.h                              minix-comp

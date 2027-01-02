@@ -1,3 +1,24 @@
+20270103:
+	MINIX 4.0.16: OS_RELEASE is 4.0.16 and OS_REV 400001600.  mpkg uses
+	the 4.0.16 repository from now on.
+
+20270103:
+	sandbox_enter(2): a process in a sandbox may now make the requests for
+	the sound that it plays or records itself (SNDCTL_DSP_*), on a device
+	that it was allowed to open.  The volume and the output for everybody
+	stay out of reach.  The web browser of minix-ports needs this for sound.
+
+20270103:
+	Sound: the new service hda (Intel HD Audio) has the OSS interface of
+	<sys/soundcard.h> on /dev/audio, /dev/dsp and /dev/mixer, and mixes
+	what several programs play.  /usr/etc/rc starts it if the hardware is
+	there, and makes the devices on a system that was upgraded.  They
+	belong to the group operator with mode 660, as the display does.
+	playwave and recwave are new, mixer(1) sets the volume and the output:
+	the jacks, or a screen on HDMI or DisplayPort.  The system keeps these
+	settings in /var/db/mixer when it is shut down.  The drivers
+	for older cards keep their own interface and are for i386 only.
+
 20270102:
 	MINIX 4.0.15: OS_RELEASE is 4.0.15 and OS_REV 400001500.  mpkg uses
 	the 4.0.15 repository from now on.

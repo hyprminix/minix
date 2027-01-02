@@ -1,6 +1,6 @@
 # MINIX 3 — Modern Desktop Support
 
-This fork of [MINIX 3](https://www.minix3.org) (release 4.0.15) gives MINIX
+This fork of [MINIX 3](https://www.minix3.org) (release 4.0.16) gives MINIX
 the system interfaces a modern desktop needs, the ones Linux provides,
 while keeping it a microkernel: drivers and servers stay isolated,
 restartable processes.
@@ -20,7 +20,8 @@ see the [quick start](https://github.com/hyprminix/hyprminix#quick-start).
 > animations and blur (Mesa llvmpipe), terminals, WebKit, git, neovim,
 > Python, Rust and Go programs. It uses
 > [all CPUs, up to eight](docs/amd64.md#multiprocess-scheduling).
-> Real-hardware graphics and audio are still missing. See the [Roadmap](#roadmap).
+> Sound works through Intel HD Audio, on the jacks
+> and, where the graphics card was set up for it, over HDMI. Real-hardware graphics are still missing. See the [Roadmap](#roadmap).
 
 ---
 
@@ -90,7 +91,8 @@ has. Status: ✅ done, 🟡 partial or emulated, ❌ missing.
 | Packages | apt, dnf, … | ✅ `mpkg` with signed repositories |
 | GPU acceleration, real hardware display | ✅ | ❌ QEMU's display only |
 | SMP | ✅ | ✅ amd64: processes and threads on up to 8 CPUs, one kernel lock; tested in QEMU |
-| Audio, USB HID, power management | ✅ | ❌ not started |
+| Audio | ✅ | 🟡 Intel HD Audio with the OSS interface, several programs at once; tested in QEMU only |
+| USB HID, power management | ✅ | ❌ not started |
 
 ---
 
@@ -123,7 +125,7 @@ before the phase counts as done.
 
 The amd64 (x86-64) port is the main architecture. i386 support stays in
 the tree but is no longer built or tested. Other possible next steps
-include display drivers for real hardware, audio, more ports (Firefox
+include display drivers for real hardware, more ports (Firefox
 needs Rust), and shrinking the patch set.
 
 ---
@@ -201,7 +203,7 @@ The full list is in [`PLAN.md`](PLAN.md); upgrade notes are in
   PS/2 mouse wheel.
 - **Networking:** base `ftp` and libfetch work with GitHub's HTTPS
   downloads.
-- **Release:** 4.0.15; the image comes with `mpkg`; distributions brand
+- **Release:** 4.0.16; the image comes with `mpkg`; distributions brand
   images with `DISTRO_HOOK`.
 - **Tests:** new regression tests `test95` and up (shared mmap, event
   fds, device mmap, epoll, evdev, threads, …).

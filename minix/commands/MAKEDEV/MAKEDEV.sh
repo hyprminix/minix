@@ -32,6 +32,7 @@ RAMDISK_DEVICES="
 
 STD_DEVICES="
 	${RAMDISK_DEVICES}
+	audio
 	bmp085b1s77 bmp085b2s77 bmp085b3s77
 	bpf
 	drm0
@@ -130,7 +131,7 @@ Where key is one of the following:
   ttyc1 ... ttyc7         # Virtual consoles
   tty00 ... tty03         # Make serial lines
   ttyp0 ... ttyq0 ...     # Make tty, pty pairs
-  audio mixer		  # Make audio devices
+  audio dsp mixer	  # Make audio devices: one of these makes all
   bpf                     # Make /dev/bpf
   klog                    # Make /dev/klog
   ptmx                    # Make /dev/ptmx
@@ -208,10 +209,12 @@ do
 
 	# The following is lexicographicaly ordered
 	case ${dev} in
-	audio|mixer)
-		# Audio devices.
-		makedev audio c 13 0 ${uname} ${gname} 666
-		makedev mixer c 13 1 ${uname} ${gname} 666
+	audio|dsp|mixer)
+		# Audio devices.  Like the display, for root and the operator
+		# group: /dev/audio is also the microphone.
+		makedev audio c 13 0 ${uname} operator 660
+		makedev dsp c 13 0 ${uname} operator 660
+		makedev mixer c 13 1 ${uname} operator 660
 		;;
 	bmp085b[1-3]s77)
 		# Weather Cape: temperature & pressure sensor

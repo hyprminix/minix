@@ -223,7 +223,7 @@
 ./usr/man/man1/mesg.1                                   minix-man
 ./usr/man/man1/mined.1                                  minix-man
 ./usr/man/man1/ministat.1                               minix-man
-./usr/man/man1/mixer.1                                  minix-man       obsolete
+./usr/man/man1/mixer.1                                  minix-man
 ./usr/man/man1/mkdep.1                                  minix-man
 ./usr/man/man1/mkdir.1                                  minix-man
 ./usr/man/man1/mkfifo.1                                 minix-man

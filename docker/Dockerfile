@@ -52,6 +52,12 @@ RUN curl -sSf https://sh.rustup.rs | env RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt
  && chmod -R a+rX /opt/rustup /opt/cargo
 ENV PATH=/opt/rust/bin:$PATH
 
+# Media ports: an assembler for the decoders (ffmpeg, dav1d), and what
+# libplacebo makes its OpenGL loader and shaders with.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nasm \
+ && rm -rf /var/lib/apt/lists/* \
+ && /opt/py/bin/pip install --no-cache-dir jinja2==3.1.6 glad2==2.0.8
+
 # Harness + ports entry assumptions live under the mounted workspace.
 ENV DEBIAN_FRONTEND=noninteractive
 WORKDIR /work

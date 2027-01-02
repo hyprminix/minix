@@ -361,6 +361,7 @@
 ./usr/libdata/debug/usr/bin/mesg.debug                  minix-debug     debug
 ./usr/libdata/debug/usr/bin/mined.debug                 minix-debug     debug
 ./usr/libdata/debug/usr/bin/ministat.debug              minix-debug     debug
+./usr/libdata/debug/usr/bin/mixer.debug                 minix-debug     debug
 ./usr/libdata/debug/usr/bin/mkcsmapper.debug            minix-debug     debug
 ./usr/libdata/debug/usr/bin/mkdep.debug                 minix-debug     debug
 ./usr/libdata/debug/usr/bin/mkesdb.debug                minix-debug     debug
@@ -1052,6 +1053,7 @@
 ./usr/libdata/debug/usr/tests/minix-posix/test133.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test134.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test135.debug minix-debug     debug
+./usr/libdata/debug/usr/tests/minix-posix/test136.debug minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test14.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test15.debug  minix-debug     debug
 ./usr/libdata/debug/usr/tests/minix-posix/test16.debug  minix-debug     debug

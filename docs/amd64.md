@@ -436,7 +436,8 @@ has not been exercised on amd64 yet:
   4GB use PIO.  Only tested up to 6GB.
 * Drivers not built for amd64: the other network drivers (3c90x, atl2,
   dec21140A, dpeth, fxp, ip1000, rtl8169, vt6105; fxp does not work with
-  QEMU's 8255x models on i386 either), audio, and other i386-only drivers.
+  QEMU's 8255x models on i386 either), the audio drivers other than hda, and
+  other i386-only drivers.
 * trace(1) prints no stack traces (`-s`) on amd64: `kernel.c` only knows
   the i386 frame layout.
 * During test73 (VM secondary cache test) at_wini logs one "timeout on

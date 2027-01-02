@@ -1,233 +1,283 @@
-/*   
- *  playwave.c
+/*
+ * playwave - play sound files in the WAVE format.
  *
- *  Play sound files in wave format. Only MicroSoft PCM is supported. 
- *
- *  Michel R. Prevenier.
+ * Integers of 8, 16, 24 and 32 bits and floating point, of any number of
+ * channels (the first two are played) and any rate the driver takes.
  */
 
 #include <sys/types.h>
-#include <errno.h>
-#include <signal.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <stdio.h>
-#include <string.h>
 #include <sys/ioctl.h>
-#include <minix/sound.h>
+#include <sys/ioc_sound.h>
+#include <sys/soundcard.h>
 
-int main(int argc, char **argv);
-void usage(void);
+#include <err.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
-/******* Wave format definitions *********/
+#define WAVE_PCM	0x0001
+#define WAVE_FLOAT	0x0003
+#define WAVE_EXTENSIBLE	0xfffe
 
-#define RIFF_ID		0x46464952
-#define WAVE_ID1	0x45564157
-#define WAVE_ID2	0x20746D66
-#define DATA_ID		0x61746164
-#define MS_PCM_FORMAT	0x0001
-	
-#define WORD	short  
-#define DWORD   unsigned long
+#define CHUNK		4096		/* frames at a time */
 
-struct RIFF_fields
+struct wave {
+	unsigned int format, chans, rate, align, bits;
+	uint32_t len;			/* bytes of sound; all ones: not known */
+};
+
+static __dead void
+usage(void)
 {
-  DWORD RIFF_id;
-  DWORD RIFF_len;
-  DWORD WAVE_id1;
-  DWORD WAVE_id2;
-  DWORD data_ptr;
-} r_fields; 
-
-struct common_fields
-{
-  WORD  FormatTag;
-  WORD  Channels;
-  DWORD SamplesPerSec;
-  DWORD AvgBytesPerSec;
-  WORD  BlockAlign;
-} c_fields;
-
-struct specific_fields
-{
-  WORD BitsPerSample;
-} s_fields;
-
-DWORD data_id;
-DWORD data_len;
-
-/******** End of wave definitions *********/
-
-
-void usage()
-{
-  fprintf(stderr, "Usage: playwav [-i] file\n");
-  exit(-1);
+	fprintf(stderr, "usage: playwave [-i] [-d device] [-v volume] "
+	    "file ...\n");
+	exit(2);
 }
 
-int open_audio(unsigned int *fragment_size, unsigned int channels,
-	unsigned int samples_per_sec, unsigned int bits)
+static unsigned int
+get16(const unsigned char *p)
 {
-  unsigned int sign;
-  int audio;
-
-  /* Open DSP */
-  if ((audio = open("/dev/audio", O_RDWR)) < 0)
-  {
-    printf("Cannot open /dev/audio: %s\n", strerror(errno));
-    exit(-1);
-  }
-
-  ioctl(audio, DSPIOMAX, fragment_size); /* Get maximum fragment size. */
-
-  /* Set DSP parameters (should check return values..) */
-  ioctl(audio, DSPIOSIZE, fragment_size);	/* Use max. fragment size. */
-  ioctl(audio, DSPIOSTEREO, &channels);
-  ioctl(audio, DSPIORATE, &samples_per_sec);
-  ioctl(audio, DSPIOBITS, &bits);
-  sign = (bits == 16 ? 1 : 0);
-  ioctl(audio, DSPIOSIGN, &sign);
-  return audio;
+	return p[0] | p[1] << 8;
 }
 
-int main ( int argc, char *argv[] )
+static uint32_t
+get32(const unsigned char *p)
 {
-  int i, r, audio, file;
-  char *buffer, *file_name = NULL;
-  unsigned int fragment_size, fragment_size2;
-  long data_pos;  
-  int showinfo = 0;
+	return get16(p) | (uint32_t)get16(p + 2) << 16;
+}
 
-  /* Check Parameters */
-  if (argc > 2)
-  {
-    if (strncmp(argv[1], "-i", 2) == 0)
-    {
-      showinfo = 1;
-      file_name = argv[2];
-    }
-    else
-      usage();
-  }
-  else file_name = argv[1];
+/* Skip n bytes; the file may be a pipe. */
+static int
+skip(FILE *f, uint32_t n)
+{
+	for (; n > 0; n--)
+		if (getc(f) == EOF)
+			return -1;
+	return 0;
+}
 
-  /* Open wav file */
-  if((file = open(file_name, O_RDONLY)) < 0)
-  {
-    printf("Cannot open %s\n", file_name);
-    exit(-1);
-  }
+/* Read up to the start of the sound. */
+static int
+read_header(FILE *f, struct wave *w)
+{
+	unsigned char b[40];
+	uint32_t len, odd;
 
-  /* Check for valid wave format */
-  read(file, &r_fields, 20);
-  if(r_fields.RIFF_id != RIFF_ID)
-  {
-      printf("%s not in RIFF format\n", file_name);
-      exit(1);
-  }
-  if(r_fields.WAVE_id1 != WAVE_ID1 || r_fields.WAVE_id2 != WAVE_ID2)
-  {
-      printf("%s not in WAVE format\n", file_name);
-      exit(1);
-  }
+	memset(w, 0, sizeof(*w));
+	if (fread(b, 12, 1, f) != 1 || memcmp(b, "RIFF", 4) != 0 ||
+	    memcmp(b + 8, "WAVE", 4) != 0)
+		return -1;
+	while (fread(b, 8, 1, f) == 1) {
+		len = get32(b + 4);
+		odd = len & 1;
+		if (memcmp(b, "data", 4) == 0) {
+			w->len = len == 0 ? 0xffffffffU : len;
+			return w->align == 0 ? -1 : 0;
+		}
+		if (memcmp(b, "fmt ", 4) == 0) {
+			if (len < 16 || fread(b, len < 40 ? len : 40, 1, f) != 1)
+				return -1;
+			w->format = get16(b);
+			w->chans = get16(b + 2);
+			w->rate = get32(b + 4);
+			w->align = get16(b + 12);
+			w->bits = get16(b + 14);
+			if (w->format == WAVE_EXTENSIBLE && len >= 26)
+				w->format = get16(b + 24);
+			len -= len < 40 ? len : 40;
+		}
+		if (skip(f, len) != 0 || skip(f, odd) != 0)
+			return -1;
+	}
+	return -1;
+}
 
-  /* Store data_chunk position */
-  data_pos = lseek(file, 0L, 1) + r_fields.data_ptr;
+/* Drivers from before the OSS interface. */
+static int
+setup_old(int fd, int chans, unsigned int rate)
+{
+	unsigned int stereo = chans - 1, bits = 16, sign = 1, size;
 
-  /* Read the common and specific fields */
-  read(file, &c_fields, 14);
-  read(file, &s_fields, 2);
+	if (ioctl(fd, DSPIOMAX, &size) != 0 ||
+	    ioctl(fd, DSPIOSIZE, &size) != 0 ||
+	    ioctl(fd, DSPIOSTEREO, &stereo) != 0 ||
+	    ioctl(fd, DSPIORATE, &rate) != 0 ||
+	    ioctl(fd, DSPIOBITS, &bits) != 0 ||
+	    ioctl(fd, DSPIOSIGN, &sign) != 0)
+		return -1;
+	return size;
+}
 
-  /* Check for valid wave format, we can only play MicroSoft PCM */
-  if(c_fields.FormatTag != MS_PCM_FORMAT)
-  {
-    printf("%s not in MicroSoft PCM format\n", file_name);
-    exit(1);
-  }
+/* One sample of the file as 32 bits. */
+static int32_t
+sample(const unsigned char *p, const struct wave *w)
+{
+	float f;
 
-  /* Open audio device and set DSP parameters */
-  audio = open_audio(&fragment_size, c_fields.Channels - 1,
-	c_fields.SamplesPerSec, s_fields.BitsPerSample);
+	switch (w->bits) {
+	case 8:
+		return (int32_t)((uint32_t)(p[0] ^ 0x80) << 24);
+	case 16:
+		return (int32_t)((uint32_t)get16(p) << 16);
+	case 24:
+		return (int32_t)((uint32_t)get16(p) << 8 |
+		    (uint32_t)p[2] << 24);
+	default:
+		if (w->format != WAVE_FLOAT)
+			return (int32_t)get32(p);
+		memcpy(&f, p, sizeof(f));
+		return f >= 1.0f ? INT32_MAX : f <= -1.0f ? INT32_MIN :
+		    f == f ? (int32_t)(f * 2147483648.0f) : 0;
+	}
+}
 
-  if ((buffer = malloc(fragment_size)) == (char *)0)
-  {
-    fprintf(stderr, "Cannot allocate buffer\n");
-    exit(-1);
-  }
+static int
+play(const char *name, const char *device, int info, int volume)
+{
+	FILE *f = strcmp(name, "-") == 0 ? stdin : fopen(name, "r");
+	static unsigned char out[CHUNK * 2 * 4];
+	unsigned char *in;
+	struct wave w;
+	int32_t s;
+	size_t n, i, c, fill, old = 0;
+	ssize_t r;
+	int fd, fmt = AFMT_S32_LE, chans, rate, bytes = 4;
 
-  /* Goto data chunk */
-  lseek(file, data_pos, SEEK_SET);
+	if (f == NULL) {
+		warn("%s", name);
+		return 1;
+	}
+	if (read_header(f, &w) != 0) {
+		warnx("%s: not a WAVE file", name);
+		return 1;
+	}
+	if (w.chans == 0 || w.rate == 0 ||
+	    w.align != w.chans * (w.bits / 8) ||
+	    !((w.format == WAVE_PCM && (w.bits == 8 || w.bits == 16 ||
+	    w.bits == 24 || w.bits == 32)) ||
+	    (w.format == WAVE_FLOAT && w.bits == 32))) {
+		warnx("%s: format %u with %u bits is not supported", name,
+		    w.format, w.bits);
+		return 1;
+	}
+	if (info) {
+		printf("%s: %u Hz, %u channel%s, %u bits%s", name, w.rate,
+		    w.chans, w.chans == 1 ? "" : "s", w.bits,
+		    w.format == WAVE_FLOAT ? " (floating point)" : "");
+		if (w.len != 0xffffffffU)
+			printf(", %.1f s",
+			    (double)w.len / w.align / w.rate);
+		printf("\n");
+		fflush(stdout);
+	}
 
-  /* Check for valid data chunk */
-  read(file, &data_id, sizeof(data_id));
-  if(data_id != DATA_ID)
-  {
-    printf("Invalid data chunk\n");
-    exit(1);
-  }
+	if ((fd = open(device, O_WRONLY)) < 0)
+		err(1, "%s", device);
+	chans = w.chans == 1 ? 1 : 2;
+	rate = w.rate;
+	if (ioctl(fd, SNDCTL_DSP_SETFMT, &fmt) == 0) {
+		if (fmt == AFMT_S16_LE)
+			bytes = 2;
+		else if (fmt != AFMT_S32_LE)
+			errx(1, "%s: unknown format", device);
+		if (ioctl(fd, SNDCTL_DSP_CHANNELS, &chans) != 0 ||
+		    ioctl(fd, SNDCTL_DSP_SPEED, &rate) != 0)
+			err(1, "%s", device);
+		if (chans != 1 && chans != 2)
+			errx(1, "%s: %d channels", device, chans);
+		if (volume >= 0) {
+			volume |= volume << 8;
+			if (ioctl(fd, SNDCTL_DSP_SETPLAYVOL, &volume) != 0)
+				warn("volume");
+		}
+	} else if (errno == ENOTTY && (r = setup_old(fd, chans, w.rate)) > 0) {
+		bytes = 2;
+		old = r;
+	} else
+		err(1, "%s", device);
+	if (rate < (int)w.rate - (int)w.rate / 20 ||
+	    rate > (int)w.rate + (int)w.rate / 20)
+		warnx("%s: played with %d Hz", name, rate);
 
-  /* Get length of data */
-  read(file, &data_len, sizeof(data_len));
-
-  if (showinfo)
-  {
-    printf("\nBits per sample   : %d \n", s_fields.BitsPerSample);
-    printf("Stereo            : %s \n", (c_fields.Channels == 1 ? "yes" : "no"));
-    printf("Samples per second: %ld \n", c_fields.SamplesPerSec); 
-    printf("Average bytes/sec : %ld \n", c_fields.AvgBytesPerSec);
-    printf("Block alignment   : %d \n", c_fields.BlockAlign);
-    printf("Datalength (bytes): %ld \n\n", data_len);
-  }
-    
-  /* Play data */
-  while(data_len > 0)
-  {
-    if (data_len > fragment_size) 
-    {
-      /* Read next fragment */
-      read(file, buffer, fragment_size); 
-      data_len-= fragment_size;
-    }
-    else 
-    { 
-      /* Read until end of file and fill rest of buffer with silence,
-       * in PCM this means: fill buffer with last played value
-       */
-      read(file, buffer, data_len); 
-      for (i = data_len; i< fragment_size; i++) 
-        buffer[i] = buffer[(int)data_len-1];
-      data_len = 0;
-    }
-
-    /* Copy data to DSP */
-    r= write(audio, buffer,  fragment_size);
-    if (r != fragment_size)
-    {
-	if (r < 0)
-	{
-		fprintf(stderr, "playwave: write to audio device failed: %s\n",
-			strerror(errno));
-
-		/* If we get EIO, the driver might have restarted. Reopen the
-		 * audio device.
-		 */
-		if (errno == EIO) {
-			close(audio);
-			audio = open_audio(&fragment_size2,
-				c_fields.Channels - 1, c_fields.SamplesPerSec,
-				s_fields.BitsPerSample);
-			if (fragment_size2 != fragment_size) {
-			    fprintf(stderr, "Fragment size has changed\n");
-			    exit(1);
+	if ((in = malloc((size_t)CHUNK * w.align)) == NULL)
+		err(1, NULL);
+	for (fill = 0; w.len >= w.align; ) {
+		n = w.len / w.align;
+		n = fread(in, w.align, n < CHUNK ? n : CHUNK, f);
+		if (n == 0)
+			break;
+		if (w.len != 0xffffffffU)
+			w.len -= n * w.align;
+		for (i = fill = 0; i < n; i++)
+			for (c = 0; c < (size_t)chans; c++, fill += bytes) {
+				s = sample(in + i * w.align +
+				    (c < w.chans ? c : 0) * (w.bits / 8), &w);
+				out[fill] = s >> (bytes == 2 ? 16 : 0);
+				out[fill + 1] = s >> (bytes == 2 ? 24 : 8);
+				if (bytes == 4) {
+					out[fill + 2] = s >> 16;
+					out[fill + 3] = s >> 24;
+				}
 			}
+		/* The old drivers only take whole fragments. */
+		if (old > 0 && old <= sizeof(out))
+			for (; fill % old != 0; fill++)
+				out[fill] = 0;
+		for (i = 0; i < fill; i += r) {
+			c = fill - i;
+			r = write(fd, out + i, old > 0 && c > old ? old : c);
+			if (r < 0 && errno == EINTR)
+				r = 0;
+			else if (r <= 0)
+				err(1, "%s", device);
 		}
 	}
-	else
-	{
-		fprintf(stderr, "playwave: partial write %d instead of %d\n",
-			r, fragment_size);
+	free(in);
+	if (old == 0)
+		while (ioctl(fd, SNDCTL_DSP_SYNC, NULL) != 0 &&
+		    errno == EINTR)
+			;
+	close(fd);
+	if (ferror(f)) {
+		warn("%s", name);
+		return 1;
 	}
-    }
-  }
+	if (f != stdin)
+		fclose(f);
+	return 0;
+}
+
+int
+main(int argc, char **argv)
+{
+	const char *device = "/dev/audio";
+	int ch, info = 0, volume = -1, r = 0;
+
+	while ((ch = getopt(argc, argv, "d:iv:")) != -1)
+		switch (ch) {
+		case 'd':
+			device = optarg;
+			break;
+		case 'i':
+			info = 1;
+			break;
+		case 'v':
+			volume = atoi(optarg);
+			if (volume < 0 || volume > 100)
+				errx(2, "the volume is 0 to 100");
+			break;
+		default:
+			usage();
+		}
+	argc -= optind;
+	argv += optind;
+	if (argc == 0)
+		usage();
+	for (; argc > 0; argc--, argv++)
+		r |= play(*argv, device, info, volume);
+	return r;
 }

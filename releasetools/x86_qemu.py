@@ -213,6 +213,12 @@ class QemuMinix:
             self.boot_args = append
         else:
             cmd += ["-kernel", kernel, "-initrd", initrd, "-append", append]
+        if a.sound:
+            cmd += ["-audiodev", a.sound + ",id=snd0"
+                    if a.sound == "none" or "," in a.sound else
+                    "wav,id=snd0,out.frequency=48000,path=" +
+                    os.path.abspath(a.sound), "-device", "intel-hda",
+                    "-device", "hda-duplex,audiodev=snd0"]
         if a.net:
             # user-mode (slirp) network: guest 10.0.2.15, gateway 10.0.2.2,
             # DNS 10.0.2.3.  The guest autostarts the e1000 driver (PCI
@@ -813,6 +819,11 @@ def main():
     ap.add_argument("--nic", default="e1000",
                     help="QEMU NIC model for --net (default e1000; also "
                          "virtio-net-pci, rtl8139, pcnet, ne2k_pci, i82557b)")
+    ap.add_argument("--sound", metavar="WAV",
+                    help="attach Intel HD Audio; what is played goes to this "
+                         "file, and recording gets nothing; 'none': play to "
+                         "nowhere, record silence; with a comma in it: what "
+                         "to give to -audiodev, without the id")
     ap.add_argument("--netdev", default="user", metavar="SPEC",
                     help="QEMU network backend for --net, without the id "
                          "(default user), e.g. dgram,local.type=inet,...")

@@ -1,0 +1,68 @@
+.TH MIXER 1
+.SH NAME
+mixer \- show and set how loud the sound is, and where it goes
+.SH SYNOPSIS
+\fBmixer\fP [\fB\-f\fP \fIdevice\fP] [\fIcontrol\fP [\fIvalue\fP]]
+.br
+\fBmixer\fP [\fB\-f\fP \fIdevice\fP] \fBout\fP [\fIname\fP | \fBnext\fP]
+.br
+\fBmixer\fP [\fB\-f\fP \fIdevice\fP] \fB\-s\fP \fIfile\fP | \fB\-r\fP \fIfile\fP
+.SH DESCRIPTION
+Without arguments \fBmixer\fP shows all controls of \fI/dev/mixer\fP, with a
+number from 0 to 100 for left and right.
+The controls are
+.B vol
+for all that is played, and
+.B rec
+for what is recorded.
+.PP
+A \fIvalue\fP is a number, two of them as in \fB50:80\fP for left and right,
+a change as in \fB+5\fP or \fB\-5\fP, or one of
+.BR mute ,
+.B unmute
+and
+.BR toggle .
+.PP
+.B mixer out
+lists the places the sound can go to: the jacks and speakers of the computer
+.RB ( analog )
+and the screens on its HDMI and DisplayPort outputs
+.RB ( hdmi1 ,
+and so on).
+A star is in front of the one that was chosen, a > in front of the one in use.
+With a
+.I name
+another one is chosen, also for what is playing now;
+.B next
+takes the next one.
+With
+.BR auto ,
+the default, sound goes to the jacks and speakers, or if nothing is plugged in
+there to a screen that takes sound.
+.PP
+.B \-s
+writes all settings to a file and
+.B \-r
+takes them from it.
+The system does this with
+.I /var/db/mixer
+when it stops and starts.
+.SH EXAMPLES
+.TP 20
+.B mixer vol 60
+Set the volume.
+.TP 20
+.B mixer vol toggle
+Be silent, or not any more.
+.TP 20
+.B mixer out hdmi1
+Let the screen play.
+.SH BUGS
+A screen only plays if the graphics card was told to send it sound.
+That is the work of the firmware or of a driver for the display; if neither
+did it, the output is silent, and
+.B mixer out
+may show no screen.
+.SH "SEE ALSO"
+.BR playwave (1),
+.BR recwave (1)

@@ -1,6 +1,7 @@
 # /usr/etc/rc - continued system initialization.
 
 RANDOM_FILE=/usr/adm/random.dat
+MIXER_FILE=/var/db/mixer
 TCPISN_FILE=/usr/adm/tcpisn.dat
 LOCAL_FILE=/usr/etc/rc.local
 
@@ -264,6 +265,15 @@ start)
 	up bochs -dev /dev/drm0
     fi
 
+    # Intel HD Audio, if there is a controller (PCI class 4/3).
+    if [ -f /proc/pci ] && grep -q '^[^ ]* 4/3/' /proc/pci
+    then
+	# An upgraded system may not have the devices yet.
+	[ -c /dev/mixer ] || (cd /dev && MAKEDEV audio)
+	up hda -dev /dev/audio
+	[ ! -f $MIXER_FILE ] || mixer -r $MIXER_FILE
+    fi
+
     # Start the LWIP service.
     up lwip -dev /dev/bpf -script /etc/rs.lwip
 
@@ -470,6 +480,10 @@ start)
     test -f /usr/etc/daily && sh /usr/etc/daily boot &
 ;;
 stop)
+	# Volume and output of the sound, if there is any.
+	if [ -z "`sysenv imageprep`" ]
+	then	mixer -s $MIXER_FILE 2>/dev/null
+	fi
 	# An image that is being made for others (boot variable
 	# imageprep): each copy must find its own random data.
 	if [ -n "`sysenv imageprep`" ]

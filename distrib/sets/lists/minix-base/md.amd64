@@ -8,6 +8,7 @@
 ./etc/system.conf.d/bochs                               minix-base
 ./etc/system.conf.d/dp8390                              minix-base
 ./etc/system.conf.d/e1000                               minix-base
+./etc/system.conf.d/hda                                 minix-base
 ./etc/system.conf.d/lance                               minix-base
 ./etc/system.conf.d/rtl8139                             minix-base
 ./etc/system.conf.d/virtio_net                          minix-base
@@ -19,6 +20,7 @@
 ./service/fbd                                           minix-base
 ./service/filter                                        minix-base
 ./service/floppy                                        minix-base
+./service/hda                                           minix-base
 ./service/lance                                         minix-base
 ./service/pci                                           minix-base
 ./service/pckbd                                         minix-base

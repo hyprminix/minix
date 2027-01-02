@@ -8,6 +8,7 @@
 ./usr/libdata/debug/service/bochs.debug                 minix-debug     debug
 ./usr/libdata/debug/service/dp8390.debug                minix-debug     debug
 ./usr/libdata/debug/service/e1000.debug                 minix-debug     debug
+./usr/libdata/debug/service/hda.debug                   minix-debug     debug
 ./usr/libdata/debug/service/lance.debug                 minix-debug     debug
 ./usr/libdata/debug/service/rtl8139.debug               minix-debug     debug
 ./usr/libdata/debug/service/virtio_net.debug            minix-debug     debug

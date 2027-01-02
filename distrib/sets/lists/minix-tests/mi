@@ -128,6 +128,7 @@
 ./usr/tests/minix-posix/test133                         minix-tests
 ./usr/tests/minix-posix/test134                         minix-tests
 ./usr/tests/minix-posix/test135                         minix-tests
+./usr/tests/minix-posix/test136                         minix-tests
 ./usr/tests/minix-posix/test14                          minix-tests
 ./usr/tests/minix-posix/test15                          minix-tests
 ./usr/tests/minix-posix/test16                          minix-tests

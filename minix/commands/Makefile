@@ -17,7 +17,7 @@ SUBDIR=	at backup \
 	lpd lspci mail MAKEDEV \
 	minix-service mount mt netconf \
 	prep printroot \
-	profile progressbar \
+	mixer profile progressbar \
 	ramdisk rawspeed readclock \
 	remsync \
 	rotate setup \

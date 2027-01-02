@@ -3,7 +3,13 @@
 Directories:
 es1370/            ES1370 driver
 es1371/            ES1371 driver
+hda/               Intel HD Audio driver; the only one with the OSS interface
+                   of <sys/soundcard.h>, and the only one built for amd64
 sb16/              SB16 ISA driver
 
 Running the drivers:
 * minix-service up /service/es137{0,1} -dev /dev/audio
+* hda plays on the jacks or on a screen (HDMI, DisplayPort): mixer(1), "out".
+  A screen only gets sound if the firmware or a display driver set up the
+  graphics card for it; hda only does the part of the sound card.
+* hda is started by /usr/etc/rc if /proc/pci has such a device

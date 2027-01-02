@@ -1,4 +1,8 @@
 20270102:
+	MINIX 4.0.15: OS_RELEASE is 4.0.15 and OS_REV 400001500.  mpkg uses
+	the 4.0.15 repository from now on.
+
+20270102:
 	An installed system can be upgraded in place to a later release: "mpkg
 	system upgrade" of mpkg 0.6.0 (minix-ports) replaces the files that
 	changed, and "Go back to" in the boot menu undoes it.  The new programs

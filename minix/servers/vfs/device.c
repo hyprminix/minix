@@ -10,6 +10,45 @@
 #include "vnode.h"
 #include "file.h"
 #include <sys/ioctl.h>
+#include <sys/soundcard.h>
+
+/*
+ * May a process in a sandbox make this request of a device?  Requests that only
+ * return data, and those for the sound that it plays itself: it has been
+ * allowed to open the device.  Nothing that others notice: no typing on the
+ * terminal of the user (TIOCSTI), no volume or output for the whole system.
+ */
+static int
+sandbox_ioctl(mode_t mode, unsigned long request)
+{
+
+	if (_MINIX_IOCTL_IOR(request) && !_MINIX_IOCTL_IOW(request))
+		return TRUE;
+	if (!S_ISCHR(mode))
+		return FALSE;
+	switch (request) {
+	case SNDCTL_DSP_HALT:
+	case SNDCTL_DSP_HALT_INPUT:
+	case SNDCTL_DSP_HALT_OUTPUT:
+	case SNDCTL_DSP_SYNC:
+	case SNDCTL_DSP_POST:
+	case SNDCTL_DSP_SPEED:
+	case SNDCTL_DSP_STEREO:
+	case SNDCTL_DSP_CHANNELS:
+	case SNDCTL_DSP_SETFMT:
+	case SNDCTL_DSP_GETBLKSIZE:
+	case SNDCTL_DSP_SETFRAGMENT:
+	case SNDCTL_DSP_LOW_WATER:
+	case SNDCTL_DSP_NONBLOCK:
+	case SNDCTL_DSP_SETDUPLEX:
+	case SNDCTL_DSP_SETTRIGGER:
+	case SNDCTL_DSP_SETPLAYVOL:
+	case SNDCTL_DSP_SETRECVOL:
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
 
 /*
  * Perform the ioctl(2) system call.
@@ -31,13 +70,9 @@ do_ioctl(void)
 		return(err_code);
 	vp = f->filp_vno;		/* get vnode pointer */
 
-	/*
-	 * In a sandbox, devices only give information: no typing on the
-	 * terminal of the user (TIOCSTI), for example.
-	 */
 	if (fp->fp_sandbox != NULL &&
 	    (S_ISBLK(vp->v_mode) || S_ISCHR(vp->v_mode)) &&
-	    (!_MINIX_IOCTL_IOR(request) || _MINIX_IOCTL_IOW(request))) {
+	    !sandbox_ioctl(vp->v_mode, request)) {
 		unlock_filp(f);
 		return EPERM;
 	}

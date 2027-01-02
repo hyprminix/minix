@@ -74,8 +74,10 @@ files, change the owner of files, or connect to local sockets by their name.
 It can make threads and pipes, map memory, and use the sockets that it has.
 Of the
 .BR ioctl (2)
-calls for devices, only those that just return data work.  No core file is
-made if it crashes.
+calls for devices, only those that just return data work, and those for the
+format and the buffer of the sound that the process itself plays or records
+.RI ( <sys/soundcard.h> ).
+No core file is made if it crashes.
 .PP
 The kernel lets the process send messages to VFS, PM and VM only.
 .PP

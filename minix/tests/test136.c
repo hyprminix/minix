@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <minix/sandbox.h>
 
 #include "common.h"
 
@@ -366,6 +367,61 @@ test_mixer(void)
 	close(fd);
 }
 
+/*
+ * In a sandbox that allows it, a process may play, but neither record nor change
+ * the volume or the output for everybody.
+ */
+static void
+sandboxed(int mixer)
+{
+	struct sandbox_rule rule;
+	audio_buf_info info;
+	int fd, v;
+
+	rule.path = "/dev/audio";
+	rule.access = SANDBOX_WRITE;
+	if (sandbox_enter(&rule, 1, 0) != 0) e(10);
+
+	if (open("/dev/audio", O_RDONLY) != -1 || errno != EACCES) e(11);
+	if (open("/dev/audio", O_RDWR) != -1 || errno != EACCES) e(12);
+	if (open("/dev/mixer", O_RDONLY) != -1 || errno != ENOENT) e(13);
+
+	fd = open_sound(O_WRONLY, 4 << 16 | 12);
+	if (ioctl(fd, SNDCTL_DSP_GETOSPACE, &info) != 0) e(14);
+	if (info.fragsize != 4096) e(15);
+	if (write(fd, sound, 4096) != 4096) e(16);
+	if (ioctl(fd, SNDCTL_DSP_GETODELAY, &v) != 0) e(17);
+	if (ioctl(fd, SNDCTL_DSP_SYNC, NULL) != 0) e(18);
+	if (ioctl(fd, SNDCTL_DSP_HALT, NULL) != 0) e(19);
+
+	v = 0;
+	if (ioctl(fd, SNDCTL_DSP_SET_PLAYTGT, &v) != -1 || errno != EPERM)
+		e(20);
+	if (ioctl(mixer, SOUND_MIXER_READ_VOLUME, &v) != 0) e(21);
+	if (ioctl(mixer, SOUND_MIXER_WRITE_VOLUME, &v) != -1 ||
+	    errno != EPERM) e(22);
+	close(fd);
+}
+
+static void
+test_sandbox(void)
+{
+	pid_t pid;
+	int mixer, status;
+
+	subtest = 7;
+	if ((mixer = open("/dev/mixer", O_RDWR)) < 0) e(1);
+	if ((pid = fork()) < 0) e(2);
+	if (pid == 0) {
+		errct = 0;
+		sandboxed(mixer);
+		_exit(errct > 0);
+	}
+	if (waitpid(pid, &status, 0) != pid) e(3);
+	if (status != 0) e(4);
+	close(mixer);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -393,6 +449,7 @@ main(int argc, char **argv)
 	if (m & 010) test_many();
 	if (m & 020) test_record();
 	if (m & 040) test_mixer();
+	if (m & 0100) test_sandbox();
 
 	quit();
 }

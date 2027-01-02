@@ -1,3 +1,13 @@
+20270102:
+	An installed system can be upgraded in place to a later release: "mpkg
+	system upgrade" of mpkg 0.6.0 (minix-ports) replaces the files that
+	changed, and "Go back to" in the boot menu undoes it.  The new programs
+	run on the old kernel until the restart that follows, so the C library
+	and the programs of a release have to work well enough on the kernel
+	and boot modules of the release before to finish the upgrade and
+	restart: do not let them depend on a new system call at once.  Device
+	nodes that are new in MAKEDEV are not made by an upgrade.
+
 20270101:
 	MINIX 4.0.14: OS_RELEASE is 4.0.14 and OS_REV 400001400.  mpkg uses
 	the 4.0.14 repository from now on.
